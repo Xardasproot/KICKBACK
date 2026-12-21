@@ -249,13 +249,13 @@
     const DARK = 0x2c3b55;
     const NEON = 0x35e8ff;
     w.addWalls(0x22283a, NEON, 0x1a1f2e);
-    /** Halle: Dach auf Pfeilern, eine halbhohe Seitenwand. Schutz von oben. */
-    const hall = (x, z, size, h, side) => {
-      const o = size / 2 - 0.4;
-      for (const [px, pz] of [[-o, -o], [o, -o], [-o, o], [o, o]]) w.box(x + px, 0, z + pz, 0.8, h, 0.8, DARK);
-      w.box(x, h, z, size, 0.5, size, 0x3d4a66);
-      w.box(x, h + 0.5, z, size + 0.06, 0.06, size + 0.06, NEON, { collide: false });
-      w.box(x, 0, z + side * o, size - 2, 1.2, 0.5, DARK);
+    /** Halle: Dach auf Pfeilern (sx × sz), optional eine halbhohe Seitenwand (side ±1). Schutz von oben. */
+    const hall = (x, z, sx, sz, h, side) => {
+      const ox = sx / 2 - 0.4, oz = sz / 2 - 0.4;
+      for (const [px, pz] of [[-ox, -oz], [ox, -oz], [-ox, oz], [ox, oz]]) w.box(x + px, 0, z + pz, 0.8, h, 0.8, DARK);
+      w.box(x, h, z, sx, 0.5, sz, 0x3d4a66);
+      w.box(x, h + 0.5, z, sx + 0.06, 0.06, sz + 0.06, NEON, { collide: false });
+      if (side) w.box(x, 0, z + side * oz, sx - 2, 1.2, 0.5, DARK);
     };
     for (const s of [1, -1]) {
       // Innere Gassen (Nord-Süd) neben dem Zentrum: Wände abwechselnd bei x 18 und 23
@@ -271,11 +271,16 @@
         w.runWall(s * 30, e * 34, 10, 0.6, 7);               // Wallrun-Flossen im offenen Feld
         w.block(s * 11, e * 11, 2, 2, 2.2, DARK, NEON);      // Deckung rund ums Zentrum
         w.block(e * 10, s * 20, 4, 1, 1.2, DARK, NEON);
-        hall(s * 55, e * 56, 12, 4.5, e);                    // Hallen in den Ecken
+        hall(s * 55, e * 56, 12, 12, 4.5, e);                // Hallen in den Ecken
+        w.runWall(s * 40, e * 40, 14, 0.6, 14);              // große Wände (14 m hoch) zwischen den Spawns
         w.block(s * 52, e * 26, 1, 6, 1.2, DARK, NEON);       // Deckung an den Seitenspawns
         w.crate(s * 30, e * 16, 1.2);
         w.crate(s * 31.3, e * 16.2, 1);
       }
+      // Große hohe Dächer: über den inneren Gassen (12 m) und über den äußeren Gassen (13 m)
+      hall(s * 20.5, 0, 13, 40, 12, 0);
+      hall(0, s * 46, 30, 12, 13, 0);
+      w.runWall(s * 32.5, 0, 0.6, 12, 12);                  // hohe Wand neben dem Laufsteg
       // Unterführung zwischen Zentrum und Spawn: zwei Wände, Dach auf 3,5 m
       for (const k of [-1, 1]) w.box(0, 0, s * (32 + k * 2.2), 12, 3.5, 0.6, DARK);
       w.box(0, 3.5, s * 32, 12.6, 0.4, 5, 0x3d4a66);
