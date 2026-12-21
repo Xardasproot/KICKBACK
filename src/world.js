@@ -10,7 +10,10 @@
       this.clouds = [];
       this.pads = [];       // Sprungpads: { x, y, z, radius, power, push, ring }
       this.pits = [];       // Senken im Boden (Minen): [x0, z0, x1, z1, Tiefe, offen = ohne Bodenfliese darüber]
+      this.gates = [];      // Boost-Ringe: { x, y, z, axis, radius, ring, flash }
+      this.vents = [];      // Aufwinde: { x, z, radius, top, rings }
       this.time = 0;
+      this.trimDrop = 0;    // > 0: Leuchtstreifen nur als Kante statt über die ganze Oberseite
       this.root = null;     // alles, was zur aktuellen Map gehört
       this.mapId = null;
 
@@ -24,16 +27,65 @@
         this.scene.remove(this.root);
         this.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
       }
-      this.solids.length = this.colliders.length = this.clouds.length = this.pads.length = this.pits.length = 0;
+      this.solids.length = this.colliders.length = this.clouds.length = this.pads.length = this.pits.length = this.gates.length = this.vents.length = 0;
       this.root = new THREE.Group();
       this.scene.add(this.root);
       this.mapId = id;
       // Arenagröße pro Map (Standard 45 = 90 × 90 m); Schatten decken die ganze Arena ab
       const half = FPS.CONFIG.arena.half = FPS.MAPS[id].half || 45;
+      // Große Maps: Sonne weiter weg, Nebel weiter draußen, eigene Himmelsfarbe
+      const scale = Math.max(1, half / 45);
+      this.sun.position.set(22, 38, 14).multiplyScalar(scale);
+      this.sun.shadow.camera.far = 130 * scale;
+      this.scene.fog.near = 60 * scale;
+      this.scene.fog.far = 170 * scale;
+      this.dayColor.set(FPS.MAPS[id].sky || 0x8fcfff);
+      this.applySky();
       Object.assign(this.sun.shadow.camera, { left: -half - 17, right: half + 17, top: half + 17, bottom: -half - 17 });
       this.sun.shadow.camera.updateProjectionMatrix();
+      this.trimDrop = 0;
       FPS.MAPS[id].build(this);
+      this.bake();
       return FPS.MAPS[id];
+    }
+
+    /**
+     * Fasst alle festen Quader je Material zu einem Mesh zusammen (Hunderte Draw Calls → eine Handvoll).
+     * Die einzelnen Quader bleiben unsichtbar in der Szene: der Raycaster trifft sie weiterhin.
+     */
+    bake() {
+      this.root.updateMatrixWorld(true);
+      const groups = new Map();
+      for (const mesh of this.root.children) {
+        if (!mesh.userData.still) continue;
+        if (!groups.has(mesh.material)) groups.set(mesh.material, []);
+        groups.get(mesh.material).push(mesh);
+        mesh.visible = false;
+      }
+      const v = new THREE.Vector3();
+      const n = new THREE.Matrix3();
+      for (const [material, meshes] of groups) {
+        const position = [];
+        const normal = [];
+        const index = [];
+        for (const mesh of meshes) {
+          const base = position.length / 3;
+          const g = mesh.geometry;
+          n.getNormalMatrix(mesh.matrixWorld);
+          for (let i = 0; i < g.attributes.position.count; i++) {
+            position.push(...v.fromBufferAttribute(g.attributes.position, i).applyMatrix4(mesh.matrixWorld).toArray());
+            normal.push(...v.fromBufferAttribute(g.attributes.normal, i).applyMatrix3(n).normalize().toArray());
+          }
+          for (const i of g.index.array) index.push(base + i);
+        }
+        const geometry = new THREE.BufferGeometry();
+        geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+        geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+        geometry.setIndex(index);
+        const merged = new THREE.Mesh(geometry, material);
+        merged.castShadow = merged.receiveShadow = true;
+        this.root.add(merged);
+      }
     }
 
     addLights() {
@@ -63,6 +115,7 @@
       mesh.position.set(x, y + h / 2, z);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
+      mesh.userData.still = parent === this.root;   // darf mit bake() zusammengefasst werden
       parent.add(mesh);
       if (solid) this.solids.push(mesh);
       if (collide) {
@@ -133,9 +186,8 @@
       this.addScenery();
     }
 
-    addWalls(wall = 0x3d5170, trim = 0xff7a3d, pillar = 0x2c3b55) {
+    addWalls(wall = 0x3d5170, trim = 0xff7a3d, pillar = 0x2c3b55, h = 7) {
       const HALF = FPS.CONFIG.arena.half;
-      const h = 7;
       const len = HALF * 2 + 2;
       const walls = [
         [0, -HALF - 0.5, len, 1], [0, HALF + 0.5, len, 1],
@@ -216,13 +268,13 @@
     /** Block vom Boden bis zur Höhe h mit farbiger Oberkante. */
     block(x, z, w, d, h, color = 0x3d5170, trim = 0xffd32a) {
       this.box(x, 0, z, w, h, d, color);
-      this.box(x, h, z, w + 0.08, 0.06, d + 0.08, trim, { collide: false });
+      this.box(x, h - this.trimDrop, z, w + 0.08, 0.06, d + 0.08, trim, { collide: false });
     }
 
     /** Schwebende Plattform (Laufsteg) mit Stützen. */
     deck(x, z, w, d, top, color = 0x4b5d7c, trim = 0x35e8ff) {
       this.box(x, top - 0.4, z, w, 0.4, d, color);
-      this.box(x, top, z, w + 0.06, 0.05, d + 0.06, trim, { collide: false });
+      this.box(x, top - this.trimDrop, z, w + 0.06, 0.05, d + 0.06, trim, { collide: false });
       const sx = w / 2 - 0.3;
       const sz = d / 2 - 0.3;
       for (const [px, pz] of [[-sx, -sz], [sx, -sz], [-sx, sz], [sx, sz]]) {
@@ -254,21 +306,53 @@
     }
 
     /** Sprungpad: wirft den Spieler hoch (und optional in eine Richtung). */
-    pad(x, z, power, push = [0, 0]) {
+    pad(x, z, power, push = [0, 0], y = 0) {
       const radius = 1.3;
       const base = new THREE.Mesh(new THREE.CylinderGeometry(radius + 0.25, radius + 0.4, 0.22, 8), flat(0x2c3b55));
-      base.position.set(x, 0.11, z);
+      base.position.set(x, y + 0.11, z);
       base.receiveShadow = base.castShadow = true;
       this.root.add(base);
       const top = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 0.06, 8), flat(0x35e8ff, { emissive: 0x1a8fa8 }));
-      top.position.set(x, 0.24, z);
+      top.position.set(x, y + 0.24, z);
       this.root.add(top);
       const ring = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.7, 0.07, 4, 8), flat(0xffffff, { emissive: 0x35e8ff }));
       ring.rotation.x = Math.PI / 2;
-      ring.position.set(x, 0.3, z);
+      ring.position.set(x, y + 0.3, z);
       this.root.add(ring);
-      this.pads.push({ x, z, y: 0.22, radius, power, push, ring });
-      this.colliders.push(new THREE.Box3(new THREE.Vector3(x - radius, 0, z - radius), new THREE.Vector3(x + radius, 0.22, z + radius)));
+      this.pads.push({ x, z, y: y + 0.22, radius, power, push, ring });
+      this.colliders.push(new THREE.Box3(new THREE.Vector3(x - radius, y, z - radius), new THREE.Vector3(x + radius, y + 0.22, z + radius)));
+    }
+
+    /** Boost-Ring: wer hindurchfliegt oder -läuft, wird in seine Flugrichtung beschleunigt. axis: 'x' oder 'z'. */
+    gate(x, y, z, axis, radius = 2.5) {
+      const group = new THREE.Group();
+      group.position.set(x, y, z);
+      if (axis === 'x') group.rotation.y = Math.PI / 2;
+      const glow = new THREE.MeshStandardMaterial({ color: 0xff9a3d, emissive: 0xff6a1a, emissiveIntensity: 1.2, flatShading: true });
+      group.add(new THREE.Mesh(new THREE.TorusGeometry(radius, 0.16, 5, 18), glow));
+      const inner = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.8, 0.05, 4, 6), glow);
+      group.add(inner);
+      this.root.add(group);
+      this.gates.push({ x, y, z, axis, radius, inner, glow, flash: 0 });
+    }
+
+    /** Aufwind: trägt Spieler in der Säule bis zur Höhe top. */
+    vent(x, z, radius, top) {
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(radius + 0.2, radius + 0.5, 0.16, 12), flat(0x2c3b55));
+      base.position.set(x, 0.08, z);
+      this.root.add(base);
+      const column = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, top, 14, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0x8be9ff, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false }));
+      column.position.set(x, top / 2, z);
+      this.root.add(column);
+      const rings = Array.from({ length: 5 }, (_, i) => {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.92, 0.05, 4, 14), flat(0x8be9ff, { emissive: 0x35e8ff }));
+        ring.rotation.x = Math.PI / 2;
+        ring.position.set(x, (i / 5) * top, z);
+        this.root.add(ring);
+        return ring;
+      });
+      this.vents.push({ x, z, radius, top, rings });
     }
 
     /** Pfeil auf dem Boden, zeigt die Laufrichtung des Rundkurses. */
@@ -423,7 +507,15 @@
       for (const pad of this.pads) {
         const s = 1 + ((this.time * 1.6 + pad.x * 0.1) % 1) * 0.5;
         pad.ring.scale.set(s, s, s);
-        pad.ring.position.y = 0.3 + (s - 1) * 1.2;
+        pad.ring.position.y = pad.y + 0.08 + (s - 1) * 1.2;
+      }
+      for (const gate of this.gates) {
+        gate.flash = Math.max(0, gate.flash - dt * 2);
+        gate.inner.rotation.z += dt * (1 + gate.flash * 14);
+        gate.glow.emissiveIntensity = 1 + gate.flash * 4;
+      }
+      for (const vent of this.vents) {
+        for (const ring of vent.rings) ring.position.y = (ring.position.y + dt * 9) % vent.top;
       }
       for (const cloud of this.clouds) {
         cloud.position.x += dt * 0.8;

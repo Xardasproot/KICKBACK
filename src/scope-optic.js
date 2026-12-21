@@ -30,7 +30,7 @@
     return material;
   };
 
-  /** Feines Mil-Dot-Absehen samt Randschatten, Radius = lichter Radius am Okular. */
+  /** Feines Mil-Dot-Absehen, Radius = lichter Radius am Okular. */
   function buildReticle(radius) {
     const reticle = new THREE.Group();
     const materials = [];
@@ -44,23 +44,6 @@
       reticle.add(mesh);
       return mesh;
     };
-
-    // Leichte Vergütung und Schattenring am Linsenrand
-    add(new THREE.CircleGeometry(radius, 48), overlay(0x7fc8ff, 0.035));
-    const shadow = new THREE.RingGeometry(radius * 0.7, radius * 1.005, 64, 4);
-    const points = shadow.attributes.position;
-    const rgba = [];
-    for (let i = 0; i < points.count; i++) {
-      const t = (Math.hypot(points.getX(i), points.getY(i)) / radius - 0.7) / 0.3;
-      rgba.push(0, 0, 0, Math.pow(Math.max(0, Math.min(1, t)), 2.2));
-    }
-    shadow.setAttribute('color', new THREE.Float32BufferAttribute(rgba, 4));
-    const shade = overlay(0xffffff, 0.92);
-    shade.vertexColors = true;
-    add(shadow, shade);
-
-    // Spiegelung auf dem Glas
-    add(new THREE.RingGeometry(radius * 0.8, radius * 0.85, 24, 1, 1.9, 1.0), overlay(0xffffff, 0.09));
 
     const black = () => overlay(0x05070a, 0.96);
     const line = (w, h, x, y) => add(new THREE.PlaneGeometry(w, h), black(), x, y);
@@ -153,9 +136,8 @@
     mask.visible = false;
     group.add(mask);
 
-    // Bläuliche Linsen, die beim Zielen klar werden
-    const glassMaterial = new THREE.MeshBasicMaterial({ color: 0x3f9fe0, transparent: true, depthWrite: false, side: THREE.DoubleSide });
-    const eyeLens = new THREE.Mesh(new THREE.CircleGeometry(1, 32), glassMaterial);
+    // Okularlinse: zeigt das gebrochene Weltbild, Spiegelungen und den Schatten der Austrittspupille (glass.js)
+    const eyeLens = new THREE.Mesh(new THREE.CircleGeometry(1, 48), FPS.glass.lens());
     eyeLens.position.z = EYE_Z + 0.0005;
     group.add(eyeLens);
 
@@ -187,8 +169,6 @@
         mask.visible = ads > 0.55;
         mask.scale.setScalar(inner);
         eyeLens.scale.setScalar(inner);
-        glassMaterial.opacity = 0.75 * (1 - segment(ads, 0.2, 0.75));
-        eyeLens.visible = glassMaterial.opacity > 0.01;
 
         top.position.y = lerp(0.04, 0.105, open);
         side.position.x = lerp(0.04, 0.105, open);

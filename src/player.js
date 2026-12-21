@@ -54,6 +54,7 @@
       this.dashCharge = FPS.CONFIG.player.move.dash.charges;
       this.dashTime = 0;
       this.mantle = null;        // { from, to, t }
+      this.hook = null;          // Greifhaken: { point, time }
       this.speedBlend = 0;       // 0..1, Tempo-Sichtfeld und Speedlines
     }
 
@@ -121,6 +122,7 @@
     }
 
     startMantle(to) {
+      this.hook = null;
       this.mantle = { from: this.position.clone(), to, t: 0 };
       this.velocity.set(0, 0, 0);
       this.knock.set(0, 0, 0);
@@ -346,6 +348,48 @@
       this.emit('pad');
     }
 
+    /** Greifhaken (E): zieht den Spieler zum Punkt, bis er da ist, springt oder loslässt. */
+    startHook(point) {
+      this.hook = { point, time: 0 };
+      this.sliding = this.slamming = this.launched = false;
+      if (this.crouched && this.canStand()) this.crouched = false;
+      this.wall = null;
+      this.velocity.y = Math.max(this.velocity.y, 3);
+      this.jumpsLeft = FPS.CONFIG.player.move.airJumps;
+    }
+
+    updateHook(dt, input) {
+      const h = FPS.CONFIG.player.move.hook;
+      const { point } = this.hook;
+      this.hook.time += dt;
+      const to = new THREE.Vector3(point.x - this.position.x, point.y - this.position.y - 1.1, point.z - this.position.z);
+      const distance = to.length();
+      if (distance < h.release || this.hook.time > h.maxTime || input.pressed.has('Space')) {
+        if (input.pressed.has('Space')) this.velocity.y = Math.max(this.velocity.y, h.jump);
+        this.jumpUsed = true;
+        this.jumpBuffer = 0;
+        this.hook = null;
+        this.wallCooldown = 0;
+        return;
+      }
+      to.divideScalar(distance);
+      const along = Math.max(h.speed, this.velocity.dot(to));
+      this.velocity.lerp(to.multiplyScalar(along), 1 - Math.exp(-h.pull * dt));
+    }
+
+    /** Boost-Ring: Tempo in Bewegungsrichtung. */
+    boost(speed) {
+      const v = Math.hypot(this.velocity.x, this.velocity.z);
+      if (v < 1) return;
+      const next = Math.min(FPS.CONFIG.player.move.maxSpeed, Math.max(v + 8, speed));
+      this.velocity.x *= next / v;
+      this.velocity.z *= next / v;
+      if (!this.onGround) this.velocity.y = Math.max(this.velocity.y, 3.5);
+      this.dashTime = Math.max(this.dashTime, 0.25);   // kurz ohne Schwerkraft und Bodenreibung
+      this.jumpsLeft = FPS.CONFIG.player.move.airJumps;
+      this.rig.fovKick = Math.max(this.rig.fovKick, 16);
+    }
+
     /** Druckwelle: wirft den Spieler in die angegebene Richtung (horizontal) und nach oben. */
     shove(direction, { impulse, lift, maxRise }) {
       this.knock.x += direction.x * impulse;
@@ -405,7 +449,8 @@
         return;
       }
 
-      this.updateWall(dt, input, forward > 0 && !this.sliding, fx, fz);
+      if (this.hook) this.onGround = false;
+      else this.updateWall(dt, input, forward > 0 && !this.sliding, fx, fz);
       if (this.jumpUsed) this.jumpBuffer = 0;
 
       // Klettern: in der Luft mit W gegen eine Kante, die nicht zu hoch ist.
@@ -518,6 +563,8 @@
         }
       }
 
+      if (this.hook) this.updateHook(dt, input);
+
       // Tempolimit (ohne Rückstoß-Knockback)
       const capped = Math.hypot(this.velocity.x, this.velocity.z);
       if (capped > mv.maxSpeed) {
@@ -562,7 +609,7 @@
       }
 
       if (!this.wall) {
-        this.velocity.y -= cfg.gravity * (this.dashTime > 0 ? 0.15 : 1) * dt;
+        this.velocity.y -= cfg.gravity * (this.hook ? 0.1 : this.dashTime > 0 ? 0.15 : 1) * dt;
         if (this.slamming) this.velocity.y = Math.min(this.velocity.y, -mv.slam.speed);
       }
 

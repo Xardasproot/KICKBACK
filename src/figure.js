@@ -1,0 +1,241 @@
+// Low-Poly-Figur für Mitspieler und Übungsgegner: gepanzerter Kämpfer mit Gelenken, Waffe und Hut. Blickt nach -Z.
+(() => {
+  const { flat, damp, clamp } = FPS.util;
+
+  const DARK = 0x2a303c;
+  const DARKER = 0x1b1f28;
+  const PLATE = 0xdfe5ee;
+  const SKIN = 0xf1c9a5;
+
+  // ---------- Hüte ---------- (Ursprung = Oberkante Helm)
+  const cyl = (top, bottom, h, n = 8) => new THREE.CylinderGeometry(top, bottom, h, n);
+  const HATS = {
+    none: { name: 'No hat', build: () => [] },
+    party: { name: 'Party hat', build: () => [[new THREE.ConeGeometry(0.15, 0.36, 7), 0xff5ce1, 0, 0.16, 0], [new THREE.IcosahedronGeometry(0.05, 0), 0xffd32a, 0, 0.36, 0]] },
+    tophat: { name: 'Top hat', build: () => [[cyl(0.27, 0.27, 0.03, 10), 0x15181f, 0, 0.01, 0], [cyl(0.18, 0.16, 0.3, 10), 0x15181f, 0, 0.17, 0], [cyl(0.172, 0.168, 0.06, 10), 0xd9485f, 0, 0.06, 0]] },
+    cone: { name: 'Traffic cone', build: () => [[new THREE.BoxGeometry(0.4, 0.03, 0.4), 0xff7a1a, 0, 0, 0], [cyl(0.04, 0.15, 0.4, 8), 0xff7a1a, 0, 0.2, 0], [cyl(0.082, 0.112, 0.1, 8), 0xffffff, 0, 0.21, 0]] },
+    propeller: { name: 'Propeller', spin: 3, build: () => [[new THREE.SphereGeometry(0.21, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), 0x1e90ff, 0, -0.05, 0], [new THREE.BoxGeometry(0.2, 0.02, 0.16), 0xffd32a, 0, -0.03, -0.22], [cyl(0.015, 0.015, 0.1, 5), 0xdfe5ee, 0, 0.2, 0], [new THREE.BoxGeometry(0.42, 0.015, 0.06), 0xff4757, 0, 0.25, 0]] },
+    duck: { name: 'Rubber duck', build: () => [[new THREE.IcosahedronGeometry(0.16, 1), 0xffd32a, 0, 0.1, 0.03], [new THREE.IcosahedronGeometry(0.1, 1), 0xffd32a, 0, 0.27, -0.06], [new THREE.BoxGeometry(0.09, 0.03, 0.08), 0xff7a1a, 0, 0.26, -0.17], [new THREE.BoxGeometry(0.17, 0.03, 0.02), 0x15181f, 0, 0.31, -0.13]] },
+    chef: { name: 'Chef hat', build: () => [[cyl(0.17, 0.16, 0.14, 9), 0xffffff, 0, 0.05, 0], [new THREE.IcosahedronGeometry(0.2, 1), 0xffffff, 0, 0.22, 0]] },
+    viking: { name: 'Viking', build: () => [[cyl(0.24, 0.24, 0.06, 9), 0xc9a26b, 0, -0.03, 0], [new THREE.ConeGeometry(0.055, 0.28, 6), 0xf5ecd8, -0.28, 0.08, 0, 0, 0, 0.6], [new THREE.ConeGeometry(0.055, 0.28, 6), 0xf5ecd8, 0.28, 0.08, 0, 0, 0, -0.6]] },
+    shark: { name: 'Shark fin', build: () => [[new THREE.ConeGeometry(0.16, 0.4, 4), 0x7f93a8, 0, 0.14, 0.06, 0.35, Math.PI / 4, 0]] },
+    halo: { name: 'Halo', spin: 0, build: () => [[new THREE.TorusGeometry(0.17, 0.022, 5, 16), 0xfff3b0, 0, 0.17, 0, Math.PI / 2, 0, 0, 0xffd32a]] }
+  };
+  const HAT_IDS = Object.keys(HATS);
+
+  // ---------- Waffen in der Hand ---------- [w, h, l, x, y, z, Farbe, Leuchten]
+  const GUNS = {
+    ar15: [[0.06, 0.09, 0.34, 0, 0, 0, 0x22262e], [0.05, 0.05, 0.3, 0, 0.01, -0.3, 0xc9a26b], [0.025, 0.025, 0.2, 0, 0.01, -0.52, 0x22262e], [0.05, 0.16, 0.07, 0, -0.11, -0.04, 0x3a404b], [0.05, 0.09, 0.18, 0, -0.02, 0.24, 0xc9a26b], [0.05, 0.06, 0.05, 0, 0.08, -0.03, 0x15181f]],
+    shotgun: [[0.08, 0.1, 0.18, 0, 0, 0, 0xe0b04a], [0.11, 0.11, 0.46, 0, 0.01, -0.3, 0x5b6472], [0.1, 0.05, 0.2, 0, -0.06, -0.24, 0x8a4b2a], [0.06, 0.1, 0.24, 0, -0.04, 0.2, 0x8a4b2a]],
+    sniper: [[0.06, 0.09, 0.4, 0, 0, 0, 0x56683f], [0.035, 0.035, 0.66, 0, 0.02, -0.5, 0x3a404b], [0.06, 0.05, 0.1, 0, 0.02, -0.86, 0x15181f], [0.065, 0.065, 0.3, 0, 0.11, -0.04, 0x1d222b], [0.055, 0.12, 0.2, 0, -0.03, 0.26, 0x56683f]],
+    rail: [[0.16, 0.17, 0.42, 0, 0, 0, 0x424a5c], [0.12, 0.12, 0.5, 0, 0, -0.42, 0x171a21], [0.18, 0.18, 0.05, 0, 0, -0.32, 0x35e8ff, 1], [0.18, 0.18, 0.05, 0, 0, -0.48, 0x35e8ff, 1], [0.19, 0.19, 0.08, 0, 0, -0.68, 0xd9662b]],
+    nova: [[0.16, 0.18, 0.4, 0, 0, 0, 0x3b3352], [0.22, 0.22, 0.22, 0, 0, -0.34, 0x120a24], [0.28, 0.28, 0.04, 0, 0, -0.34, 0xb48cff, 1], [0.13, 0.13, 0.3, 0, 0, -0.58, 0x3b3352]],
+    ragnarok: [[0.17, 0.18, 0.48, 0, 0, 0, 0x3a2024], [0.12, 0.12, 0.44, 0, 0, -0.44, 0x171a21], [0.07, 0.07, 0.1, 0, 0, -0.68, 0xff3b1f, 1], [0.24, 0.03, 0.2, 0, 0.16, 0.02, 0xdfe5ee]]
+  };
+
+  const add = (parent, geometry, material, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    mesh.rotation.set(rx, ry, rz);
+    mesh.castShadow = true;
+    parent.add(mesh);
+    return mesh;
+  };
+  const joint = (parent, x, y, z) => {
+    const group = new THREE.Group();
+    group.position.set(x, y, z);
+    parent.add(group);
+    return group;
+  };
+  const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+
+  class Figure {
+    /** color: Farbe (Hex). dummy: Übungsgegner ohne Waffe und Rucksack, mit Zielscheibe auf der Brust. */
+    constructor(color, { dummy = false } = {}) {
+      this.root = new THREE.Group();
+      this.tint = [];    // Teile in Spielerfarbe
+      this.glow = [];    // leuchtende Teile (Visier, Düsen)
+      this.phase = 0;
+      this.pose = { slide: 0, crouch: 0, air: 0, run: 0, kick: 0 };
+      const main = flat(color);
+      const dark = flat(DARK);
+      const darker = flat(DARKER);
+      const plate = flat(dummy ? 0xf5f6fa : PLATE);
+      const light = flat(0x0f2a33, { emissive: dummy ? 0xff9a3d : 0x35e8ff, emissiveIntensity: 1.3 });
+      const tinted = (mesh) => { this.tint.push(mesh); return mesh; };
+
+      // Beine: Hüfte und Knie sind Gelenke
+      this.hips = joint(this.root, 0, 0.9, 0);
+      this.legs = [];
+      this.knees = [];
+      for (const x of [-0.14, 0.14]) {
+        const leg = joint(this.hips, x, 0, 0);
+        add(leg, cyl(0.115, 0.09, 0.44, 6), dark, 0, -0.21, 0);
+        tinted(add(leg, B(0.1, 0.2, 0.05), main, x * 0.5, -0.17, -0.1));      // Oberschenkelplatte
+        const knee = joint(leg, 0, -0.43, 0);
+        add(knee, new THREE.IcosahedronGeometry(0.085, 0), plate, 0, 0, -0.045);
+        add(knee, cyl(0.085, 0.07, 0.36, 6), darker, 0, -0.2, 0);
+        tinted(add(knee, B(0.12, 0.24, 0.05), main, 0, -0.2, -0.075));        // Schienbeinschutz
+        add(knee, B(0.15, 0.1, 0.3), darker, 0, -0.42, -0.05);                // Stiefel
+        add(knee, B(0.16, 0.035, 0.32), light, 0, -0.455, -0.05);             // Leuchtsohle
+        this.legs.push(leg);
+        this.knees.push(knee);
+      }
+      add(this.hips, B(0.38, 0.16, 0.25), dark, 0, 0.04, 0);
+      add(this.hips, B(0.42, 0.06, 0.28), darker, 0, 0.11, 0);
+      for (const x of [-0.17, 0.17]) add(this.hips, B(0.1, 0.11, 0.08), plate, x, 0.07, -0.14);
+      add(this.hips, B(0.08, 0.06, 0.03), light, 0, 0.11, -0.145);
+
+      // Oberkörper
+      this.torso = joint(this.hips, 0, 0.13, 0);
+      add(this.torso, cyl(0.21, 0.19, 0.2, 6), darker, 0, 0.07, 0).scale.z = 0.75;
+      tinted(add(this.torso, cyl(0.33, 0.22, 0.38, 6), main, 0, 0.32, 0)).scale.z = 0.72;
+      add(this.torso, B(0.36, 0.2, 0.07), plate, 0, 0.36, -0.2, -0.12);
+      add(this.torso, B(0.26, 0.09, 0.06), dark, 0, 0.2, -0.185, -0.1);
+      if (dummy) {
+        // Zielscheibe auf der Brust
+        for (const [r, c, z] of [[0.12, 0xff4757, -0.243], [0.08, 0xf5f6fa, -0.25], [0.04, 0xff4757, -0.257]]) add(this.torso, cyl(r, r, 0.012, 12), flat(c), 0, 0.36, z, Math.PI / 2 - 0.12);
+        add(this.torso, B(0.3, 0.3, 0.1), dark, 0, 0.32, 0.22);
+      } else {
+        add(this.torso, B(0.1, 0.05, 0.03), light, 0.09, 0.4, -0.24, -0.12);
+        // Schubdüsen auf dem Rücken: daher der Doppelsprung
+        add(this.torso, B(0.3, 0.34, 0.12), dark, 0, 0.32, 0.24);
+        for (const x of [-0.12, 0.12]) {
+          tinted(add(this.torso, cyl(0.075, 0.085, 0.36, 7), main, x, 0.3, 0.32));
+          this.glow.push(add(this.torso, cyl(0.06, 0.04, 0.07, 7), light, x, 0.09, 0.32));
+        }
+      }
+      add(this.torso, cyl(0.12, 0.17, 0.09, 7), darker, 0, 0.54, 0);
+
+      // Kopf mit Helm und Visier
+      this.head = joint(this.torso, 0, 0.56, 0);
+      const skull = [
+        add(this.head, new THREE.IcosahedronGeometry(0.15, 1), flat(SKIN), 0, 0.12, -0.03),
+        tinted(add(this.head, new THREE.IcosahedronGeometry(0.215, 1), main, 0, 0.18, 0.02)),
+        add(this.head, B(0.34, 0.12, 0.12), light, 0, 0.17, -0.155),
+        add(this.head, B(0.37, 0.035, 0.14), darker, 0, 0.245, -0.15),
+        add(this.head, B(0.2, 0.07, 0.08), darker, 0, 0.06, -0.155),
+        add(this.head, B(0.07, 0.06, 0.34), plate, 0, 0.37, 0.03)
+      ];
+      this.glow.push(skull[2]);
+      for (const x of [-0.21, 0.21]) skull.push(add(this.head, cyl(0.07, 0.07, 0.05, 7), dark, x, 0.17, 0.02, 0, 0, Math.PI / 2));
+      for (const mesh of skull) mesh.userData.head = true;
+      this.hatSlot = joint(this.head, 0, 0.385, 0.02);
+      this.hat = null;
+
+      // Schultern, Arme und Waffe: kippen zusammen mit der Blickrichtung
+      this.aim = joint(this.torso, 0, 0.44, 0);
+      this.arms = [];
+      this.elbows = [];
+      for (const x of [-0.36, 0.36]) {
+        const arm = joint(this.aim, x, 0.02, 0);
+        tinted(add(arm, new THREE.IcosahedronGeometry(0.135, 0), main, Math.sign(x) * 0.02, 0.02, 0)).scale.set(1, 0.85, 1.1);
+        add(arm, cyl(0.07, 0.06, 0.28, 6), dark, 0, -0.15, 0);
+        const elbow = joint(arm, 0, -0.28, 0);
+        tinted(add(elbow, cyl(0.075, 0.06, 0.22, 6), main, 0, -0.11, 0));
+        add(elbow, B(0.1, 0.12, 0.11), darker, 0, -0.27, 0);
+        this.arms.push(arm);
+        this.elbows.push(elbow);
+      }
+      this.gun = null;
+      if (!dummy) this.setGun('ar15');
+
+      this.meshes = [];
+      this.root.traverse((o) => { if (o.isMesh) this.meshes.push(o); });
+    }
+
+    setMain(material) {
+      for (const mesh of this.tint) mesh.material = material;
+    }
+
+    clear(group) {
+      if (!group) return;
+      group.removeFromParent();
+      group.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+    }
+
+    setGun(id) {
+      this.clear(this.gun);
+      this.gun = joint(this.aim, 0.16, -0.12, -0.34);
+      for (const [w, h, l, x, y, z, color, lit] of GUNS[id]) add(this.gun, B(w, h, l), flat(color, lit ? { emissive: color, emissiveIntensity: 0.9 } : undefined), x, y, z);
+      // beide Hände an die Waffe
+      this.arms[1].rotation.set(0.35, 0, -0.25);
+      this.elbows[1].rotation.set(1.25, 0, 0.1);
+      this.arms[0].rotation.set(0.95, 0, 0.55);
+      this.elbows[0].rotation.set(0.65, 0, 0.35);
+    }
+
+    setHat(id) {
+      this.clear(this.hat);
+      this.hat = joint(this.hatSlot, 0, 0, 0);
+      for (const [geometry, color, x, y, z, rx = 0, ry = 0, rz = 0, emissive] of HATS[id].build()) add(this.hat, geometry, flat(color, emissive ? { emissive } : undefined), x, y, z, rx, ry, rz);
+      this.hatSpin = HATS[id].spin || 0;
+      this.hat.traverse((o) => { o.userData.ghost = true; });   // nur Schmuck, kein Trefferziel
+    }
+
+    /** Krone des Führenden (über dem Hut). */
+    setCrown(on) {
+      if (!this.crown) {
+        if (!on) return;
+        const gold = flat(0xffd32a, { emissive: 0x8a5a00, metalness: 0.5, roughness: 0.35 });
+        this.crown = joint(this.head, 0, 0.95, 0);
+        add(this.crown, cyl(0.19, 0.16, 0.1, 8), gold);
+        for (let i = 0; i < 5; i++) add(this.crown, new THREE.ConeGeometry(0.045, 0.14, 4), gold, Math.cos(i * 1.2566) * 0.15, 0.1, Math.sin(i * 1.2566) * 0.15);
+        this.crown.traverse((o) => { o.userData.ghost = true; });   // nur Schmuck, kein Trefferziel
+      }
+      this.crown.visible = on;
+    }
+
+    /**
+     * Bewegung: speed in m/s (vorwärts), air/slide/crouch als Wahrheitswerte, pitch = Blick hoch/runter,
+     * kick 1 → 0 zieht das rechte Bein hoch.
+     */
+    animate(dt, { speed = 0, air = false, slide = false, crouch = false, pitch = 0, kick = 0 }) {
+      const p = this.pose;
+      p.slide = damp(p.slide, slide ? 1 : 0, 12, dt);
+      p.crouch = damp(p.crouch, crouch && !slide ? 1 : 0, 12, dt);
+      p.air = damp(p.air, air && !slide ? 1 : 0, 9, dt);
+      p.run = damp(p.run, clamp(speed / 7, 0, 1.25), 10, dt);
+      p.kick = kick;
+      this.phase += dt * Math.min(speed, 13) * 1.35;
+      const ground = (1 - p.slide) * (1 - p.air);
+      const s = Math.sin(this.phase);
+      const low = Math.max(p.slide, p.crouch);
+
+      [s, -s].forEach((w, i) => {
+        const lift = Math.max(0, i ? -Math.cos(this.phase) : Math.cos(this.phase));   // Knie hoch beim Vorschwingen
+        let thigh = w * 0.75 * p.run * ground;
+        let knee = -(0.12 + lift * 1.15 * p.run) * ground;
+        thigh += p.air * (i ? 0.95 : 0.25) + p.slide * (i ? 1.45 : 1.1) + p.crouch * (1.05 + w * 0.2 * p.run);
+        knee += -p.air * (i ? 1.35 : 0.75) - p.slide * (i ? 0.1 : 0.9) - p.crouch * 1.75;
+        if (i === 1 && kick > 0) {
+          thigh += (1.75 - thigh) * Math.min(1, kick * 2);
+          knee += (-0.05 - knee) * Math.min(1, kick * 2);
+        }
+        this.legs[i].rotation.x = thigh;
+        this.knees[i].rotation.x = knee;
+      });
+      this.hips.position.y = 0.9 - low * (p.slide > p.crouch ? 0.62 : 0.36) + Math.abs(Math.cos(this.phase)) * 0.055 * p.run * ground;
+      this.torso.rotation.x = -0.2 * p.run * ground - 0.12 * p.air + p.slide * 0.5 - p.crouch * 0.2 + kick * 0.35;
+      this.torso.rotation.y = s * 0.12 * p.run * ground;
+      const look = clamp(pitch, -1.2, 1.2);
+      this.aim.rotation.x = look - this.torso.rotation.x;     // Waffe bleibt auf dem Ziel, egal wie der Körper kippt
+      this.aim.rotation.y = -this.torso.rotation.y;
+      this.head.rotation.x = clamp(look, -0.7, 0.7) - this.torso.rotation.x;
+      this.head.rotation.y = -this.torso.rotation.y;
+      if (this.hatSpin) this.hat.rotation.y += dt * this.hatSpin * (1 + p.run * 5);
+      if (this.crown) {
+        this.crown.rotation.y += dt * 1.5;
+        this.crown.position.y = 0.95 + Math.sin(this.phase * 0.2 + this.crown.rotation.y * 2) * 0.03;
+      }
+    }
+  }
+
+  const COLORS = [0xff4757, 0xff7a1a, 0xffd32a, 0x2ed573, 0x2fb3a8, 0x35b8ff, 0x3d6bff, 0xa55eea, 0xff5ce1, 0xf5f6fa, 0x8a5424, 0x3a404b];
+
+  FPS.Figure = Figure;
+  FPS.HATS = HATS;
+  FPS.HAT_IDS = HAT_IDS;
+  FPS.GUN_IDS = Object.keys(GUNS);
+  FPS.PLAYER_COLORS = COLORS;
+})();

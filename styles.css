@@ -185,6 +185,11 @@ h1 span { color: #ff7a3d; }
 #error { position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 10; padding: 12px; background: #b3202e; font-size: 14px; }
 
 
+/* ---------- Super-Shotgun ---------- */
+.card.shotgun h2 { color: #ffb52e; }
+.card.shotgun.selected { border-color: #ffb52e; background: rgba(66, 44, 18, .94); }
+.card.shotgun.selected svg { fill: #ffb52e; }
+
 /* ---------- Rail-Cannon ---------- */
 .card.special h2 { color: #35e8ff; }
 .card.special.selected { border-color: #35e8ff; background: rgba(18, 52, 66, .94); }
@@ -311,3 +316,31 @@ h1 span { color: #ff7a3d; }
 
 #uplink b { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ff2a1a, #ffd32a); }
 #gunship.missile .gs-guns { display: none; }
+
+/* ---------- Greifhaken, Bombe, Power-up ---------- */
+#hook { display: flex; gap: 6px; align-items: center; justify-content: center; margin-top: 6px; font-size: 10px; letter-spacing: 2px; }
+#hook span { opacity: .55; }
+#hook span.ready { opacity: 1; color: #ffb52e; }
+#hook .bar { width: 48px; height: 4px; background: rgba(0, 0, 0, .45); }
+#hook b { display: block; height: 100%; width: 100%; background: #ffb52e; }
+#bomb-alert { position: absolute; left: 50%; top: 32%; transform: translateX(-50%); padding: 8px 20px; font-size: clamp(18px, 3.4vmin, 34px); font-weight: 700; letter-spacing: 3px; text-align: center; white-space: nowrap; color: #fff; background: rgba(190, 20, 30, .82); }
+#power { position: absolute; left: 50%; bottom: 128px; transform: translateX(-50%); font-size: 15px; font-weight: 700; letter-spacing: 3px; }
+
+/* ---------- Aussehen, Lobby-Maps, Chat ---------- */
+.maps { flex-wrap: wrap; }
+.maps button { flex: 1 1 40%; }
+.look { display: flex; gap: 10px; align-items: center; }
+.look select { flex: 0 0 130px; padding: 9px 8px; font: 700 14px "Bahnschrift", "Segoe UI", sans-serif; color: #fff; background: #1c2638; border: 3px solid #33445f; cursor: pointer; }
+#colors { display: flex; flex-wrap: wrap; gap: 5px; }
+#colors button { width: 26px; height: 20px; padding: 0; border: 3px solid transparent; cursor: pointer; }
+#colors button[aria-checked="true"] { border-color: #fff; outline: 2px solid #ff7a3d; }
+#chat { position: fixed; left: 24px; bottom: 76px; width: min(380px, 40vw); z-index: 5; font-size: 14px; text-shadow: 0 1px 2px #000; }
+#chat-log p { padding: 3px 9px; margin-top: 3px; background: rgba(10, 16, 28, .6); overflow-wrap: anywhere; }
+#chat-log p.own { color: #ffd32a; }
+#chat input { width: 100%; margin-top: 6px; padding: 9px 11px; font: 600 15px "Bahnschrift", "Segoe UI", sans-serif; color: #fff; background: rgba(20, 30, 48, .92); border: 2px solid #ff7a3d; outline: none; }
+/* Im Spiel: Zeilen verblassen, die Eingabe erscheint erst mit Enter */
+#chat.ingame { pointer-events: none; }
+#chat.ingame:not(.typing) input { position: absolute; opacity: 0; }
+#chat.ingame:not(.typing) p { animation: chatFade 9s forwards; }
+@keyframes chatFade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
+@media (max-width: 1100px) { #menu:not(.hidden) ~ #chat { width: 28vw; } }

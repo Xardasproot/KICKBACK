@@ -145,6 +145,16 @@
       }
     }
 
+    kick() { this.noise({ duration: 0.16, gain: 0.4, type: 'bandpass', from: 500, to: 2200, attack: 0.02 }); }
+    kickHit() { this.tone({ from: 190, to: 38, duration: 0.24, gain: 1.4 }); this.noise({ duration: 0.12, gain: 0.8, from: 2600, to: 300, drive: true }); this.click(700, 0, 0.5); }
+    hook() { this.noise({ duration: 0.2, gain: 0.35, type: 'bandpass', from: 1200, to: 4200 }); this.click(1700, 0, 0.5); this.click(900, 0.12, 0.6); this.tone({ wave: 'sawtooth', from: 220, to: 620, duration: 0.5, gain: 0.06, delay: 0.1 }); }
+    hookEnd() { this.click(1400, 0, 0.35); }
+    gate() { this.noise({ duration: 0.35, gain: 0.4, type: 'bandpass', from: 600, to: 4200 }); this.tone({ wave: 'triangle', from: 330, to: 990, duration: 0.25, gain: 0.25, wet: 0.4 }); }
+    chat() { this.tone({ from: 880, duration: 0.06, gain: 0.12 }); this.tone({ from: 1320, duration: 0.08, gain: 0.12, delay: 0.06 }); }
+    power() { [440, 660, 880, 1320].forEach((from, i) => this.tone({ wave: 'triangle', from, duration: 0.16, gain: 0.25, delay: i * 0.06, wet: 0.3 })); }
+    /** Bombe tickt; urgent 0..1 macht es höher und lauter. */
+    tick(urgent) { this.tone({ wave: 'square', from: 900 + urgent * 900, duration: 0.04, gain: 0.08 + urgent * 0.14 }); }
+
     // ---------- Supernova ----------
     /** Anschwellendes Heulen beim Aufladen; lässt sich mit novaChargeStop() abwürgen. */
     novaCharge(duration) {
@@ -467,6 +477,14 @@
         this.novaShot();
       } else if (id === 'rail') {
         this.railShot();
+      } else if (id === 'shotgun') {
+        // Zwei Läufe kurz nacheinander, darunter ein satter Bass
+        for (const delay of [0, 0.018]) {
+          this.noise({ duration: 0.07, gain: 0.9, type: 'highpass', from: 1800, delay });
+          this.noise({ duration: 0.5, gain: 1.3, from: 3000, to: 90, wet: 0.7, delay, drive: delay === 0 });
+        }
+        this.tone({ from: 150, to: 28, duration: 0.42, gain: 1.6 });
+        this.tone({ wave: 'sawtooth', from: 110, to: 34, duration: 0.2, gain: 0.5, wet: 0.4 });
       } else if (id === 'sniper') {
         this.noise({ duration: 0.09, gain: 1.1, type: 'highpass', from: 2200 });
         this.noise({ duration: 0.75, gain: 1.4, from: 3600, to: 110, wet: 0.9 });
@@ -500,6 +518,12 @@
       this.tone({ wave: 'square', from: freq / 3, to: freq / 5, duration: 0.03, gain: gain * 0.35, delay });
     }
 
+    breakOpen() { this.click(1100, 0, 0.55); this.noise({ duration: 0.12, gain: 0.25, type: 'bandpass', from: 900, to: 500, delay: 0.04 }); for (let i = 0; i < 4; i++) this.tone({ from: 1700 + Math.random() * 700, to: 1300, duration: 0.07, gain: 0.07, delay: 0.3 + i * 0.05 + Math.random() * 0.03, wet: 0.2 }); }
+    shellsIn() { this.click(700, 0, 0.4); this.click(820, 0.06, 0.4); this.noise({ duration: 0.08, gain: 0.15, from: 700, delay: 0.02 }); }
+    breakClose() { this.click(600, 0, 0.8); this.click(1900, 0.02, 0.45); this.tone({ from: 170, to: 60, duration: 0.12, gain: 0.6 }); }
+    /** Waffe ans Auge heben / absetzen: Stoffrascheln und ein leises Klicken der Optik. */
+    adsIn(glass) { this.noise({ duration: 0.13, gain: 0.09, type: 'bandpass', from: 500, to: 1700, attack: 0.03 }); if (glass) this.tone({ from: 2600, to: 3300, duration: 0.09, gain: 0.02, delay: 0.12, wet: 0.5 }); }
+    adsOut() { this.noise({ duration: 0.1, gain: 0.06, type: 'bandpass', from: 1300, to: 450, attack: 0.02 }); }
     magOut() { this.click(1500); this.noise({ duration: 0.14, gain: 0.18, from: 900, delay: 0.03 }); }
     magIn() { this.click(900, 0, 0.45); this.click(2100, 0.07, 0.3); }
     charge() { this.click(2400, 0, 0.35); this.click(1300, 0.09, 0.45); }

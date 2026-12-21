@@ -240,23 +240,24 @@
     w.addScenery([0xc9a27a, 0xb88d66]);
   }
 
+  const DARK = 0x2c3b55;
+  const NEON = 0x35e8ff;
+  /** Halle: Dach auf Pfeilern (sx × sz), optional eine halbhohe Seitenwand (side ±1). Schutz von oben. */
+  function hall(w, x, z, sx, sz, h, side = 0) {
+    const ox = sx / 2 - 0.4, oz = sz / 2 - 0.4;
+    for (const [px, pz] of [[-ox, -oz], [ox, -oz], [-ox, oz], [ox, oz]]) w.box(x + px, 0, z + pz, 0.8, h, 0.8, DARK);
+    w.box(x, h, z, sx, 0.5, sz, 0x3d4a66);
+    w.box(x, h + 0.5 - w.trimDrop, z, sx + 0.06, 0.06, sz + 0.06, NEON, { collide: false });
+    if (side) w.box(x, 0, z + side * oz, sx - 2, 1.2, 0.5, DARK);
+  }
+
   /**
    * RUSH (130 × 130 m): kaum Kulisse, dafür Wallrun-Gassen (Wände 9 m hoch), Laufstege auf 6 m, Startrampen,
    * die einen quer durch die Gassen schießen, und Dächer gegen Gunship und Rakete. Punktsymmetrisch (s = 1 / -1).
    */
   function buildRush(w) {
     const WALL = 9;
-    const DARK = 0x2c3b55;
-    const NEON = 0x35e8ff;
     w.addWalls(0x22283a, NEON, 0x1a1f2e);
-    /** Halle: Dach auf Pfeilern (sx × sz), optional eine halbhohe Seitenwand (side ±1). Schutz von oben. */
-    const hall = (x, z, sx, sz, h, side) => {
-      const ox = sx / 2 - 0.4, oz = sz / 2 - 0.4;
-      for (const [px, pz] of [[-ox, -oz], [ox, -oz], [-ox, oz], [ox, oz]]) w.box(x + px, 0, z + pz, 0.8, h, 0.8, DARK);
-      w.box(x, h, z, sx, 0.5, sz, 0x3d4a66);
-      w.box(x, h + 0.5, z, sx + 0.06, 0.06, sz + 0.06, NEON, { collide: false });
-      if (side) w.box(x, 0, z + side * oz, sx - 2, 1.2, 0.5, DARK);
-    };
     for (const s of [1, -1]) {
       // Innere Gassen (Nord-Süd) neben dem Zentrum: Wände abwechselnd bei x 18 und 23
       [[18, -24], [23, -8], [18, 8], [23, 24]].forEach(([x, z]) => w.runWall(s * x, s * z, 0.6, 14, WALL));
@@ -271,15 +272,15 @@
         w.runWall(s * 30, e * 34, 10, 0.6, 7);               // Wallrun-Flossen im offenen Feld
         w.block(s * 11, e * 11, 2, 2, 2.2, DARK, NEON);      // Deckung rund ums Zentrum
         w.block(e * 10, s * 20, 4, 1, 1.2, DARK, NEON);
-        hall(s * 55, e * 56, 12, 12, 4.5, e);                // Hallen in den Ecken
+        hall(w, s * 55, e * 56, 12, 12, 4.5, e);                // Hallen in den Ecken
         w.runWall(s * 40, e * 40, 14, 0.6, 14);              // große Wände (14 m hoch) zwischen den Spawns
         w.block(s * 52, e * 26, 1, 6, 1.2, DARK, NEON);       // Deckung an den Seitenspawns
         w.crate(s * 30, e * 16, 1.2);
         w.crate(s * 31.3, e * 16.2, 1);
       }
       // Große hohe Dächer: über den inneren Gassen (12 m) und über den äußeren Gassen (13 m)
-      hall(s * 20.5, 0, 13, 40, 12, 0);
-      hall(0, s * 46, 30, 12, 13, 0);
+      hall(w, s * 20.5, 0, 13, 40, 12);
+      hall(w, 0, s * 46, 30, 12, 13);
       w.runWall(s * 32.5, 0, 0.6, 12, 12);                  // hohe Wand neben dem Laufsteg
       // Unterführung zwischen Zentrum und Spawn: zwei Wände, Dach auf 3,5 m
       for (const k of [-1, 1]) w.box(0, 0, s * (32 + k * 2.2), 12, 3.5, 0.6, DARK);
@@ -294,13 +295,110 @@
     w.deck(0, 0, 13, 13, 8, 0x3d4a66, 0xff4d5e);
     w.addFloor(0x2a3040, 0x323a4d, 0x1d2129);
   }
+
+  /** Punkt um k Vierteldrehungen um die Mitte gedreht. */
+  const turn = (k, x, z) => [[x, z], [-z, x], [-x, -z], [z, -x]][k];
+  /** [x, z, …Rest] viermal, je eine Vierteldrehung weiter. */
+  const four = (x, z, ...rest) => [0, 1, 2, 3].map((k) => [...turn(k, x, z), ...rest]);
+  console.assert(four(1, 2, 6).join('|') === '1,2,6|-2,1,6|-1,-2,6|2,-1,6', 'maps: four');
+
+  /**
+   * OVERDRIVE (180 × 180 m, vierfach gedreht): vier Ebenen auf 0, 6, 12 und 18 m. Schluchten zum Wallrunnen auf den
+   * Achsen, darüber Himmelsbrücken, eine Ringstraße auf 6 m, Aufwinde nach oben und Boost-Ringe an jeder Lücke.
+   */
+  function buildOverdrive(w) {
+    const PINK = 0xff5ce1;
+    const SLAB = 0x3f3a63;
+    w.trimDrop = 0.16;
+    w.addWalls(0x2a2545, PINK, 0x1d1930, 16);
+    for (let k = 0; k < 4; k++) {
+      /** Baustein mit (x, z, Breite, Tiefe, …) gedreht aufstellen. */
+      const put = (name, x, z, sx, sz, ...rest) => w[name](...turn(k, x, z), ...(k % 2 ? [sz, sx] : [sx, sz]), ...rest);
+      const pad = (x, z, power, push, y) => w.pad(...turn(k, x, z), power, turn(k, ...push), y);
+      const gate = (x, y, z, axis) => { const [a, b] = turn(k, x, z); w.gate(a, y, b, k % 2 ? (axis === 'x' ? 'z' : 'x') : axis); };
+      const roof = (x, z, sx, sz, h) => hall(w, ...turn(k, x, z), ...(k % 2 ? [sz, sx] : [sx, sz]), h);
+
+      // ---- Achse: Spawn → Schlucht → Zentrum ----
+      roof(0, 81, 16, 10, 5.5);                                     // Spawn-Unterstand
+      for (const e of [-1, 1]) {
+        put('runWall', e * 4, 26, 0.8, 16, 14);                      // Schlucht, zwei Abschnitte
+        put('runWall', e * 4, 58, 0.8, 22, 14);
+        put('deck', e * 21.5, 40, 23, 5, 6, SLAB, PINK);             // Ringstraße auf 6 m
+        pad(e * 7.5, 72, 12, [0, -30]);                              // Katapult außen an der Schlucht entlang
+      }
+      put('deck', 0, 20.5, 3, 31, 12, SLAB);                         // Himmelsbrücken auf 12 m mit Lücke
+      put('deck', 0, 54, 3, 18, 12, SLAB);
+      gate(0, 3, 38, 'z');
+      gate(0, 8.4, 40, 'x');
+      gate(0, 14.2, 40.5, 'z');
+      pad(0, 17, 17, [0, -9]);                                     // auf die Plattform in der Mitte
+
+      // ---- Zwischen den Achsen ----
+      w.vent(...turn(k, 16, 16), 2.2, 19);
+      put('runWall', 25, 21, 12, 0.8, 10);
+      put('runWall', 30, 29, 0.8, 11, 10);
+      put('runWall', 19, 30, 11, 0.8, 9);
+      put('block', 50, 19, 1, 6, 1.3, DARK, PINK);
+      put('block', 14, 51, 5, 1, 1.3, DARK, PINK);
+
+      // Eckplattform auf 6 m mit zweiter Etage auf 12 m
+      put('deck', 40, 40, 14, 14, 6, SLAB, PINK);
+      put('deck', 40, 40, 8, 8, 12, SLAB);
+      pad(45, 26.5, 19, [0, 11]); // neben, nicht unter der Ringstraße
+      pad(46, 46, 17, [-6, -6], 6);
+
+      // Große Halle (Dach auf 14 m) mit Wallrun-Gang und Steg auf 6 m
+      roof(68, 28, 24, 34, 14);
+      for (const x of [63.5, 72.5]) put('runWall', x, 28, 0.8, 20, 10);
+      put('deck', 68, 28, 4, 14, 6, SLAB);
+      w.crate(...turn(k, 68, 15), 1.5);
+      w.crate(...turn(k, 66.4, 41), 1.3);
+
+      // Turm mit zwei Seitenwänden
+      put('block', 30, 68, 10, 10, 6, DARK, PINK);
+      put('deck', 30, 68, 6, 6, 12, SLAB);
+      put('runWall', 19, 68, 0.8, 16, 12);
+      put('runWall', 41, 66, 0.8, 16, 12);
+      pad(30, 56, 19, [0, 9]);
+
+      // Eckturm auf 12 m, Katapult an der Außenwand entlang
+      put('block', 76, 76, 12, 12, 12, DARK, PINK);
+      pad(74, 61.5, 24, [0, 9]);
+      pad(86, 58, 12, [0, -32]);
+      w.crate(...turn(k, 56, 56), 1.6);
+      w.crate(...turn(k, 57.6, 56.4), 1.1);
+
+      // Stützen der Mittelplattform
+      put('block', 7, 7, 4, 4, 5.6, DARK, PINK);
+    }
+    // Zentrum: Plattformen auf 6 (King of the Hill), 12 und 18 m
+    w.box(0, 5.6, 0, 22, 0.4, 22, SLAB);
+    w.box(0, 5.84, 0, 22.06, 0.05, 22.06, PINK, { collide: false });
+    w.deck(0, 0, 10, 10, 12, SLAB);
+    w.deck(0, 0, 6, 6, 18, SLAB, 0xffd32a);
+    w.addFloor(0x2b2742, 0x353052, 0x181528);
+
+    // Skyline rundherum (nur Kulisse)
+    const deco = { collide: false, solid: false };
+    for (let i = 0; i < 44; i++) {
+      const a = (i / 44) * Math.PI * 2;
+      const r = 145 + (i * 37 % 60);
+      const h = 18 + (i * 53 % 60);
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      const s = 9 + (i * 29 % 9);
+      w.box(x, 0, z, s, h, s, i % 2 ? 0x2a2545 : 0x3a3360, deco);
+      w.box(x, h, z, s + 0.4, 0.7, s + 0.4, i % 3 ? PINK : NEON, deco);
+    }
+  }
+
   FPS.MAPS = {
     outpost: {
       name: 'OUTPOST',
       info: 'Symmetric desert outpost: hill with a tunnel, a network of mine shafts under the whole map, roofs everywhere against the gunship.',
       spawns: [[0, 41, 0], [0, -41, Math.PI]],
       zone: [0, 0, 4.5, 3.6],   // King of the Hill: [x, z, Boden-y, Radius] – oben auf dem Hügel
-      packs: [[-14, 10], [14, -10], [24.5, 12], [-24.5, -12]],   // Medipacks [x, z], hinter den Deckungswänden
+      packs: [[-14, 10], [14, -10], [24.5, 12], [-24.5, -12]],   // Medipacks [x, z, optional Boden-y], hinter den Deckungswänden
+      powers: [[0, 0, 4.8]],
       build: buildOutpost,
       targets: {}   // keine Dummys und Zielscheiben: reine PvP-Map
     },
@@ -312,6 +410,19 @@
       zone: [0, 0, 3, 4],
       packs: [[0, 32], [0, -32], [30, 0], [-30, 0], [55, 56], [-55, -56], [55, -56], [-55, 56]],
       build: buildRush,
+      targets: {},
+      powers: [[0, 0, 3], [40, 0, 6], [-40, 0, 6]]
+    },
+    overdrive: {
+      name: 'OVERDRIVE',
+      info: 'Huge (180 × 180 m) with four levels: wallrun canyons, sky bridges, a ring road at 6 m, updrafts and boost rings.',
+      half: 90,
+      sky: 0x6d5aa8,
+      spawns: [...four(0, 80), ...four(60, 60)].map(([x, z], i) => [x, z, (i < 4 ? 0 : Math.PI / 4) - (i % 4) * Math.PI / 2]),
+      zone: [0, 0, 6, 4.6],
+      packs: [...four(68, 28, 6), ...four(21.5, 40, 6)],
+      powers: [[0, 0, 18], ...four(40, 40, 12)],   // Power-ups [x, z, Boden-y]
+      build: buildOverdrive,
       targets: {}
     },
     test: {

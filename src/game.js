@@ -69,7 +69,7 @@
   const explosions = new FPS.Explosions(scene, { debris, smoke, decals });
   // Druckwellen von Supernova und Ragnarök: Ziele fliegen weg, Mitspieler im Radius sterben.
   const superBlast = (point, dir, cfg, direct) => {
-    match.blast(point, cfg, 250);
+    match.blast(point, cfg, 250, weapons.current.cfg.id);
     return targets.blast(point, dir, cfg, direct);
   };
   const singularities = new FPS.Singularities({
@@ -181,9 +181,7 @@
     const spread = weapons.spread(player);
     rig.aimQuaternion(player, aim);
 
-    const angle = rand(0, Math.PI * 2);
-    const radius = Math.tan(spread) * Math.sqrt(Math.random());
-    const direction = new THREE.Vector3(Math.cos(angle) * radius, Math.sin(angle) * radius, -1).normalize().applyQuaternion(aim);
+    const direction = scatter(cfg.pellets ? 0 : spread);
     const origin = new THREE.Vector3(player.position.x, player.position.y + player.eye + rig.dip.x, player.position.z);
 
     scene.updateMatrixWorld();
@@ -206,6 +204,8 @@
       singularities.fire(origin.clone().addScaledVector(direction, 1.8), direction, cfg.singularity, weapon.power);
     } else if (cfg.explosion) {
       fireRail(cfg, start, end, hit, direction);
+    } else if (cfg.pellets) {
+      firePellets(cfg, origin, start, direction, spread);
     } else {
       tracers.spawn(start, end, sniper ? 0.05 : 0.022, sniper ? 0.22 : 0.07);
       if (hit) resolveHit(hit, direction, cfg);
@@ -217,23 +217,67 @@
     if (cfg.launch) player.launch(direction, cfg.launch);
     else player.applyKnockback(direction, cfg.recoil.knockback);
 
+    const shotgun = cfg.id === 'shotgun';
     const rail = cfg.id === 'rail';
     const nova = cfg.id === 'nova';
     const ragnarok = !!cfg.orbital;
     worldFlash.color.set(ragnarok ? 0xff3b1f : nova ? 0xb48cff : rail ? 0x6fe6ff : 0xffb347);
     viewFlash.color.copy(worldFlash.color);
     worldFlash.position.copy(origin).addScaledVector(direction, 1.2);
-    worldFlash.intensity = ragnarok ? 520 : nova ? 420 : rail ? 220 : sniper ? 90 : 45;
+    worldFlash.intensity = ragnarok ? 520 : nova ? 420 : rail ? 220 : sniper || shotgun ? 90 : 45;
     viewFlash.position.copy(muzzlePosition());
-    viewFlash.intensity = ragnarok ? 16 : nova ? 14 : rail ? 9 : sniper ? 5 : 2.5;
+    viewFlash.intensity = ragnarok ? 16 : nova ? 14 : rail ? 9 : sniper || shotgun ? 5 : 2.5;
 
     if (ragnarok) {
       puffMuzzle(70, 3.6);
       hud.flash(0.6, 5);
     } else if (nova) puffMuzzle(60, 3.4);
     else if (rail) puffMuzzle(30, 2.6);
-    else puffMuzzle(sniper ? 16 : 3, sniper ? 1.6 : 1);
+    else puffMuzzle(shotgun ? 22 : sniper ? 16 : 3, shotgun ? 1.9 : sniper ? 1.6 : 1);
   };
+
+  /** Zufällige Richtung im Streukegel um die Zielrichtung (aim muss gesetzt sein). */
+  function scatter(spread) {
+    const angle = rand(0, Math.PI * 2);
+    const radius = Math.tan(spread) * Math.sqrt(Math.random());
+    return new THREE.Vector3(Math.cos(angle) * radius, Math.sin(angle) * radius, -1).normalize().applyQuaternion(aim);
+  }
+
+  /** Schrotladung: jede Kugel hat ihren eigenen Strahl, Treffer werden pro Gegner zusammengezählt. */
+  function firePellets(cfg, origin, start, forward, spread) {
+    const solids = world.solids.concat(targets.hittables(), net.hittables());
+    const players = new Map();
+    const total = { points: 0, kills: 0, head: false, hit: false };
+    for (let i = 0; i < cfg.pellets; i++) {
+      const dir = scatter(spread);
+      raycaster.set(origin, dir);
+      const hit = raycaster.intersectObjects(solids, false)[0];
+      tracers.spawn(start, hit ? hit.point : origin.clone().addScaledVector(dir, 60), 0.014, 0.07);
+      if (!hit) continue;
+      const [full, none] = cfg.falloff;
+      const damage = cfg.damage * FPS.util.clamp(1 - (hit.distance - full) / (none - full), 0.1, 1);
+      const { remote, head, target } = hit.object.userData;
+      if (remote) {
+        const sum = players.get(remote) || { damage: 0, count: 0, head: false };
+        sum.damage += damage * (head ? cfg.headMultiplier : 1);
+        sum.count++;
+        sum.head = sum.head || !!head;
+        players.set(remote, sum);
+      } else if (target) {
+        if (!target.alive) continue;   // schon von einer früheren Kugel erledigt
+        const result = target.hit({ damage, point: hit.point, direction: dir, mesh: hit.object, weapon: cfg });
+        total.hit = true;
+        total.points += result.points;
+        total.kills += result.killed ? 1 : 0;
+        total.head = total.head || (result.killed && result.head);
+      } else if (i % 2 === 0) impact(hit, false);
+    }
+    for (const [id, sum] of players) match.pellets(id, cfg, sum.damage, sum.head, sum.count / cfg.pellets, forward);
+    if (total.hit) {
+      hud.registerHit({ points: total.points, killed: total.kills > 0, head: total.head, kills: total.kills });
+      sound.hit(total.head);
+    }
+  }
 
   /** Strahl, Schockwelle, Druckwelle, Aufblitzen und Freeze-Frame. */
   function fireRail(cfg, start, end, hit, direction) {
@@ -253,7 +297,7 @@
       : direction.clone().negate();
     const direct = hit && hit.object.userData.target;
     const { count, points } = targets.blast(end, direction, blast, direct);
-    match.blast(end, blast, 120);
+    match.blast(end, blast, 120, cfg.id);
     explosions.spawn(end, normal, blast);
 
     if (count) {
@@ -269,7 +313,7 @@
 
   function resolveHit(hit, direction, cfg) {
     const { remote, head } = hit.object.userData;
-    if (remote) return match.shoot(remote, cfg, !!head);
+    if (remote) return match.shoot(remote, cfg, !!head, direction);
     const target = hit.object.userData.target;
     if (target) {
       const result = target.hit({ damage: cfg.damage, point: hit.point, direction, mesh: hit.object, weapon: cfg });
@@ -281,9 +325,12 @@
       }
       return;
     }
+    impact(hit, cfg.id === 'sniper');
+  }
 
+  /** Einschlag in Wand oder Boden: Loch, Splitter, Staub. */
+  function impact(hit, big) {
     const normal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
-    const big = cfg.id === 'sniper';
     decals.spawn(hit.point, normal, big ? 0.26 : 0.11);
     for (let i = 0; i < (big ? 24 : 7); i++) {
       const velocity = normal.clone().multiplyScalar(rand(1, big ? 7 : 4))
@@ -322,7 +369,7 @@
   // Gunship im Multiplayer: Einschläge treffen Mitspieler, die anderen sehen die Explosion.
   const GUNSHIP_DAMAGE = { 25: 34, 40: 75, 105: 160, m: 250 };   // m = Rakete
   gunship.ctx.onImpact = (point, gun) => {
-    match.blast(point, gun, GUNSHIP_DAMAGE[gun.id]);
+    match.blast(point, gun, GUNSHIP_DAMAGE[gun.id], gun.id === 'm' ? 'missile' : 'gunship');
     const at = point.toArray().map((v) => Math.round(v * 100) / 100);
     net.event({ e: 'shot', a: [...at, ...at], w: `gs${gun.id}` });
   };
@@ -339,7 +386,13 @@
       }
       return;
     }
-    if (msg.e === 'died' && remote) burst(remote.group.position, remote.group.children[0].material.color);
+    if (msg.e === 'chat') return chat.receive(remote ? remote.name : 'Player', msg.n);
+    if (msg.e === 'rope') return gadgets.remoteRope(id, msg.a, msg.d);
+    if (msg.e === 'kick') {
+      if (remote) remote.kick = 1;
+      return;
+    }
+    if (msg.e === 'died' && remote) burst(remote.group.position, remote.figure.tint[0].material.color);
     if (msg.e === 'lance') {   // trust boundary: 3 endliche Zahlen
       if (Array.isArray(msg.a) && msg.a.length === 3 && msg.a.every(Number.isFinite)) lanceAim = vec(msg.a[0], msg.a[1], msg.a[2]);
       return;
@@ -370,12 +423,24 @@
       tracers.spawn(start, end, 0.2, 0.4, 0x35e8ff);
       explosions.spawn(end, vec(0, 1, 0), cfg.explosion);
       sound.explosion(end.distanceTo(camera.position));
+    } else if (cfg.pellets) {
+      for (let i = 0; i < 8; i++) {
+        const reach = start.distanceTo(end) * 0.09;
+        tracers.spawn(start, end.clone().add(vec(rand(-reach, reach), rand(-reach, reach), rand(-reach, reach))), 0.02, 0.1, 0xff8a3d);
+      }
+      sound.distantShot(start.distanceTo(camera.position) * 0.7);
     } else {
       tracers.spawn(start, end, cfg.id === 'sniper' ? 0.05 : 0.03, cfg.id === 'sniper' ? 0.25 : 0.09, 0xff8a3d);
       sound.distantShot(start.distanceTo(camera.position));
     }
   };
   match.onStart = () => menu.setMatch(true);
+  match.onBoom = (at) => {   // Hot Potato: die Bombe geht hoch
+    explosions.spawn(at, vec(0, 1, 0), { radius: 9, shockwaveTime: 0.7, debris: 140 });
+    const distance = at.distanceTo(camera.position);
+    sound.explosion(distance);
+    rig.addShake(1.4 * Math.max(0, 1 - distance / 60));
+  };
   match.onWeapon = (id) => {   // Gun Game: nächste Waffe sofort in die Hand
     weapons.select(id);
     if (playing) hud.setWeapon(weapons.current.cfg);
@@ -414,8 +479,40 @@
     }
   });
 
+  const gadgets = new FPS.Gadgets({
+    scene, viewScene, player, net, match, targets, world, sound, hud, rig,
+    eye: eyePosition,
+    aim: () => new THREE.Vector3(0, 0, -1).applyQuaternion(rig.aimQuaternion(player, aim)),
+    dust: (at) => { for (let i = 0; i < 12; i++) smoke.spawn(at, new THREE.Vector3(rand(-2, 2), rand(0, 2), rand(-2, 2)), { size: rand(0.15, 0.3), life: rand(0.3, 0.6), color: 0xd9dde5 }); },
+    freeze: (seconds) => { freeze = Math.max(freeze, seconds); }
+  });
+  const chat = new FPS.Chat({ net, input, sound, playing: () => playing });
+  const matchJoin = net.onJoin;
+  net.onJoin = (id) => {
+    matchJoin(id);
+    chat.line(`${net.remotes.get(id).name} joined`);
+  };
+
+  // Eigene Figur neben dem Menü: zeigt Hut, Farbe und Waffe
+  const mirror = new FPS.Figure(FPS.PLAYER_COLORS[0]);
+  const mirrorScene = new THREE.Scene();
+  mirrorScene.add(new THREE.HemisphereLight(0xe6f2ff, 0x6a5560, 2.6), mirror.root);
+  const mirrorSun = new THREE.DirectionalLight(0xfff0d0, 3);
+  mirrorSun.position.set(-1.5, 3, -3);
+  mirrorScene.add(mirrorSun);
+  const mirrorCamera = new THREE.PerspectiveCamera(28, 1, 0.1, 20);
+  menu.onLook = (hat, color) => {
+    net.hat = hat;
+    net.color = color;
+    mirror.setHat(FPS.HAT_IDS[hat]);
+    mirror.setMain(FPS.util.flat(FPS.PLAYER_COLORS[color]));
+  };
+  menu.applyLook();
+  let mirrorGun = '';
+
   function setPlaying(value) {
     playing = value;
+    if (!value) player.hook = null;
     if (!value) {
       weapons.cancelCharge();
       gunship.exit();
@@ -495,7 +592,7 @@
       }
       decals.spawn(vec(p.x, p.y + 0.01, p.z), vec(0, 1, 0), 1.6);
       const { count, points } = targets.blast(vec(p.x, p.y + 0.5, p.z), vec(0, -1, 0), cfg, null);
-      match.blast(vec(p.x, p.y + 0.5, p.z), cfg, 45 * strength);
+      match.blast(vec(p.x, p.y + 0.5, p.z), cfg, 45 * strength, 'slam');
       if (count) {
         hud.registerHit({ points, killed: true, head: false, kills: count, label: ` ${count}× SLAM` });
         sound.hit(false);
@@ -531,6 +628,30 @@
     if (Math.random() < 0.6) debris.spawn(at, back.clone().multiplyScalar(1.5).setY(rand(1, 3)), rand(0.02, 0.05), Math.random() < 0.5 ? 0xffd32a : 0xff9a3d, rand(0.2, 0.4));
   }
 
+  /** Boost-Ringe und Aufwinde der Map. */
+  let gateCooldown = 0;
+  function boosts(dt) {
+    const p = player.position;
+    const mv = FPS.CONFIG.player.move;
+    gateCooldown -= dt;
+    for (const gate of world.gates) {
+      const along = gate.axis === 'x' ? p.x - gate.x : p.z - gate.z;
+      const side = gate.axis === 'x' ? p.z - gate.z : p.x - gate.x;
+      if (gateCooldown > 0 || Math.abs(along) > 1.1 || Math.hypot(side, p.y + 0.9 - gate.y) > gate.radius) continue;
+      gateCooldown = 0.5;
+      gate.flash = 1;
+      player.boost(mv.gateSpeed);
+      sound.gate();
+    }
+    for (const vent of world.vents) {
+      if (Math.hypot(p.x - vent.x, p.z - vent.z) > vent.radius || p.y > vent.top) continue;
+      player.velocity.y = FPS.util.damp(player.velocity.y, mv.ventSpeed, 5, dt);
+      if (player.onGround) player.velocity.y = 6;
+      player.onGround = player.launched = player.slamming = false;
+      player.jumpsLeft = mv.airJumps;
+    }
+  }
+
   // ---------- Schleife ----------
   const gravity = new THREE.Vector3();
   const inverse = new THREE.Quaternion();
@@ -557,6 +678,8 @@
     }
     elapsed += dt;
     world.update(dt);
+    gadgets.update(dt);
+    chat.update();
     targets.update(dt, player.position);
     if (weapons.current) net.weapon = weapons.current.cfg.id;   // vor der ersten Waffenwahl gibt es noch keine
     net.update(dt);
@@ -579,6 +702,7 @@
     if (playing && gunshipFrame(dt, realDt)) {
       // Das Gunship steuert die Kamera, der Spieler wartet am Boden.
     } else if (playing && match.dead > 0) {
+      player.hook = null;
       match.deathView(camera);   // Todesbildschirm: keine Steuerung, Blick auf den Killer
       input.dx = input.dy = 0;
     } else if (playing) {
@@ -586,12 +710,14 @@
       rig.look(player, input.dx, input.dy, FPS.CONFIG.player.sensitivity * adsSens * (camera.fov / FPS.CONFIG.camera.fov));
       const current = weapons.current;
       const slow = current.charging ? current.cfg.charge.slow : 1;
-      player.update(dt, input, weapons.ads > 0.5, (current.cfg.moveSpeedFactor || 1) * slow);
+      player.update(dt, input, weapons.ads > 0.5, (current.cfg.moveSpeedFactor || 1) * slow * match.speedFactor);
       // Sprungpads
       for (const pad of world.pads) {
         const p = player.position;
-        if (player.onGround && p.y <= pad.y + 0.05 && Math.hypot(p.x - pad.x, p.z - pad.z) < pad.radius + 0.15) player.bounce(pad.power, pad.push);
+        if (player.onGround && p.y <= pad.y + 0.05 && p.y > pad.y - 0.3 && Math.hypot(p.x - pad.x, p.z - pad.z) < pad.radius + 0.15) player.bounce(pad.power, pad.push);
       }
+      boosts(dt);
+      gadgets.control(dt, input);
       weapons.update(dt, input, player);
       honk(dt);
       rig.breathAmount = (weapons.current.cfg.breath || 0) * FPS.util.smooth(weapons.ads);
@@ -643,8 +769,13 @@
     } else {
       // Kamerafahrt durch die Arena hinter dem Menü.
       const t = elapsed * 0.09 + 1.2;
-      camera.position.set(Math.cos(t) * 40, 17, Math.sin(t) * 40);
+      const wide = FPS.CONFIG.arena.half / 45;
+      camera.position.set(Math.cos(t) * 40 * wide, 17 * wide, Math.sin(t) * 40 * wide);
       camera.lookAt(0, 1.5, -3);
+      const gun = weapons.current ? weapons.current.cfg.id : 'shotgun';
+      if (gun !== mirrorGun) mirror.setGun(mirrorGun = gun);
+      mirror.root.rotation.y = Math.sin(elapsed * 0.6) * 0.7;
+      mirror.animate(dt, { pitch: -0.15 });
       camera.fov = 70;
       camera.updateProjectionMatrix();
     }
@@ -664,10 +795,44 @@
     input.endFrame();
   }
 
+  // Weltbild für die Linse des Zielfernrohrs (Kopie des fertigen Bildes vor der Waffe)
+  const buffer = new THREE.Vector2();
+  let lensImage = null;
+  const sunAt = new THREE.Vector3();
+  function prepareGlass() {
+    const glass = FPS.glass.shared;
+    renderer.getDrawingBufferSize(buffer);
+    glass.uSize.value.copy(buffer);
+    // Sonne: Lage im Bild; Reflexe nur, wenn sie vor der Kamera steht
+    sunAt.copy(world.sun.position).normalize().multiplyScalar(100).add(camera.position).project(camera);
+    const reach = Math.hypot(sunAt.x, sunAt.y);
+    glass.uSun.value.set(sunAt.x, sunAt.y, sunAt.z < 1 ? Math.max(0, 1 - reach / 2.4) * (1 - world.dim) : 0);
+    if (!weapons.current.model.optic || weapons.ads < 0.02) return;
+    if (!lensImage || lensImage.image.width !== buffer.x || lensImage.image.height !== buffer.y) {
+      if (lensImage) lensImage.dispose();
+      lensImage = glass.uScene.value = new THREE.FramebufferTexture(buffer.x, buffer.y);
+    }
+    renderer.copyFramebufferToTexture(lensImage);
+  }
+
+  /** Figur neben dem Menü (nur wenn daneben Platz ist). */
+  function renderMirror() {
+    if (menu.root.classList.contains('hidden') || menu.home.classList.contains('hidden') || window.innerWidth < 900) return;
+    mirrorCamera.aspect = camera.aspect;
+    mirrorCamera.position.set(0, 1.35, -5.4);
+    mirrorCamera.lookAt(0, 1.05, 0);
+    // Figur aus der Bildmitte nach rechts schieben
+    mirrorCamera.setViewOffset(window.innerWidth, window.innerHeight, -window.innerWidth * 0.27, 0, window.innerWidth, window.innerHeight);
+    renderer.clearDepth();
+    renderer.render(mirrorScene, mirrorCamera);
+  }
+
   function render() {
     renderer.clear();
     renderer.render(scene, camera);
+    if (!playing) renderMirror();
     if (playing && !gunship.active && !missile.active && !(match.dead > 0)) {
+      prepareGlass();
       renderer.clearDepth();
       renderer.render(viewScene, viewCamera);
     }
@@ -691,6 +856,10 @@
       get slowTime() { return slowTime; },
       gunship,
       missile,
+      gadgets,
+      chat,
+      mirror,
+      renderer,
       giveStreak() { hud.onKills(streakNeeded); },
       get freeze() { return freeze; },
       render,

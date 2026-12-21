@@ -1,19 +1,20 @@
 // Spielmodi im Raum: der Host startet ein Match, gespielt wird, bis einer das Ziel erreicht.
 // Jeder zählt seine eigenen Punkte und schickt sie mit der Position mit; der Host entscheidet, wer gewonnen hat.
 (() => {
-  const LADDER = ['ar15', 'sniper', 'rail', 'ar15', 'sniper'];   // Gun Game: Waffe pro Stufe
+  const LADDER = ['ar15', 'shotgun', 'sniper', 'rail', 'shotgun', 'sniper'];   // Gun Game: Waffe pro Stufe
   const MODES = {
     dm: { name: 'DEATHMATCH', info: 'Free for all. First to 10 kills wins.', limit: 10, unit: ' kills' },
     koth: { name: 'KING OF THE HILL', info: 'Stand in the glowing zone to score. First to 60 seconds wins. Kills don\'t count.', limit: 60, unit: 's' },
     tdm: { name: 'TEAM DEATHMATCH', info: 'Red vs Blue, teams are shuffled by the host. First team to 15 kills wins. No friendly fire.', limit: 15, unit: ' kills' },
-    gg: { name: 'GUN GAME', info: 'Every kill gives you the next weapon: AR-15 → Sniper → Rail-Cannon → AR-15 → Sniper. First through the ladder wins.', limit: LADDER.length, unit: ' kills' }
+    gg: { name: 'GUN GAME', info: 'Every kill gives you the next weapon: AR-15 → Super Shotgun → Sniper → Rail-Cannon → Shotgun → Sniper. First through the ladder wins.', limit: LADDER.length, unit: ' kills' },
+    bomb: { name: 'HOT POTATO', info: 'One player carries a ticking bomb. Kick (V) or touch someone to pass it on. When it blows, everyone else scores. First to 5. Guns only push.', limit: 5, unit: ' pts' }
   };
   // Party-Regeln, die der Host in der Lobby einschaltet (als Buchstaben-String übers Netz)
   const RULES = { b: 'Big heads', l: 'Low gravity', i: 'Instagib (one hit kills)', h: 'Short match (half the score limit)' };
   const MAX_HP = 100;
   const MAX_DAMAGE = 250;   // trust boundary: Obergrenze pro Treffer; mehr als 100 HP braucht ohnehin keiner
   const MAX_KNOCK = 60;     // trust boundary: Obergrenze fürs Wegschleudern (m/s)
-  const BANNER_TIME = 4;    // Sekunden Siegesanzeige, danach zurück in die Lobby
+  const BANNER_TIME = 8;    // Sekunden Siegesanzeige, danach zurück in die Lobby
   const SPAWN_SAFE = 2;     // Sekunden unverwundbar nach dem Respawn (gegen Spawn-Camper)
   const DEATH_TIME = 2;     // Sekunden Todesbildschirm
   const BASE_GRAVITY = FPS.CONFIG.player.gravity;
@@ -27,6 +28,23 @@
   const PACK_HEAL = 50;
   const PACK_TIME = 20;
 
+  // Power-ups: an jeder Stelle wechseln sich die drei Sorten ab
+  const POWERS = [
+    { id: 'dmg', name: 'DOUBLE DAMAGE', color: 0xff4757, time: 12 },
+    { id: 'speed', name: 'SPEED', color: 0x35e8ff, time: 12 },
+    { id: 'shield', name: '+100 SHIELD', color: 0xffd32a, time: 0 }
+  ];
+  const POWER_TIME = 25;   // Sekunden bis zum nächsten
+
+  // Hot Potato: der Host führt die Bombe, alle anderen zeigen sie nur an
+  const FUSE = 15;
+  const BOMB_PAUSE = 3;
+
+  // Womit jemand getroffen wurde, für Killfeed und Todesbildschirm
+  const CAUSES = { kick: 'KICK', hook: 'HOOK', slam: 'SLAM', gunship: 'GUNSHIP', missile: 'MISSILE', bomb: 'BOMB' };
+  for (const [id, cfg] of Object.entries(FPS.CONFIG.weapons)) CAUSES[id] = cfg.name;
+  const causeName = (w) => (Object.hasOwn(CAUSES, w) ? CAUSES[w] : '✖');
+
   const TEAMS = [{ name: 'RED', color: 0xff4757 }, { name: 'BLUE', color: 0x1e90ff }];
   const TEAM_MATS = TEAMS.map((t) => FPS.util.flat(t.color));
 
@@ -39,7 +57,7 @@
   class Match {
     constructor({ net, player, hud, sound, scene }) {
       Object.assign(this, { net, player, hud, sound, scene });
-      this.packs = [];        // { mesh, timer } – Medipacks der aktuellen Map, nur während eines Matches
+      this.packs = [];        // { mesh, timer, power?, turn } – Medipacks und Power-ups der Map, nur während eines Matches
       this.mode = null;       // null = kein Match (Solo oder freies Herumlaufen im Raum)
       this.rules = '';
       this.red = new Set();   // Team Deathmatch: IDs im roten Team
@@ -60,6 +78,12 @@
       this.deathText = document.getElementById('death');
       this.hitDir = document.getElementById('hit-dir');
       this.dead = 0;
+      this.bomb = null;       // Hot Potato: { to, time, held }
+      this.onBoom = null;     // (Punkt) => {} Explosion der Bombe zeigen
+      this.stats = { kills: 0, deaths: 0, kicks: 0, far: 0, best: 0 };
+      this.allStats = new Map();
+      this.bombAlert = document.getElementById('bomb-alert');
+      this.powerText = document.getElementById('power');
       this.damage = document.getElementById('damage');
 
       // Leuchtender Ring für King of the Hill
@@ -70,6 +94,17 @@
       this.zone.rotation.x = -Math.PI / 2;
       this.zone.visible = false;
       scene.add(this.zone);
+
+      // Bombe über dem Kopf des Trägers
+      this.bombMesh = new THREE.Group();
+      this.bombBody = new THREE.Mesh(new THREE.IcosahedronGeometry(0.34, 1), new THREE.MeshStandardMaterial({ color: 0x15181f, emissive: 0xff2020, emissiveIntensity: 0, flatShading: true }));
+      const fuse = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.22, 5), FPS.util.flat(0xc9a26b));
+      fuse.position.y = 0.42;
+      const spark = new THREE.Mesh(new THREE.OctahedronGeometry(0.09, 0), new THREE.MeshBasicMaterial({ color: 0xffd32a }));
+      spark.position.y = 0.55;
+      this.bombMesh.add(this.bombBody, fuse, spark);
+      this.bombMesh.visible = false;
+      scene.add(this.bombMesh);
 
       net.onEvent = (id, msg) => this.event(id, msg);
       // Host: wer während eines Matches dazukommt, steigt sofort ein (neues Team-Mitglied: Blau)
@@ -97,23 +132,40 @@
       if (msg.e === 'hit' && msg.to === me) {
         // Wegschleudern geht auch ohne Match – Freunde durch die Gegend schießen macht auch im Free Roam Spaß.
         if (Array.isArray(msg.k) && msg.k.length === 3 && msg.k.every(Number.isFinite)) this.knock(msg.k);
-        if (this.mode && !this.ending && Number.isFinite(msg.d) && msg.d > 0) this.hurt(id, Math.min(msg.d, MAX_DAMAGE));
+        if (this.mode && !this.ending && Number.isFinite(msg.d) && msg.d > 0) this.hurt(id, Math.min(msg.d, MAX_DAMAGE), msg.w);
         return;
       }
-      if (msg.e === 'pack' && Number.isInteger(msg.n) && this.packs[msg.n]) this.packs[msg.n].timer = PACK_TIME;
+      if (msg.e === 'pack' && Number.isInteger(msg.n) && this.packs[msg.n]) this.usePack(this.packs[msg.n]);
+      if (msg.e === 'stats' && Array.isArray(msg.a) && msg.a.length === 5 && msg.a.every((v) => Number.isInteger(v) && v >= 0 && v < 10000)) {
+        const [kills, deaths, kicks, far, best] = msg.a;
+        this.allStats.set(id, { name: this.nameOf(id), kills, deaths, kicks, far, best });
+        if (this.ending > 0) this.showAwards();
+      }
+      if (this.mode === 'bomb' && !this.ending) {
+        if (msg.e === 'bomb' && typeof msg.to === 'string' && Number.isFinite(msg.d)) this.setBomb(msg.to, msg.d);
+        if (msg.e === 'boom' && typeof msg.to === 'string') this.boom(msg.to);
+        if (msg.e === 'pass' && this.net.session.mode === 'host') this.passBomb(id, msg.to);
+      }
       if (msg.e !== 'died' || !this.mode || this.ending) return;
-      this.log(`${msg.by === me ? 'You' : this.nameOf(msg.by)} ✖ ${this.nameOf(id)}`);
+      if (!msg.by) return this.log(`${this.nameOf(id)} blew up`);
+      this.log(`${msg.by === me ? 'You' : this.nameOf(msg.by)} [${causeName(msg.w)}] ${this.nameOf(id)}`);
       this.firstBlood();
-      if (msg.by === me) this.scored(id);
+      if (msg.by === me) this.scored(id, msg.w);
     }
 
     /** Eigener Kill: Punkte, Gun-Game-Stufe, Multi-Kill-Ansage. */
-    scored(victim) {
+    scored(victim, cause) {
       if (this.mode !== 'koth') this.net.score++;
-      this.hud.registerHit({ points: 100, killed: true, head: false, kills: 0, label: ` KILLED ${this.nameOf(victim)}` });
+      this.hud.registerHit({ points: 100, killed: true, head: false, kills: 0, label: ` ${victim === this.nemesis ? 'REVENGE ON' : cause === 'kick' ? 'KICKED' : !this.player.onGround ? 'AIR KILL' : 'KILLED'} ${this.nameOf(victim)}` });
+      if (victim === this.nemesis) this.nemesis = null;
+      const shot = this.net.remotes.get(victim);
+      this.stats.kills++;
+      if (cause === 'kick') this.stats.kicks++;
+      if (shot && Object.hasOwn(FPS.CONFIG.weapons, cause)) this.stats.far = Math.max(this.stats.far, Math.round(shot.group.position.distanceTo(this.player.position)));
       if (this.hud.onKills) this.hud.onKills(2);   // Spieler-Kills zählen doppelt: 5 Kills → Gunship
       if (this.mode === 'gg' && this.net.score < LADDER.length && this.onWeapon) this.onWeapon(this.forced);
       this.streak++;
+      this.stats.best = Math.max(this.stats.best, this.streak);
       this.multi = this.since - this.lastKill < 4 ? this.multi + 1 : 1;
       this.lastKill = this.since;
       const text = this.streak === 10 ? 'UNSTOPPABLE' : this.streak === 5 ? 'RAMPAGE'
@@ -158,6 +210,10 @@
       this.rules = this.net.rules;
       this.net.score = 0;
       this.held = this.since = this.ending = this.streak = this.multi = this.xray = 0;
+      this.stats = { kills: 0, deaths: 0, kicks: 0, far: 0, best: 0 };
+      this.allStats.clear();
+      this.nemesis = this.power = this.bomb = null;
+      this.bombWait = BOMB_PAUSE;
       this.lastKill = -99;
       this.blooded = false;
       FPS.CONFIG.player.gravity = BASE_GRAVITY * (this.rules.includes('l') ? 0.4 : 1);
@@ -172,13 +228,27 @@
       const rules = [...this.rules].map((r) => RULES[r].split(' (')[0].toUpperCase());
       this.log(`${MODES[mode].name}${rules.length ? ` + ${rules.join(' + ')}` : ''} – GO!`, true);
       this.clearPacks();
-      this.packs = (FPS.MAPS[this.net.map].packs || []).map(([x, z]) => {
+      this.packs = (FPS.MAPS[this.net.map].packs || []).map(([x, z, y = 0]) => {
         const mesh = new THREE.Group();
         mesh.add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), FPS.util.flat(0xffffff, { emissive: 0x335533 })));
         for (const [w, h] of [[0.7, 0.18], [0.18, 0.7]]) mesh.add(new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.64), FPS.util.flat(0x2ed573, { emissive: 0x1a7a40 })));
-        mesh.position.set(x, 0.8, z);
+        mesh.position.set(x, y + 0.8, z);
         this.scene.add(mesh);
         return { mesh, timer: 0 };
+      });
+      (FPS.MAPS[this.net.map].powers || []).forEach(([x, z, y = 0], i) => {
+        const mesh = new THREE.Group();
+        for (const { color } of POWERS) {
+          const gem = new THREE.Group();
+          gem.add(new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), FPS.util.flat(color, { emissive: color, emissiveIntensity: 0.6 })));
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.05, 4, 12), FPS.util.flat(0xffffff, { emissive: color }));
+          ring.rotation.x = 1.2;
+          gem.add(ring);
+          mesh.add(gem);
+        }
+        mesh.position.set(x, y + 1.1, z);
+        this.scene.add(mesh);
+        this.packs.push({ mesh, timer: 0, power: true, turn: i });
       });
       this.respawn();
       if (this.forced && this.onWeapon) this.onWeapon(this.forced);
@@ -187,12 +257,34 @@
 
     end(winner) {
       this.ending = BANNER_TIME;
-      this.banner.textContent = `${winner} WINS`;
-      const ranking = document.createElement('small');   // Endstand darunter (textContent: Namen kommen von Mitspielern)
-      ranking.textContent = this.lastBoard || '';
-      this.banner.appendChild(ranking);
+      this.winner = winner;
+      this.bomb = null;
+      const s = this.stats;
+      this.allStats.set('me', { name: (this.net.session && this.net.session.name) || 'You', ...s });
+      this.net.event({ e: 'stats', a: [s.kills, s.deaths, s.kicks, s.far, s.best] });
+      this.showAwards();
       this.banner.classList.remove('hidden');
       this.sound.streakReady();
+    }
+
+    /** Siegerbanner mit Endstand und Auszeichnungen (textContent: Namen kommen von Mitspielern). */
+    showAwards() {
+      const all = [...this.allStats.values()];
+      const top = (key) => all.reduce((a, b) => (b[key] > a[key] ? b : a));
+      const awards = [
+        ['kills', 'MVP', (v) => `${v} kills`],
+        ['best', 'ON FIRE', (v) => `${v} in a row`, 2],
+        ['far', 'EAGLE EYE', (v) => `${v} m kill`, 15],
+        ['kicks', 'KICKBOXER', (v) => `${v} kick kills`],
+        ['deaths', 'PUNCHING BAG', (v) => `${v} deaths`]
+      ].filter(([key, , , min = 1]) => top(key)[key] >= min).map(([key, title, text]) => `★ ${title}: ${top(key).name} (${text(top(key)[key])})`);
+      this.banner.textContent = `${this.winner} WINS`;
+      for (const [text, name] of [[this.lastBoard || '', ''], [awards.join('\n'), 'awards']]) {
+        const block = document.createElement('small');
+        block.className = name;
+        block.textContent = text;
+        this.banner.appendChild(block);
+      }
     }
 
     stop() {
@@ -200,6 +292,10 @@
       this.clearPacks();
       this.board.textContent = this.lastBoard = '';   // leer = ausgeblendet (CSS :empty)
       this.mode = null;
+      this.power = this.bomb = null;
+      this.showBomb();
+      this.powerText.classList.add('hidden');
+      for (const remote of this.net.remotes.values()) remote.figure.setCrown(false);
       this.rules = '';
       this.net.score = 0;
       FPS.CONFIG.player.gravity = BASE_GRAVITY;
@@ -224,14 +320,128 @@
         pack.mesh.visible = pack.timer <= 0;
         pack.mesh.rotation.y += dt * 2;
         const m = pack.mesh.position;
-        if (!pack.mesh.visible || this.hp >= MAX_HP || this.dead > 0) return;
+        if (pack.power) pack.mesh.children.forEach((gem, i) => { gem.visible = i === pack.turn % POWERS.length; });
+        if (!pack.mesh.visible || (!pack.power && this.hp >= MAX_HP) || this.dead > 0) return;
         if (Math.hypot(p.x - m.x, p.z - m.z) > 1.2 || Math.abs(p.y + 0.8 - m.y) > 1.5) return;
-        this.hp = Math.min(MAX_HP, this.hp + PACK_HEAL);
-        pack.timer = PACK_TIME;
         this.net.event({ e: 'pack', n });
+        if (pack.power) {
+          const power = POWERS[pack.turn % POWERS.length];
+          this.usePack(pack);
+          if (power.id === 'shield') this.hp = Math.min(MAX_HP * 2, this.hp + 100);
+          else this.power = { ...power };
+          this.announce(power.name);
+          this.sound.power();
+          return;
+        }
+        this.usePack(pack);
+        this.hp = Math.min(MAX_HP, this.hp + PACK_HEAL);
         this.sound.select();
         this.hud.registerHit({ points: PACK_HEAL, killed: false, head: false, kills: 0, label: ' HP' });
       });
+    }
+
+    /** Eingesammelt (von mir oder einem Mitspieler): verschwindet, beim Power-up kommt danach die nächste Sorte. */
+    usePack(pack) {
+      pack.timer = pack.power ? POWER_TIME : PACK_TIME;
+      if (pack.power) pack.turn++;
+    }
+
+    /** Lauftempo-Faktor aus Power-up und Bombe. */
+    get speedFactor() {
+      const me = this.net.peer && this.net.peer.id;
+      return (this.power && this.power.id === 'speed' ? 1.45 : 1) * (this.bomb && this.bomb.to === me ? 1.2 : 1);
+    }
+
+    // ---------- Hot Potato ----------
+    setBomb(to, time) {
+      const me = this.net.peer.id;
+      const fresh = !this.bomb || this.bomb.to !== to;
+      this.bomb = { to, time: Math.min(FUSE, Math.max(0, time)), held: fresh ? 0 : this.bomb.held, tick: fresh ? 0 : this.bomb.tick };
+      if (!fresh) return;
+      this.log(`${to === me ? 'You have' : `${this.nameOf(to)} has`} the bomb`);
+      if (to === me) this.announce('BOMB!');
+    }
+
+    /** Host: Bombe vergeben und allen sagen. */
+    giveBomb(to, time) {
+      this.net.event({ e: 'bomb', to, d: Math.round(time * 10) / 10 });
+      this.setBomb(to, time);
+      this.bombSync = 1;
+    }
+
+    /** Host: Träger from gibt an to weiter. */
+    passBomb(from, to) {
+      if (!this.bomb || this.bomb.to !== from || (to !== this.net.peer.id && !this.net.remotes.has(to))) return;
+      this.giveBomb(to, Math.max(this.bomb.time, 3));
+    }
+
+    /** Eigene Bombe an einen berührten oder getretenen Mitspieler loswerden. */
+    tryPass(id) {
+      const b = this.bomb;
+      const me = this.net.peer.id;
+      if (!b || b.to !== me || b.held < 0.7) return;
+      b.held = 0.4;   // nicht jeden Frame senden, bis der Host antwortet
+      if (this.net.session.mode === 'host') this.passBomb(me, id);
+      else this.net.event({ e: 'pass', to: id });
+    }
+
+    boom(to) {
+      const me = this.net.peer.id;
+      const remote = this.net.remotes.get(to);
+      const at = to === me ? this.player.position.clone() : remote && remote.group.position.clone();
+      if (at && this.onBoom) this.onBoom(at.setY(at.y + 1));
+      this.bomb = null;
+      this.bombWait = BOMB_PAUSE;
+      if (to === me) this.die(null, 'bomb');
+      else this.net.score++;
+    }
+
+    updateBomb(dt) {
+      const me = this.net.peer.id;
+      if (this.net.session.mode === 'host') {
+        const b = this.bomb;
+        if (!b) {
+          this.bombWait -= dt;
+          const ids = [me, ...this.net.remotes.keys()];
+          if (this.bombWait <= 0 && ids.length > 1) this.giveBomb(ids[Math.floor(Math.random() * ids.length)], FUSE);
+        } else if (b.to !== me && !this.net.remotes.has(b.to)) {
+          this.bomb = null;   // Träger hat den Raum verlassen
+          this.bombWait = 1;
+        } else if (b.time <= 0) {
+          this.net.event({ e: 'boom', to: b.to });
+          this.boom(b.to);
+        } else if ((this.bombSync -= dt) <= 0) {
+          this.giveBomb(b.to, b.time);   // einmal pro Sekunde: gleicht verlorene Pakete und Nachzügler aus
+        }
+      }
+      const b = this.bomb;
+      if (!b) return;
+      b.time -= dt;
+      b.held += dt;
+      b.tick -= dt;
+      if (b.tick <= 0) {
+        b.tick = Math.max(0.12, (b.time / FUSE) * 0.9);
+        this.sound.tick(1 - Math.max(0, b.time) / FUSE);
+      }
+      if (b.to !== me || this.dead > 0) return;
+      const p = this.player.position;
+      for (const [id, remote] of this.net.remotes) {
+        if (remote.group.position.distanceTo(p) < 1.7) { this.tryPass(id); break; }
+      }
+    }
+
+    showBomb() {
+      const b = this.bomb;
+      const mine = !!b && b.to === this.net.peer?.id;
+      const remote = b && !mine && this.net.remotes.get(b.to);
+      this.bombMesh.visible = !!remote;
+      if (remote) {
+        this.bombMesh.position.copy(remote.group.position).setY(remote.group.position.y + 3.1);
+        this.bombMesh.rotation.y += 0.05;
+        this.bombBody.material.emissiveIntensity = b.tick > 0 && b.tick < 0.1 + b.time * 0.02 ? 1.6 : 0.1;
+      }
+      this.bombAlert.classList.toggle('hidden', !mine || this.dead > 0);
+      if (mine) this.bombAlert.textContent = `YOU HAVE THE BOMB · ${Math.max(0, b.time).toFixed(1)} · KICK (V) OR TOUCH SOMEONE`;
     }
 
     respawn() {
@@ -245,24 +455,41 @@
     }
 
     /** Treffer an einen Mitspieler schicken: Schaden nur im Match, Wegschleudern (k) immer. */
-    send(id, d, head, k) {
+    send(id, d, head, k, cause) {
       if (this.mode === 'tdm' && this.teamOf(id) === this.teamOf(this.net.peer.id)) return;   // kein Friendly Fire
-      const live = this.mode && !this.ending;
+      const live = this.mode && this.mode !== 'bomb' && !this.ending;   // Hot Potato: niemand verliert HP
       if (!live && !k) return;
+      if (this.power && this.power.id === 'dmg') d *= 2;
       if (live && this.rules.includes('i')) d = MAX_DAMAGE;
-      this.net.event({ e: 'hit', to: id, d: live ? d : 0, k });
+      this.net.event({ e: 'hit', to: id, d: live ? Math.round(d * 10) / 10 : 0, k, w: cause });
       if (!live) return;
       this.hud.registerHit({ points: Math.round(Math.min(d, MAX_HP)), killed: false, head, kills: 0 });
       this.sound.hit(head);
     }
 
     /** Eigener Kugeltreffer auf einen Mitspieler. */
-    shoot(id, cfg, head) {
-      this.send(id, cfg.damage * (head ? cfg.headMultiplier || 1 : 1), head);
+    shoot(id, cfg, head, dir) {
+      const push = this.mode === 'bomb' ? [dir.x * 9, 3, dir.z * 9].map(round) : undefined;
+      this.send(id, cfg.damage * (head ? cfg.headMultiplier || 1 : 1), head, push, cfg.id);
+    }
+
+    /** Schrotladung: Schaden aller Kugeln in einer Nachricht, share = Anteil der Garbe, der getroffen hat. */
+    pellets(id, cfg, damage, head, share, dir) {
+      this.send(id, damage, head, share < 0.2 ? undefined : [dir.x * cfg.push.speed * share, cfg.push.lift * share, dir.z * cfg.push.speed * share].map(round), cfg.id);
+    }
+
+    kick(id, damage, k) {
+      this.send(id, damage, false, k.map(round), 'kick');
+      this.tryPass(id);
+    }
+
+    /** Greifhaken am Gegner: zieht ihn zu mir her. */
+    pull(id, back) {
+      this.send(id, 10, false, [back.x * 30, 9, back.z * 30].map(round), 'hook');
     }
 
     /** Eigene Explosion (Rail-Cannon, Slam): Schaden mit Abfall nach außen, alle im Radius fliegen weg. */
-    blast(point, cfg, damage) {
+    blast(point, cfg, damage, cause) {
       for (const [id, remote] of this.net.remotes) {
         const dir = remote.group.position.clone().setY(remote.group.position.y + 1).sub(point);
         const distance = dir.length();
@@ -271,7 +498,7 @@
         dir.setY(0);
         if (dir.lengthSq() < 1e-4) dir.set(0, 0, 1);
         dir.normalize();
-        this.send(id, damage * f, false, [dir.x * cfg.launchSpeed * f, cfg.launchLift * f, dir.z * cfg.launchSpeed * f].map(round));
+        this.send(id, damage * f, false, [dir.x * cfg.launchSpeed * f, cfg.launchLift * f, dir.z * cfg.launchSpeed * f].map(round), cause);
       }
     }
 
@@ -288,7 +515,7 @@
       p.wall = null;
     }
 
-    hurt(from, d) {
+    hurt(from, d, cause) {
       if (this.safe > 0 || this.dead > 0) return;
       this.hp -= d;
       this.damage.style.opacity = 0.7;
@@ -303,9 +530,18 @@
       }
       this.sound.hit(false);
       if (this.hp > 0) return;
-      this.net.event({ e: 'died', by: from });
-      this.log(`${this.nameOf(from)} ✖ You`);
+      this.log(`${this.nameOf(from)} [${causeName(cause)}] You`);
       this.firstBlood();
+      this.nemesis = from;
+      this.die(from, cause);
+    }
+
+    /** Eigener Tod; from = null, wenn die Bombe schuld war. */
+    die(from, cause) {
+      if (this.dead > 0) return;
+      this.net.event({ e: 'died', by: from || undefined, w: cause });
+      this.stats.deaths++;
+      this.power = null;
       this.streak = 0;
       // Todesbildschirm: kurz auf den Killer schauen, dann Respawn. Die eigene Figur verschwindet so lange unter der Map.
       this.dead = DEATH_TIME;
@@ -313,7 +549,7 @@
       this.deathAt = this.player.position.clone();
       this.player.position.y = -60;
       this.player.velocity.set(0, 0, 0);
-      this.deathText.textContent = `KILLED BY ${this.nameOf(from)}`;
+      this.deathText.textContent = from ? `KILLED BY ${this.nameOf(from)}${Object.hasOwn(CAUSES, cause) ? ` · ${CAUSES[cause]}` : ''}` : 'BOOM!';
       this.deathText.classList.remove('hidden');
     }
 
@@ -353,15 +589,12 @@
           remote.group.add(remote.xray);
         }
         remote.xray.visible = !!this.mode && this.xray > 0 && !(this.mode === 'tdm' && this.teamOf(id) === ownTeam);
-        const [body, skull, visor] = remote.group.children;
         // Team Deathmatch: Körper in Teamfarbe, sonst die eigene Farbe zurück
-        remote.bodyMat = remote.bodyMat || body.material;
-        const want = this.mode === 'tdm' ? TEAM_MATS[this.teamOf(id)] : remote.bodyMat;
-        if (want !== remote.wantMat) body.material = remote.wantMat = want;   // nur bei Wechsel: das Wärmebild tauscht Materialien auch
-        skull.scale.setScalar(head);
-        visor.scale.setScalar(head);
-        visor.position.z = -0.23 * head;
+        const want = this.mode === 'tdm' ? TEAM_MATS[this.teamOf(id)] : remote.mainMat;
+        if (want !== remote.wantMat) remote.figure.setMain(remote.wantMat = want);   // nur bei Wechsel: das Wärmebild tauscht Materialien auch
+        remote.figure.head.scale.setScalar(head);
       }
+      this.showBomb();
       if (!this.mode) return;
       if (!this.net.session) return this.stop();   // Raum verlassen
       if (this.ending > 0) {
@@ -379,6 +612,13 @@
         if (this.dead <= 0) this.respawn();
       }
       this.updatePacks(dt);
+      if (this.mode === 'bomb') this.updateBomb(dt);
+      if (this.power && (this.power.time -= dt) <= 0) this.power = null;
+      this.powerText.classList.toggle('hidden', !this.power);
+      if (this.power) {
+        this.powerText.textContent = `${this.power.name} ${Math.ceil(this.power.time)}`;
+        this.powerText.style.color = `#${this.power.color.toString(16).padStart(6, '0')}`;
+      }
       const cfg = MODES[this.mode];
       let inZone = false;
       if (this.mode === 'koth' && this.zone.visible) {
@@ -408,13 +648,18 @@
         this.net.event({ e: 'end', w: lead.name });
         this.end(lead.name);
       }
+      // Wer allein führt, trägt die Krone
+      const first = Math.max(...all.map((p) => p.score));
+      const crowned = !teams && first > 0 && all.filter((p) => p.score === first).length === 1;
+      for (const p of all.slice(1)) this.net.remotes.get(p.id).figure.setCrown(crowned && p.score === first);
       const myTeam = this.teamOf(all[0].id);
       const extra = this.mode === 'koth' ? (inZone ? ' · IN THE ZONE' : ' · GET TO THE ZONE')
         : this.mode === 'gg' ? ` · ${FPS.CONFIG.weapons[this.forced].name}`
+        : this.mode === 'bomb' && this.bomb ? ` · BOMB ${Math.max(0, Math.ceil(this.bomb.time))}s`
         : teams ? ` · RED ${teamScore[0]} : ${teamScore[1]} BLUE · YOU ARE ${TEAMS[myTeam].name}` : '';
       this.status.textContent = `${cfg.name} · YOU ${this.net.score}/${limit}${cfg.unit}${extra}${this.safe > 0 ? ' · SPAWN PROTECTION' : ''}${this.xray > 0 ? ` · WALLHACK ${Math.ceil(this.xray)}s` : ''}`;
-      this.hpBar.style.width = `${Math.max(0, this.hp)}%`;
-      this.hpBar.style.background = teams ? `#${TEAM_MATS[myTeam].color.getHexString()}` : '';
+      this.hpBar.style.width = `${Math.min(100, Math.max(0, this.hp))}%`;
+      this.hpBar.style.background = this.hp > MAX_HP ? '#ffd32a' : teams ? `#${TEAM_MATS[myTeam].color.getHexString()}` : '';
     }
   }
 

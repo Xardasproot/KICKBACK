@@ -114,7 +114,7 @@
   }
 
   class Tracers {
-    constructor(scene, capacity = 16) {
+    constructor(scene, capacity = 64) {
       const geometry = UNIT_BOX();
       this.next = 0;
       this.items = Array.from({ length: capacity }, () => {

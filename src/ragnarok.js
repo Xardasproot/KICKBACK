@@ -130,6 +130,7 @@
     box(group, BLACK, 0.162, 0.012, 0.02, 0, sightY - 0.07, -0.55);
     const reticle = new THREE.Mesh(new THREE.OctahedronGeometry(0.008, 0), new THREE.MeshBasicMaterial({ color: RED }));
     reticle.position.set(0, sightY, -0.55);
+    FPS.glass.pane(group, 0.15, 0.126, 0, sightY, -0.55).userData.on(0);   // nur das Glas, das Absehen ist eigen
     group.add(reticle);
     const fine = new THREE.MeshBasicMaterial({ color: RED, transparent: true, opacity: 0.9, depthWrite: false });
     for (const side of [-1, 1]) {

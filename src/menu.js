@@ -55,16 +55,17 @@
       // Map-Auswahl: ein Knopf pro Map aus dem Pool, die Welt hinter dem Menü wechselt sofort mit.
       this.onMap = onMap;
       this.mapInfo = document.getElementById('map-info');
-      this.mapButtons = Object.entries(FPS.MAPS).map(([id, map]) => {
+      this.mapButtons = ['maps', 'lobby-maps'].flatMap((box) => Object.entries(FPS.MAPS).map(([id, map]) => {
         const button = document.createElement('button');
         button.type = 'button';
         button.setAttribute('role', 'radio');
         button.dataset.map = id;
         button.textContent = map.name;
         button.addEventListener('click', () => this.pickMap(id));
-        document.getElementById('maps').appendChild(button);
+        document.getElementById(box).appendChild(button);
         return button;
-      });
+      }));
+      this.buildLook();
       let savedMap = null;
       try { savedMap = localStorage.getItem('kickback.map'); } catch (err) { /* kein Speicher verfügbar */ }
       this.pickMap(FPS.MAPS[savedMap] ? savedMap : Object.keys(FPS.MAPS)[0], false);
@@ -138,6 +139,42 @@
       });
     }
 
+    /** Hut und Farbe: im Browser gemerkt, gehen mit jedem Positionspaket an die anderen. */
+    buildLook() {
+      const read = (key, max, fallback) => {
+        let v = NaN;
+        try { v = parseInt(localStorage.getItem(`kickback.${key}`), 10); } catch (err) { /* kein Speicher verfügbar */ }
+        return v >= 0 && v < max ? v : fallback;
+      };
+      this.hat = read('hat', FPS.HAT_IDS.length, 0);
+      this.color = read('color', FPS.PLAYER_COLORS.length, Math.floor(Math.random() * FPS.PLAYER_COLORS.length));
+      const select = document.getElementById('hat');
+      FPS.HAT_IDS.forEach((id, i) => select.add(new Option(FPS.HATS[id].name, String(i))));
+      select.value = String(this.hat);
+      select.addEventListener('change', () => { this.hat = Number(select.value); select.blur(); this.applyLook(true); });
+      this.colorButtons = FPS.PLAYER_COLORS.map((color, i) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('role', 'radio');
+        button.setAttribute('aria-label', `Color ${i + 1}`);
+        button.style.background = `#${color.toString(16).padStart(6, '0')}`;
+        button.addEventListener('click', () => { this.color = i; this.applyLook(true); });
+        document.getElementById('colors').appendChild(button);
+        return button;
+      });
+    }
+
+    applyLook(save = false) {
+      this.colorButtons.forEach((b, i) => b.setAttribute('aria-checked', String(i === this.color)));
+      if (save) {
+        try {
+          localStorage.setItem('kickback.hat', this.hat);
+          localStorage.setItem('kickback.color', this.color);
+        } catch (err) { /* kein Speicher verfügbar */ }
+      }
+      if (this.onLook) this.onLook(this.hat, this.color);
+    }
+
     /** Markiert die Map im Menü und lädt sie (save = Auswahl im Browser merken). Wird auch aufgerufen, wenn der Host die Map vorgibt. */
     pickMap(id, save = true) {
       this.map = id;
@@ -193,7 +230,7 @@
       this.sessionInfo.textContent = mode === 'solo'
         ? `${name} · SOLO · ${map} – pick your weapon.`
         : `${name} · ROOM ${room}${mode === 'host' ? ' (Host – share the code)' : ''} · ${map} · ${this.net.count} ${this.net.count === 1 ? 'player' : 'players'}${error}`;
-      if (mode === 'solo') return;
+      if (mode === 'solo') return void this.mapButtons.forEach((b) => { b.disabled = false; });
 
       const host = mode === 'host';
       this.lobbyInfo.textContent = `ROOM ${room}${host ? ' – share the code' : ''} · ${map}${error}`;
@@ -206,6 +243,7 @@
         b.setAttribute('aria-checked', String(b.dataset.mode === this.net.gameMode));
         b.disabled = !host;
       }
+      for (const b of this.mapButtons) b.disabled = !host || this.running;   // laufendes Match: Map bleibt
       for (const box of this.ruleBoxes) {
         box.checked = this.net.rules.includes(box.dataset.rule);
         box.disabled = !host;
@@ -216,6 +254,8 @@
 
     /** Match läuft (oder nicht mehr): Super-Waffen sperren, aus der Lobby direkt zur Waffenwahl. */
     setMatch(running) {
+      this.running = running;
+      this.info();
       for (const card of this.cards) card.disabled = running && !FPS.MATCH_WEAPONS.includes(card.dataset.weapon);
       if (running && !FPS.MATCH_WEAPONS.includes(this.selected)) {
         this.selected = null;

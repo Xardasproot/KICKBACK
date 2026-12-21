@@ -35,42 +35,29 @@
     ctx.fillText(text, 128, 32);
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), depthTest: false }));
     sprite.scale.set(1.6, 0.4, 1);
-    sprite.position.y = 2.25;
+    sprite.position.y = 2.75;
     return sprite;
   }
 
-  function avatar(name, id) {
+  /** Farbe ohne eigene Wahl: fest aus der Spieler-ID. */
+  function hashColor(id) {
     let hash = 0;
     for (const ch of id) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-    const color = new THREE.Color().setHSL((hash % 360) / 360, 0.65, 0.55);
-    const group = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.2, 0.45), FPS.util.flat(color));
-    body.position.y = 0.85;
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.45), FPS.util.flat(0xf1c9a5));
-    head.position.y = 1.7;
-    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.12, 0.05), FPS.util.flat(0x101722));
-    visor.position.set(0, 1.74, -0.23);   // Blickrichtung -Z, wie die Kamera
-    for (const mesh of [body, head, visor]) {
-      mesh.castShadow = true;
-      group.add(mesh);
-    }
-    group.add(nameSprite(name));
-    // Waffe in der Hand (Länge und Farbe je nach Waffe, siehe GUNS) – Index 4, Kopf/Visier bleiben 1/2
-    const gun = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.16, 1), new THREE.MeshStandardMaterial({ color: 0x22262e, flatShading: true }));   // eigenes Material: util.flat teilt Materialien
-    gun.position.set(0.32, 1.15, -0.3);
-    gun.castShadow = true;
-    group.add(gun);
-    return group;
+    return hash % FPS.PLAYER_COLORS.length;
   }
 
-  // Aussehen der Waffe am Mitspieler: [Länge, Farbe]
-  const GUNS = { ar15: [0.75, 0x22262e], sniper: [1.15, 0x4b5d3a], rail: [1, 0x35e8ff], nova: [0.9, 0xb48cff], ragnarok: [1.1, 0xff3b1f] };
-  function showGun(group, weapon) {
-    const [length, color] = GUNS[weapon];
-    const gun = group.children[4];
-    gun.scale.z = length;
-    gun.position.z = -0.1 - length / 2;
-    gun.material.color.setHex(color);
+  /** Figur, Waffe, Hut und Farbe eines Mitspielers auf den Stand des Pakets bringen. */
+  function dress(remote, id, { w, h, o }) {
+    const figure = remote.figure;
+    const gun = FPS.GUN_IDS.includes(w) ? w : remote.weapon;
+    const hat = FPS.HAT_IDS[Number.isInteger(h) ? h : 0] || 'none';
+    const color = Number.isInteger(o) && FPS.PLAYER_COLORS[o] !== undefined ? o : hashColor(id);
+    if (gun === remote.weapon && hat === remote.hat && color === remote.color) return;
+    if (gun !== remote.weapon) figure.setGun(remote.weapon = gun);
+    if (hat !== remote.hat) figure.setHat(remote.hat = hat);
+    if (color !== remote.color) figure.setMain(remote.mainMat = FPS.util.flat(FPS.PLAYER_COLORS[remote.color = color]));
+    remote.wantMat = null;   // Match setzt danach die Teamfarbe neu
+    remote.group.traverse((x) => { x.userData.remote = id; });
   }
 
   class Net {
@@ -90,6 +77,8 @@
       this.rules = '';            // Party-Regeln als Buchstaben (FPS.RULES), ebenfalls vom Host
       this.score = 0;             // eigene Punkte im Match, gehen mit jedem Positionspaket raus
       this.weapon = 'ar15';       // eigene Waffe, damit die anderen sie an der Figur sehen
+      this.hat = 0;               // Hut (Index in FPS.HAT_IDS) und Farbe (Index in FPS.PLAYER_COLORS, -1 = automatisch)
+      this.color = -1;
       this.onEvent = null;        // (id, msg) => {} für Match-Nachrichten (hit, died, start, end)
       this.onJoin = null;         // (id) => {} wenn ein neuer Mitspieler auftaucht
     }
@@ -102,7 +91,7 @@
     /** Treffbare Teile der Mitspieler (ohne Namensschild: Sprites brauchen beim Raycast eine Kamera). */
     hittables() {
       const list = [];
-      for (const remote of this.remotes.values()) remote.group.traverse((o) => { if (o.isMesh && !o.userData.xray) list.push(o); });   // Wallhack-Silhouette ist kein Ziel
+      for (const remote of this.remotes.values()) remote.group.traverse((o) => { if (o.isMesh && !o.userData.xray && !o.userData.ghost) list.push(o); });   // Wallhack-Silhouette, Hut und Krone sind kein Ziel
       return list;
     }
 
@@ -149,8 +138,10 @@
 
     send() {
       const p = this.player.position;
+      const pl = this.player;
+      const pose = pl.sliding ? 2 : pl.crouchBlend > 0.5 ? 1 : !pl.onGround ? 3 : 0;   // Haltung der Figur
       const host = this.session.mode === 'host';
-      this.broadcast({ id: this.peer.id, name: this.session.name, p: [p.x, p.y, p.z, this.player.yaw], s: this.score, w: this.weapon, c: this.player.crouchBlend > 0.5 ? 1 : 0, m: host ? this.map : undefined, g: host ? this.gameMode : undefined, r: host ? this.rules : undefined });
+      this.broadcast({ id: this.peer.id, name: this.session.name, p: [p.x, p.y, p.z, this.player.yaw], s: this.score, w: this.weapon, c: pose, u: Math.round(pl.pitch * 100) / 100, h: this.hat, o: this.color, m: host ? this.map : undefined, g: host ? this.gameMode : undefined, r: host ? this.rules : undefined });
     }
 
     attach(conn) {
@@ -177,7 +168,7 @@
       if (!id || id === this.peer.id) return;
       if (typeof msg.e === 'string') {
         // Start und Ende eines Matches nur vom Host; der stempelt weitergeleitete Nachrichten mit der echten Absender-ID.
-        const hostOnly = msg.e === 'start' || msg.e === 'end';
+        const hostOnly = ['start', 'end', 'bomb', 'boom'].includes(msg.e);
         if (hostOnly && (isHost || id !== roomId(this.session.room))) return;
         if (this.onEvent) this.onEvent(id, msg);
         if (isHost) this.broadcast({ id, e: msg.e, to: msg.to, d: msg.d, by: msg.by, k: msg.k, a: msg.a, w: msg.w, n: msg.n, p: msg.p }, from);
@@ -196,8 +187,9 @@
       } else if (Array.isArray(msg.p) && msg.p.length === 4 && msg.p.every(Number.isFinite)) {
         this.place(id, String(msg.name || 'Player').slice(0, 16), msg.p, Number.isInteger(msg.s) && msg.s >= 0 && msg.s < 1000 ? msg.s : 0);
         const remote = this.remotes.get(id);
-        if (Object.hasOwn(GUNS, msg.w) && remote.weapon !== msg.w) showGun(remote.group, remote.weapon = msg.w);
-        remote.group.scale.y = msg.c === 1 ? 0.7 : 1;   // geduckt / Slide
+        dress(remote, id, msg);
+        remote.pose = msg.c;
+        remote.pitch = Number.isFinite(msg.u) ? msg.u : 0;
       } else {
         return;
       }
@@ -210,9 +202,10 @@
     place(id, name, [x, y, z, yaw], score = 0) {
       let remote = this.remotes.get(id);
       if (!remote) {
-        remote = { group: avatar(name, id), name, target: new THREE.Vector3(x, y, z), yaw, seen: 0 };
-        remote.group.traverse((o) => { o.userData.remote = id; });
-        remote.group.children[1].userData.head = remote.group.children[2].userData.head = true;   // Kopf und Visier
+        const figure = new FPS.Figure(FPS.PLAYER_COLORS[hashColor(id)]);
+        figure.root.add(nameSprite(name));
+        remote = { group: figure.root, figure, name, target: new THREE.Vector3(x, y, z), last: new THREE.Vector3(x, y, z), speed: 0, kick: 0, yaw, seen: 0 };
+        dress(remote, id, {});
         remote.group.position.set(x, y, z);
         this.scene.add(remote.group);
         this.remotes.set(id, remote);
@@ -231,8 +224,8 @@
       if (!remote) return;
       this.scene.remove(remote.group);
       remote.group.traverse((o) => {
-        if (o.geometry) o.geometry.dispose();
-        if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); }
+        if (o.isSprite) { o.material.map.dispose(); o.material.dispose(); }   // Farben teilen sich alle Figuren (util.flat)
+        else if (o.geometry) o.geometry.dispose();
       });
       this.remotes.delete(id);
       if (this.onChange) this.onChange();
@@ -263,6 +256,13 @@
         // kürzester Weg zum Zielwinkel
         const diff = Math.atan2(Math.sin(remote.yaw - remote.group.rotation.y), Math.cos(remote.yaw - remote.group.rotation.y));
         remote.group.rotation.y += diff * blend;
+        // Laufanimation aus dem sichtbaren Tempo
+        const at = remote.group.position;
+        const moved = dt > 0 ? Math.hypot(at.x - remote.last.x, at.z - remote.last.z) / dt : 0;
+        remote.speed = moved > 60 ? 0 : FPS.util.damp(remote.speed, moved, 12, dt);
+        remote.last.copy(at);
+        remote.kick = Math.max(0, remote.kick - dt * 2.6);
+        remote.figure.animate(dt, { speed: remote.speed, air: remote.pose === 3, slide: remote.pose === 2, crouch: remote.pose === 1, pitch: remote.pitch || 0, kick: remote.kick });
         // Hupe: Pirouette mit kleinem Hüpfer (der Hüpfer wird jeden Frame neu aufgesetzt, nicht aufaddiert)
         remote.group.position.y -= remote.hop || 0;
         remote.spin = Math.max(0, (remote.spin || 0) - dt);
@@ -284,6 +284,8 @@
       this.lastError = '';
     }
   }
+
+  FPS.hashColor = hashColor;
 
   // Selbsttest der Eingangsprüfung: nur das gültige Paket darf eine Figur erzeugen.
   {

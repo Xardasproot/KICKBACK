@@ -85,6 +85,20 @@ FPS.CONFIG = {
         launchLift: 11,
         shake: 0.7
       },
+      // Greifhaken (E): zieht einen zu Wänden und Decken – oder Gegner zu einem hin.
+      hook: {
+        range: 60,
+        speed: 31,           // Zugtempo (m/s)
+        pull: 5,             // wie hart er anzieht
+        release: 2.4,        // löst sich so nah am Ziel
+        maxTime: 2.4,
+        cooldown: 4,
+        jump: 9.5            // Leertaste: Absprung vom Seil
+      },
+      // Tritt (V): kurze Reichweite, schleudert alles davon; an der Wand ein Abstoß.
+      kick: { range: 3.4, damage: 55, cooldown: 0.75, speed: 36, lift: 10, wallJump: 12, wallLift: 9 },
+      gateSpeed: 27,         // Mindesttempo nach einem Boost-Ring
+      ventSpeed: 15,         // Steigtempo im Aufwind
       mantle: {
         reach: 2.1,          // Kanten bis so hoch über den Füßen werden erklommen
         time: 0.26,
@@ -137,6 +151,38 @@ FPS.CONFIG = {
         knockback: 0.45
       },
       viewKick: { back: 0.085, up: 0.014, rise: 0.15, roll: 0.09, side: 0.022 }
+    },
+
+    // Vier Läufe, zwei pro Schuss: vernichtend auf kurze Distanz, darüber fast wirkungslos.
+    shotgun: {
+      id: 'shotgun',
+      name: 'SUPER SHOTGUN',
+      auto: false,
+      magSize: 2,
+      fireInterval: 0.34,
+      reloadTime: 1.45,
+      autoReloadDelay: 0.32,
+      pellets: 16,             // Schrotkugeln pro Schuss
+      damage: 11,              // Schaden pro Kugel
+      headMultiplier: 1.5,
+      falloff: [9, 34],        // voller Schaden bis …, nur noch 10 % ab … (Meter)
+      push: { speed: 26, lift: 8 },   // schleudert Getroffene weg (volle Garbe)
+      adsFov: 62,
+      adsTime: 0.17,
+      spread: { base: 0.092, ads: 0.07, perShot: 0.012, max: 0.03, recover: 0.12, move: 0.006, air: 0.006 },
+      recoil: {
+        pitch: 0.17,
+        yaw: 0.045,
+        escalation: 0,
+        maxHeat: 0,
+        permanent: 0.2,
+        recover: 5,
+        shake: 0.95,
+        fovKick: 13,
+        roll: 0.07,
+        knockback: 16          // nach unten geschossen: Shotgun-Jump
+      },
+      viewKick: { back: 0.2, up: 0.05, rise: 0.55, roll: 0.22, side: 0.03 }
     },
 
     sniper: {

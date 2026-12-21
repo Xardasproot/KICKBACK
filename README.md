@@ -8,19 +8,22 @@ Locally: double-click `index.html`. No build, no install. Three.js (CDN) needs a
 
 ## Multiplayer
 
-One player clicks **CREATE ROOM** and shares the 5-character code, the others enter it and click **JOIN**. Everyone lands in the **lobby**: player list, game mode (the host picks) and **START MATCH** (host only). **FREE ROAM** just runs around without a match. Browsers connect directly (WebRTC via PeerJS); the host relays everything.
+One player clicks **CREATE ROOM** and shares the 5-character code, the others enter it and click **JOIN**. Everyone lands in the **lobby**: player list, chat, map and game mode (the host picks) and **START MATCH** (host only). **FREE ROAM** just runs around without a match. Browsers connect directly (WebRTC via PeerJS); the host relays everything.
 
 Game modes (100 HP; all weapons allowed – Supernova and Ragnarök blasts kill everyone in range):
 - **Deathmatch** – free for all, first to 10 kills wins.
 - **King of the Hill** – stand in the glowing ring (OUTPOST: on top of the hill) to score, first to 60 seconds wins.
 - **Team Deathmatch** – Red vs Blue (the host shuffles the teams), first team to 15 kills wins, no friendly fire.
-- **Gun Game** – every kill gives you the next weapon (AR-15 → Sniper → Rail-Cannon → AR-15 → Sniper), first through the ladder wins.
+- **Gun Game** – every kill gives you the next weapon (AR-15 → Super Shotgun → Sniper → Rail-Cannon → Super Shotgun → Sniper), first through the ladder wins.
+- **Hot Potato** – one player carries a bomb with a 15 s fuse. Kick or touch someone to pass it on; when it blows, everyone else scores. First to 5. Guns only push.
 
-Party rules (host ticks them in the lobby): **Big heads**, **Low gravity**, **Instagib**, **Short match** (half the score limit). At the end the winner and the final ranking are shown. Players who join while a match is running jump straight in.
+Party rules (host ticks them in the lobby): **Big heads**, **Low gravity**, **Instagib**, **Short match** (half the score limit). At the end the winner, the final ranking and awards (MVP, On fire, Eagle eye, Kickboxer, Punching bag) are shown. Players who join while a match is running jump straight in.
 
 You see other players' tracers and hear their shots. Rail-Cannon explosions and the slam hurt other players and launch them through the air – the launching works in free roam too. An announcer calls FIRST BLOOD, DOUBLE/TRIPLE/MULTI KILL, RAMPAGE and UNSTOPPABLE. Killed players burst into cubes, a scoreboard sits top right, and after a respawn you are protected for 2 seconds. Press **T** to honk: your figure spins and everyone hears it. Other players' figures show their weapon and crouch, and when you die the camera shows who killed you for 2 seconds. In a match, player kills count double towards the gunship (5 kills) – and its shells hit other players. A red arrow at the crosshair shows where hits come from, the kill feed keeps the last 4 kills, and medipacks (+50 HP, back after 20 s) wait behind cover walls. Every 3 kills without dying trigger **WALLHACK**: for 8 seconds enemies show up red through walls.
 
-Maps: **OUTPOST** (desert, hill, mines), **RUSH** (big 130 × 130 m speed map: wallrun alleys and fins, launch pads that shoot you through the alleys, walkways at 6 m, corner halls, an underpass and a roofed plateau in the middle – cover against air strikes) and **TEST PLACE**.
+**Power-ups** float on fixed spots during a match and rotate: double damage, speed (12 s each) and +100 shield. The sole leader wears a **crown**. Pick a **hat and color** on the start screen; they are saved in the browser. **Enter** opens the text chat.
+
+Maps: **OUTPOST** (desert, hill, mines), **OVERDRIVE** (huge speed map, see below), **RUSH** (big 130 × 130 m speed map: wallrun alleys and fins, launch pads that shoot you through the alleys, walkways at 6 m, corner halls, an underpass and a roofed plateau in the middle – cover against air strikes) and **TEST PLACE**.
 
 The shooter reports the hit, the victim takes the damage and reports the kill; the host decides the winner. Everyone then returns to the lobby. Code: `src/net.js`, `src/match.js`.
 
@@ -32,6 +35,8 @@ The shooter reports the hit, the victim takes the damage and reports the kill; t
 | Shift (hold) | Sprint |
 | C | On the ground with speed: slide · slow: crouch · in the air: slam |
 | Q | Dash (2 charges) |
+| E | Grappling hook: pulls you to walls and roofs (Space = jump off, E = let go), yanks players towards you |
+| V | Kick: flings enemies away; in the air at a wall: push off |
 | Mouse | Aim |
 | Space | Jump, in the air double jump; on a wall: jump off the wallrun; hold = bunny hop |
 | Left click | Fire (Supernova / RAGNARÖK: hold = charge, release = fire) |
@@ -39,6 +44,7 @@ The shooter reports the hit, the victim takes the damage and reports the kill; t
 | R | Reload |
 | X | Remote-controlled missile (after 6 kills, once per run to the gunship) |
 | G | Call the gunship (after 10 kills) |
+| T / Enter | Honk / chat (multiplayer) |
 | Tab / ESC | Back to weapon select |
 
 ## Settings
@@ -54,10 +60,13 @@ The shooter reports the hit, the victim takes the damage and reports the kill; t
 | `src/audio.js` | Synthesized sounds (Web Audio) |
 | `src/input.js` | Keyboard, mouse, pointer lock |
 | `src/world.js` | Building blocks (floor, walls, crates, huts, jump pads), lights, collision boxes, Test Place course |
-| `src/maps.js` | Map pool: OUTPOST, RUSH and TEST PLACE (spawns, layout, enemy lanes) |
+| `src/maps.js` | Map pool: OUTPOST, RUSH, OVERDRIVE and TEST PLACE (spawns, layout, enemy lanes) |
 | `src/effects.js` | Particles, smoke, tracers, bullet holes, muzzle flash |
 | `src/viewmodels.js` | Weapon models |
 | `src/scope-optic.js` | 3D sniper scope (tube, lenses, mil-dot reticle) |
+| `src/glass.js` | Sight glass: reflex sight pane and refracting scope lens (shaders) |
+| `src/shotgun.js` | Super Shotgun viewmodel and break-open reload |
+| `src/figure.js` | Animated figure for players and dummies, hats, crown, colors |
 | `src/rail-cannon.js` | Rail-cannon viewmodel and reload mechanism |
 | `src/explosion.js` | Shockwave, debris and fire at the impact |
 | `src/supernova.js` | Supernova viewmodel (gyro rings, black core, charge animation) |
@@ -71,7 +80,9 @@ The shooter reports the hit, the victim takes the damage and reports the kill; t
 | `src/weapons.js` | Magazine, fire rate, reloading, weapon animation |
 | `src/targets.js` | Enemies and target boards |
 | `src/net.js` | Multiplayer: rooms, connections, other players' figures |
-| `src/match.js` | Game modes: HP, hits on players, scores, King-of-the-Hill zone, winner |
+| `src/match.js` | Game modes: HP, hits on players, scores, King-of-the-Hill zone, bomb, power-ups, awards |
+| `src/gadgets.js` | Kick and grappling hook |
+| `src/chat.js` | Text chat |
 | `src/hud.js`, `src/menu.js` | User interface |
 | `src/game.js` | Wiring and game loop |
 
@@ -90,6 +101,10 @@ In `src/config.js` under `weapons.*.recoil` (camera) and `viewKick` (weapon in h
 The third weapon: 2 rounds, 4.6 s reload (automatic after the last shot). Every impact explodes and flings everything nearby away, and the recoil launches you through the air. Shooting diagonally down while jumping gives the longest flight.
 
 The extreme values are in `src/config.js` under `weapons.rail`: `recoil` (camera), `launch` (self-launch) and `explosion` (radius, hitstop, debris, launch speed).
+
+## Super Shotgun
+
+Four barrels, two shots, 16 pellets each: deadly up to about 9 m, almost harmless beyond 34 m. Hits fling enemies away, a shot at the floor throws you into the air. Values: `weapons.shotgun`.
 
 ## Movement
 
@@ -111,6 +126,8 @@ Field of view, speed lines and speedometer react to speed. All values are in `sr
 Pick the map on the start screen before choosing Solo, Create room or Join (in a room the host's map is used, guests spawn on the opposite side).
 
 **OUTPOST** – a point-symmetric low-poly desert outpost: roofed spawn shelters, four huts, roofed arcades on both flanks, a terraced hill in the middle with a tunnel through it, a few cover walls in the midfield, and a network of underground mine shafts: a back shaft behind each spawn, shafts along both flanks, a wide shaft under the hill and one through the middle, with 12 stair ramps up to the spawns, flanks and midfield. A few crates and a low wall give cover underground. No dummies or target boards: OUTPOST is for PvP. Every roof, the tunnel and the mines block the gunship.
+
+**OVERDRIVE** – 180 × 180 m, the same in all four directions, with levels at 0, 6, 12 and 18 m: wallrun canyons on the axes with sky bridges above, a ring road at 6 m, stacked corner platforms, big roofed halls and towers. **Updrafts** carry you up, **boost rings** speed you up in your direction of travel, launch pads connect the levels.
 
 ### TEST PLACE
 

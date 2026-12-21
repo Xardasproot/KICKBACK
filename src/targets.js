@@ -130,37 +130,14 @@
       this.group = new THREE.Group();
       scene.add(this.group);
 
-      const dark = 0x2f3542;
-      const skin = 0xf1c27d;
-      const part = (parent, geometry, c, x, y, z, head = false) => {
-        const m = mesh(parent, geometry, c, x, y, z);
-        m.userData = { target: this, head, color: c };
-        this.parts.push(m);
-        return m;
-      };
-
-      this.body = new THREE.Group();
-      this.group.add(this.body);
-      this.legs = [-0.17, 0.17].map((x) => {
-        const pivot = new THREE.Group();
-        pivot.position.set(x, 0.75, 0);
-        this.group.add(pivot);
-        part(pivot, boxGeo(0.24, 0.75, 0.26), dark, 0, -0.375, 0);
-        return pivot;
-      });
-      part(this.body, new THREE.CylinderGeometry(0.44, 0.3, 0.72, 6), color, 0, 1.12, 0);
-      part(this.body, boxGeo(0.42, 0.28, 0.12), dark, 0, 1.18, 0.32);
-      part(this.body, new THREE.IcosahedronGeometry(0.27, 0), skin, 0, 1.73, 0, true);
-      part(this.body, boxGeo(0.42, 0.09, 0.08), dark, 0, 1.76, 0.24, true);
-      part(this.body, new THREE.ConeGeometry(0.31, 0.22, 6), color, 0, 1.99, 0, true);
-      this.arms = [-0.53, 0.53].map((x) => {
-        const pivot = new THREE.Group();
-        pivot.position.set(x, 1.42, 0);
-        this.body.add(pivot);
-        part(pivot, boxGeo(0.18, 0.62, 0.2), color, 0, -0.26, 0);
-        part(pivot, boxGeo(0.16, 0.14, 0.18), skin, 0, -0.64, 0);
-        return pivot;
-      });
+      this.figure = new FPS.Figure(color, { dummy: true });
+      this.figure.root.rotation.y = Math.PI;   // die Figur blickt nach -Z, Gegner drehen +Z zum Spieler
+      this.group.add(this.figure.root);
+      this.legs = this.figure.legs;            // daran erkennt das Wärmebild Gegner
+      for (const mesh of this.figure.meshes) {
+        Object.assign(mesh.userData, { target: this, color: mesh.material.color.getHex() });
+        this.parts.push(mesh);
+      }
 
       this.flight = new Flight(this.group, 1.1, ctx.colliders);
       this.spawn(rand(0, 1));
@@ -194,7 +171,6 @@
       this.hp = 100;
       this.progress = progress;
       this.direction = Math.random() < 0.5 ? -1 : 1;
-      this.phase = rand(0, 6);
       this.flinch = 0;
       this.grow = 0;
       this.timer = 0;
@@ -238,15 +214,14 @@
       // Immer zum Spieler schauen.
       this.group.rotation.y = Math.atan2(playerPosition.x - this.group.position.x, playerPosition.z - this.group.position.z);
 
-      this.phase += dt * this.speed * 3.4;
-      const swing = Math.sin(this.phase) * 0.6;
-      this.legs[0].rotation.x = swing;
-      this.legs[1].rotation.x = -swing;
-      this.arms[0].rotation.x = -swing * 0.7;
-      this.arms[1].rotation.x = swing * 0.7;
       this.flinch = damp(this.flinch, 0, 9, dt);
-      this.body.rotation.x = -this.flinch;
-      this.body.position.y = Math.abs(Math.cos(this.phase)) * 0.05;
+      this.figure.animate(dt, { speed: this.speed * 1.5 });
+      this.figure.torso.rotation.x += this.flinch;
+      const swing = Math.sin(this.figure.phase) * 0.6;
+      this.figure.arms.forEach((arm, i) => {
+        arm.rotation.x = (i ? swing : -swing) + this.flinch * 1.5;
+        this.figure.elbows[i].rotation.x = 0.7;
+      });
     }
 
     puff(color) {
@@ -274,7 +249,7 @@
       const origin = new THREE.Vector3();
       for (const part of this.parts) {
         part.getWorldPosition(origin);
-        for (let i = 0; i < 7; i++) {
+        for (let i = 0; i < 2; i++) {
           const at = origin.clone().add(new THREE.Vector3(rand(-0.16, 0.16), rand(-0.22, 0.22), rand(-0.16, 0.16)));
           const velocity = new THREE.Vector3(rand(-3.5, 3.5), rand(1, 7), rand(-3.5, 3.5)).addScaledVector(direction, rand(2, 7) * force);
           this.ctx.debris.spawn(at, velocity, rand(0.07, 0.19), part.userData.color, rand(1.2, 2.2));

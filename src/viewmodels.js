@@ -68,15 +68,16 @@
     const charge = box(group, 0xff7a3d, 0.09, 0.016, 0.028, 0, 0.038, 0.085);
 
     // Rotpunktvisier: offener Rahmen mit leuchtendem Punkt.
-    const sightY = 0.112;
-    box(group, BLACK, 0.05, 0.025, 0.07, 0, 0.074, -0.05);
-    box(group, BLACK, 0.008, 0.074, 0.02, -0.039, sightY, -0.06);
-    box(group, BLACK, 0.008, 0.074, 0.02, 0.039, sightY, -0.06);
-    box(group, BLACK, 0.086, 0.008, 0.02, 0, sightY + 0.038, -0.06);
-    box(group, BLACK, 0.086, 0.01, 0.02, 0, sightY - 0.036, -0.06);
-    const dot = new THREE.Mesh(new THREE.OctahedronGeometry(0.0032, 0), new THREE.MeshBasicMaterial({ color: 0xff2a2a }));
-    dot.position.set(0, sightY, -0.06);
-    group.add(dot);
+    const sightY = 0.122;
+    box(group, BLACK, 0.062, 0.022, 0.1, 0, 0.069, -0.05);               // Sockel mit Klemmhebel
+    box(group, 0xff7a3d, 0.012, 0.012, 0.045, 0.036, 0.068, -0.03);
+    box(group, METAL, 0.106, 0.012, 0.05, 0, sightY - 0.045, -0.06);
+    for (const side of [-1, 1]) {
+      box(group, BLACK, 0.009, 0.07, 0.04, side * 0.05, sightY - 0.006, -0.06);
+      box(group, BLACK, 0.024, 0.009, 0.04, side * 0.0415, sightY + 0.0355, -0.06, 0, 0, side * -0.75);   // abgeschrägte Ecken
+    }
+    box(group, BLACK, 0.07, 0.009, 0.04, 0, sightY + 0.043, -0.06);
+    FPS.glass.pane(group, 0.094, 0.084, 0, sightY + 0.0005, -0.05, { color: 0xff3030, style: 'ring' });
 
     arm(group, [0.012, -0.095, 0.05], [0.22, -0.4, 0.34]);
     arm(group, [-0.015, -0.065, -0.33], [-0.27, -0.42, 0.05]);
@@ -87,7 +88,7 @@
       muzzle: anchor(group, 0, 0.008, -0.76),
       ejectPort: anchor(group, 0.045, 0.015, -0.04),
       hip: new THREE.Vector3(0.17, -0.175, -0.58),
-      ads: new THREE.Vector3(0, -sightY, -0.27)
+      ads: new THREE.Vector3(0, -sightY, -0.22)
     };
   }
 

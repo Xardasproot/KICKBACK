@@ -13,6 +13,7 @@
       this.onLockChange = null;
 
       window.addEventListener('keydown', (e) => {
+        if (e.target instanceof HTMLInputElement && e.target.type === 'text') return;   // Chat, Name, Raumcode
         if (this.locked && (e.code === 'Tab' || e.code === 'Space' || e.ctrlKey)) e.preventDefault();
         if (e.code === 'Tab' && this.locked) {
           document.exitPointerLock();

@@ -20,6 +20,8 @@
     <div id="match-banner" class="hidden"></div>
     <div id="announce"></div>
     <div id="death" class="hidden"></div>
+    <div id="bomb-alert" class="hidden"></div>
+    <div id="power" class="hidden"></div>
     <div id="scope"><div class="scope-blur"></div></div>
     <div id="crosshair">
       <i class="ch top"></i><i class="ch bottom"></i><i class="ch left"></i><i class="ch right"></i><i class="ch-dot"></i>
@@ -29,7 +31,7 @@
     <div id="charge" class="hidden"><span>SINGULARITY CHARGING</span><div class="bar"><b></b></div></div>
     <div id="uplink" class="hidden"><span>ORBITAL LANCE</span><div class="bar"><b></b></div></div>
     <div id="wallrun" class="hidden"><span>WALLRUN</span><div class="bar"><b></b></div></div>
-    <div id="move"><span id="speedo">0</span><small>m/s</small><div id="dash"><i></i><i></i></div><em id="move-state"></em></div>
+    <div id="move"><span id="speedo">0</span><small>m/s</small><div id="dash"><i></i><i></i></div><div id="hook"><span>E HOOK</span><div class="bar"><b></b></div></div><em id="move-state"></em></div>
     <div id="reload" class="hidden"><span>RELOADING</span><div class="bar"><b></b></div></div>
     <div id="score"><span id="points">0</span><small><span id="kills">0</span> kills</small>
       <div id="streak"><span>KILLSTREAKS</span><div class="bar"><b></b></div><em id="streak-text"></em></div>
@@ -55,7 +57,7 @@
       <div><span id="mag">0</span><em>/ ∞</em></div>
       <div id="pips"></div>
     </div>
-    <div id="help">WASD Move · Shift Sprint · Space Jump (2× = double jump) · C Slide / Crouch / Slam · Q Dash · RMB Aim · R Reload · G Gunship · X Missile · TAB / ESC Weapon select</div>
+    <div id="help">WASD Move · Shift Sprint · Space Jump (2× = double jump) · C Slide / Crouch / Slam · Q Dash · E Hook · V Kick · RMB Aim · R Reload · G Gunship · X Missile · T Honk · Enter Chat · TAB / ESC Weapon select</div>
   </div>
 
   <div id="menu" class="hidden">
@@ -65,6 +67,7 @@
       <div class="home-box">
         <label class="field">PLAYER NAME<input id="player-name" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Player"></label>
         <div class="field">MAP <small>(in a room, the host's map is used)</small><div id="maps" class="maps" role="radiogroup" aria-label="Map"></div><small id="map-info"></small></div>
+        <div class="field">YOUR LOOK<div class="look"><select id="hat" aria-label="Hat"></select><div id="colors" role="radiogroup" aria-label="Color"></div></div></div>
         <button class="big" data-mode="solo">SOLO</button>
         <button class="big alt" data-mode="host">CREATE ROOM</button>
         <div class="join">
@@ -81,6 +84,7 @@
       <p class="sub" id="lobby-info"></p>
       <div class="home-box">
         <div class="field">PLAYERS<ul id="lobby-players"></ul></div>
+        <div class="field">MAP <small>(the host picks)</small><div id="lobby-maps" class="maps" role="radiogroup" aria-label="Map"></div></div>
         <div class="field">MODE <small>(the host picks)</small><div id="modes" class="maps" role="radiogroup" aria-label="Game mode"></div><small id="mode-info"></small></div>
         <div class="field">PARTY RULES<div id="rules" class="rules"></div></div>
         <button id="lobby-start" class="big">START MATCH</button>
@@ -108,6 +112,14 @@
           <h2>AR-15</h2>
           <p>Full auto. The recoil builds up wildly under sustained fire.</p>
           <ul><li>30 rounds</li><li>High fire rate</li><li>Red dot sight</li></ul>
+        </button>
+        <button class="card shotgun" data-weapon="shotgun">
+          <svg viewBox="0 0 200 70" aria-hidden="true">
+            <path d="M4 40l44-14h30v-6h110v9H92v3h96v9H92v3h40v7H84l-4 4H62l-6 12-13-3 4-12-39 8H4z"/>
+          </svg>
+          <h2>SUPER SHOTGUN</h2>
+          <p>Four barrels, two at a time. Deletes everything up close – aim at the floor to fly.</p>
+          <ul><li>2 double blasts</li><li>Close range</li><li>Shotgun jump</li></ul>
         </button>
         <button class="card" data-weapon="sniper">
           <svg viewBox="0 0 200 70" aria-hidden="true">
@@ -152,9 +164,11 @@
       <p id="menu-hint"></p>
       <button id="back" class="link">← Back</button>
       <button class="link" data-open-settings>⚙ Settings</button>
-      <p class="keys"><b>WASD</b> Move · <b>Mouse</b> Aim · <b>Shift</b> Sprint · <b>Space</b> Jump, in the air double jump (on walls: wallrun) · <b>C</b> Slide / Crouch, in the air Slam · <b>Q</b> Dash · <b>LMB</b> Fire (Supernova / Ragnarök: hold) · <b>RMB</b> Zoom · <b>R</b> Reload · <b>G</b> Gunship (after 10 kills) · <b>T</b> Honk (multiplayer) ·<b>TAB/ESC</b> Menu</p>
+      <p class="keys"><b>WASD</b> Move · <b>Mouse</b> Aim · <b>Shift</b> Sprint · <b>Space</b> Jump, in the air double jump (on walls: wallrun) · <b>C</b> Slide / Crouch, in the air Slam · <b>Q</b> Dash · <b>E</b> Grappling hook · <b>V</b> Kick · <b>LMB</b> Fire (Supernova / Ragnarök: hold) · <b>RMB</b> Zoom · <b>R</b> Reload · <b>G</b> Gunship (after 10 kills) · <b>T</b> Honk · <b>Enter</b> Chat (multiplayer) · <b>TAB/ESC</b> Menu</p>
     </div>
   </div>
+
+  <div id="chat" class="hidden"><div id="chat-log" aria-live="polite"></div><input id="chat-input" type="text" autocomplete="off" spellcheck="false" placeholder="Say something …" aria-label="Chat message"></div>
 
   <div id="error" class="hidden"></div>
 
@@ -163,8 +177,8 @@
     // Klassische Skripte statt ES-Module, damit ein Doppelklick auf index.html genügt.
     const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
     const FILES = [
-      'config', 'util', 'audio', 'input', 'world', 'maps', 'effects', 'viewmodels', 'scope-optic', 'rail-cannon', 'supernova', 'ragnarok', 'explosion', 'singularity', 'orbital', 'gunship', 'missile',
-      'camera-rig', 'player', 'weapons', 'targets', 'hud', 'net', 'match', 'menu', 'game'
+      'config', 'util', 'audio', 'input', 'glass', 'figure', 'world', 'maps', 'effects', 'viewmodels', 'scope-optic', 'shotgun', 'rail-cannon', 'supernova', 'ragnarok', 'explosion', 'singularity', 'orbital', 'gunship', 'missile',
+      'camera-rig', 'player', 'weapons', 'targets', 'hud', 'net', 'match', 'gadgets', 'chat', 'menu', 'game'
     ];
 
     const showError = (message) => {

@@ -207,7 +207,7 @@
       this.kickRoll.kick(rand(-kick.roll, kick.roll) * calm * grow, kick.roll * 2);
       this.kickSide.kick(rand(-kick.side, kick.side) * calm * grow, kick.side * 3);
 
-      const flashSize = { ar15: 1.1, sniper: 2.1, rail: 4, nova: 8, ragnarok: 9 }[cfg.id];
+      const flashSize = { ar15: 1.1, shotgun: 3, sniper: 2.1, rail: 4, nova: 8, ragnarok: 9 }[cfg.id];
       this.fx.flash.trigger(flashSize, { rail: 0x6fe6ff, nova: 0xc9a8ff, ragnarok: 0xff4a2a }[cfg.id]);
       this.sound.shot(cfg.id);
 
@@ -229,7 +229,10 @@
       // Jede Waffe kann eigene Geräuschmarken mitbringen.
       const cues = w.model.reloadCues || [[0.18, 'magOut'], [0.66, 'magIn'], [0.84, 'charge']];
       for (const [mark, name] of cues) {
-        if (before < mark && after >= mark) this.sound[name]();
+        if (before < mark && after >= mark) {
+          this.sound[name]();
+          if (name === 'breakOpen') for (let i = 0; i < 4; i++) this.eject(w, i % 2 ? 0xd93636 : 0xe0b04a, 0.03);
+        }
       }
       if (after >= 1) {
         w.reloading = 0;
@@ -257,8 +260,19 @@
       const blocked = w.reloading > 0 || (w.cycling && w.sinceShot > w.cfg.boltUnscopeDelay);
       const target = input.aim && !blocked ? 1 : 0;
       const rate = dt / w.cfg.adsTime;
+      const before = this.ads;
       this.ads += clamp(target - this.ads, -rate, rate);
+      if (target && before === 0) this.sound.adsIn(!!model.optic);
+      if (!target && before === 1) this.sound.adsOut();
+      // Beim Anschlagen setzt die Waffe mit einem kleinen Stoß an der Schulter auf.
+      if (this.ads === 1 && before < 1) {
+        this.kickBack.kick(0.016);
+        this.kickRise.kick(-0.02);
+        this.kickRoll.kick(0.014);
+      }
       const ads = segment(this.ads, 0, 1);
+      // Bogen der Bewegung: 0 in der Hüfte und am Auge, dazwischen schwingt die Waffe hoch und kippt ein.
+      const arc = Math.sin(this.ads * Math.PI) * (target ? 1 : 0.55);
       const free = 1 - ads * 0.85;
 
       this.sway.x = damp(this.sway.x, clamp(-input.dx * 0.0016, -0.08, 0.08), 9, dt);
@@ -344,6 +358,23 @@
         rise + this.sway.y * free - tilt * 0.35 - (1 - this.equip) * 0.9 + boltTilt * 0.1,
         this.sway.x * 1.4 * free + this.kickSide.x * 1.5 * shift + tilt * 0.35,
         this.kickRoll.x * (soft ? shift : 1) + this.sway.x * free + lean * 0.9 * free + tilt * 0.6 - boltTilt * 0.28 - Math.sin(player.bobPhase) * 0.012 * stride * free
+      );
+
+      // Anlegen: Waffe taucht kurz ab, kippt nach innen und dreht sich dann in die Visierlinie.
+      group.position.x += arc * 0.012;
+      group.position.y -= arc * 0.03;
+      group.position.z += arc * 0.045;
+      group.rotation.x += arc * 0.1;
+      group.rotation.y += arc * 0.07;
+      group.rotation.z += arc * 0.16;
+
+      // Verkippung und Fortschritt an das Glas aller Visiere
+      const glass = FPS.glass.shared;
+      glass.uAds.value = ads;
+      glass.uTime.value = this.time;
+      glass.uTilt.value.set(
+        this.sway.x * 0.9 + this.kickSide.x * 0.8 + this.kickRoll.x * 0.25 + bobX * 0.6 + arc * 0.05,
+        this.sway.y * 0.9 + rise * 0.22 + this.kickUp.x * 0.5 + Math.sin(this.time * 1.3) * 0.002
       );
 
       if (optic) {
