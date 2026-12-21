@@ -1,8 +1,71 @@
 // Tastatur, Maus und Pointer Lock.
 (() => {
+  // Aktionen heißen im ganzen Spiel wie ihre Standardtaste. Umbelegen übersetzt nur gedrückte Taste → Aktion.
+  const BINDS = {
+    KeyW: 'Forward', KeyS: 'Backward', KeyA: 'Left', KeyD: 'Right', Space: 'Jump', ShiftLeft: 'Sprint', KeyC: 'Crouch / Slide / Slam',
+    KeyQ: 'Dash · Spot enemy (Realistic)', KeyE: 'Grappling hook · Enter vehicle', KeyF: 'Use MG / artillery', KeyV: 'Kick', KeyR: 'Reload', KeyG: 'Gunship · Grenade (Realistic)',
+    KeyH: 'Grenade', KeyX: 'Missile · Smoke grenade (Realistic)', KeyB: 'Heavy MG', KeyT: 'Honk', KeyM: 'Big map', KeyN: 'Scoreboard'
+  };
+  const held = {};      // Aktion → gedrückte Taste, nur Abweichungen vom Standard
+  let actions = {};     // gedrückte Taste → Aktion
+  const keyOf = (action) => held[action] || action;
+  const store = () => { try { localStorage.setItem('kickback.binds', JSON.stringify(held)); } catch (err) { /* kein Speicher verfügbar */ } };
+  function rebuild() {
+    actions = {};
+    for (const action of Object.keys(BINDS)) actions[keyOf(action)] = action;
+  }
+  try {
+    for (const [action, code] of Object.entries(JSON.parse(localStorage.getItem('kickback.binds')) || {})) {
+      if (Object.hasOwn(BINDS, action) && typeof code === 'string') held[action] = code;
+    }
+  } catch (err) { /* kaputt oder kein Speicher: Standardtasten */ }
+  rebuild();
+
+  /** Aktion auf eine Taste legen. War die Taste belegt, tauschen beide Aktionen. */
+  function bind(action, code) {
+    const other = Object.keys(BINDS).find((a) => a !== action && keyOf(a) === code);
+    if (other) held[other] = keyOf(action);
+    held[action] = code;
+    for (const a of Object.keys(held)) if (held[a] === a) delete held[a];
+    rebuild();
+    store();
+  }
+  function resetBinds() {
+    for (const a of Object.keys(held)) delete held[a];
+    rebuild();
+    store();
+  }
+  /** Gedrückte Taste → Aktion. Eine Standardtaste, deren Aktion woanders liegt, tut nichts. */
+  const translate = (code) => actions[code] || (Object.hasOwn(BINDS, code) ? '' : code);
+
+  let layout = null;   // Beschriftung der echten Tastatur (Y/Z), wo der Browser sie kennt
+  if (navigator.keyboard && navigator.keyboard.getLayoutMap) navigator.keyboard.getLayoutMap().then((map) => { layout = map; }, () => {});
+  /** Anzeigename der Taste, auf der eine Aktion liegt. */
+  function keyName(action) {
+    const code = keyOf(action);
+    const label = layout && layout.get(code);
+    if (label) return label.toUpperCase();
+    return { ShiftLeft: 'SHIFT', ShiftRight: 'R-SHIFT', ControlLeft: 'CTRL', Space: 'SPACE', Mouse1: 'MOUSE 3', Mouse3: 'MOUSE 4', Mouse4: 'MOUSE 5' }[code] || code.replace(/^(Key|Digit|Arrow)/, '').toUpperCase();
+  }
+  {
+    const before = { ...held };
+    resetBinds();
+    bind('KeyE', 'KeyF');
+    console.assert(translate('KeyF') === 'KeyE' && translate('KeyE') === 'KeyF' && translate('Digit1') === 'Digit1', 'input: swap keys');
+    bind('KeyE', 'KeyJ');
+    console.assert(translate('KeyJ') === 'KeyE' && translate('KeyE') === 'KeyF' && translate('KeyF') === '', 'input: free key');
+    for (const a of Object.keys(held)) delete held[a];
+    Object.assign(held, before);
+    rebuild();
+    store();
+  }
+  FPS.keys = { BINDS, bind, reset: resetBinds, name: keyName };
+
   class Input {
     constructor(element) {
       this.element = element;
+      this.toggleAim = false;     // Settings: Zielen und Ducken umschalten statt halten
+      this.toggleCrouch = false;
       this.keys = new Set();
       this.pressed = new Set();   // nur im aktuellen Frame gedrückt
       this.fire = false;
@@ -19,10 +82,9 @@
           document.exitPointerLock();
           return;
         }
-        if (!e.repeat) this.pressed.add(e.code);
-        this.keys.add(e.code);
+        if (!e.repeat) this.press(translate(e.code));
       });
-      window.addEventListener('keyup', (e) => this.keys.delete(e.code));
+      window.addEventListener('keyup', (e) => this.release(translate(e.code)));
 
       window.addEventListener('mousedown', (e) => {
         if (!this.locked) return;
@@ -31,11 +93,15 @@
           this.fire = true;
           this.firePressed = true;
         }
-        if (e.button === 2) this.aim = true;
+        if (e.button === 2) this.aim = this.toggleAim ? !this.aim : true;
+        const action = translate(`Mouse${e.button}`);
+        if (!action.startsWith('Mouse')) this.press(action);
       });
       window.addEventListener('mouseup', (e) => {
         if (e.button === 0) this.fire = false;
-        if (e.button === 2) this.aim = false;
+        if (e.button === 2 && !this.toggleAim) this.aim = false;
+        const action = translate(`Mouse${e.button}`);
+        if (!action.startsWith('Mouse')) this.release(action);
       });
       // Chrome/Edge unter Windows liefern mit Pointer Lock gelegentlich einzelne, riesige
       // Mausausschläge (bekannter Browserfehler). Solche Ausreißer verwerfen wir: ein Ereignis,
@@ -61,6 +127,17 @@
         this.reset();
         if (this.onLockChange) this.onLockChange(this.locked);
       });
+    }
+
+    press(action) {
+      if (!action) return;
+      this.pressed.add(action);
+      if (action === 'KeyC' && this.toggleCrouch && this.keys.has(action)) this.keys.delete(action);
+      else this.keys.add(action);
+    }
+
+    release(action) {
+      if (action !== 'KeyC' || !this.toggleCrouch) this.keys.delete(action);
     }
 
     get locked() {

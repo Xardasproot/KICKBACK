@@ -83,6 +83,7 @@
     else swap(FPS.CONFIG.player, normalMovement);
   }
   FPS.realistic = false;
+  FPS.suppression = 0;   // 0..1: wie stark man gerade unter Beschuss steht (nur REALISTIC)
 
   class Match {
     constructor({ net, player, hud, sound, scene }) {
@@ -110,12 +111,15 @@
       this.dead = 0;
       this.bomb = null;       // Hot Potato: { to, time, held }
       this.onDeath = null;    // ({ at, velocity, head }) => Ragdoll des eigenen Körpers
+      this.onRespawn = null;  // () => {} neues Leben
       this.onBoom = null;     // (Punkt) => {} Explosion der Bombe zeigen
       this.stats = { kills: 0, deaths: 0, kicks: 0, far: 0, best: 0 };
       this.allStats = new Map();
       this.bombAlert = document.getElementById('bomb-alert');
       this.powerText = document.getElementById('power');
       this.damage = document.getElementById('damage');
+      this.lowHp = document.getElementById('lowhp');
+      this.beat = 0;
 
       // Leuchtender Ring für King of the Hill
       this.zone = new THREE.Mesh(
@@ -234,6 +238,7 @@
       if (this.mode !== 'koth') this.net.score++;
       this.hud.registerHit({ points: 100, killed: true, head: false, kills: 0, label: ` ${victim === this.nemesis ? 'REVENGE ON' : cause === 'kick' ? 'KICKED' : !this.player.onGround ? 'AIR KILL' : 'KILLED'} ${this.nameOf(victim)}` });
       if (victim === this.nemesis) this.nemesis = null;
+      this.sound.kill(false);
       const shot = this.net.remotes.get(victim);
       this.stats.kills++;
       if (cause === 'kick') this.stats.kicks++;
@@ -266,6 +271,7 @@
       void this.announcer.offsetWidth;   // Animation neu starten
       this.announcer.classList.add('show');
       this.sound.streakReady();
+      this.sound.say(text);
     }
 
     /** Host: Spieler zufällig auf Rot/Blau verteilen. Liefert die IDs des roten Teams (geht mit dem Start raus). */
@@ -524,11 +530,20 @@
       if (mine) this.bombAlert.textContent = `YOU HAVE THE BOMB · ${Math.max(0, b.time).toFixed(1)} · KICK (V) OR TOUCH SOMEONE`;
     }
 
+    /** Startpunkt weit weg von Gegnern: zufällig aus der besseren Hälfte. */
+    safest(spawns) {
+      const me = this.net.peer.id;
+      const foes = [...this.net.remotes].filter(([id, r]) => r.target.y > -50 && !(this.teams && this.teamOf(id) === this.teamOf(me))).map(([, r]) => r.target);
+      const rated = spawns.map((s) => [s, Math.min(60, ...foes.map((f) => Math.hypot(f.x - s[0], f.z - s[1])))]).sort((a, b) => b[1] - a[1]);
+      return rated[Math.floor(Math.random() * Math.ceil(rated.length / 2))][0];
+    }
+
     respawn() {
       const map = FPS.MAPS[this.net.map];
       const spawns = map.sides && this.teams ? map.spawns.filter((_, i) => i % 2 === this.teamOf(this.net.peer.id)) : map.spawns;
-      FPS.CONFIG.arena.spawn = spawns[Math.floor(Math.random() * spawns.length)];
+      FPS.CONFIG.arena.spawn = this.safest(spawns);
       this.player.spawn();
+      if (this.onRespawn) this.onRespawn();
       this.hp = MAX_HP;
       this.safe = SPAWN_SAFE;
       this.dead = 0;
@@ -683,6 +698,11 @@
         remote.figure.head.scale.setScalar(head);
       }
       this.showBomb();
+      // Wenig Leben: roter Rand im Takt des Herzschlags
+      const weak = this.mode && !this.ending && !(this.dead > 0) ? FPS.util.clamp(1 - this.hp / 40, 0, 1) : 0;
+      this.beat -= dt;
+      if (weak > 0 && this.beat <= 0) { this.beat = 1.05 - weak * 0.45; this.sound.heartbeat(); }
+      this.lowHp.style.opacity = weak * (0.55 + 0.45 * Math.max(0, this.beat)) + FPS.suppression * 0.35;
       if (!this.mode) return;
       if (!this.net.session) return this.stop();   // Raum verlassen
       if (this.ending > 0) {

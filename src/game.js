@@ -33,6 +33,22 @@
   window.addEventListener('resize', resize);
   resize();
 
+  /** Grafik-Einstellungen aus dem Menü: { scale } = Anteil der Auflösung, { shadows } = Schattenauflösung (0 = aus). */
+  function video({ scale, shadows }) {
+    if (scale) {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75) * scale);
+      resize();
+    }
+    if (shadows !== undefined) {
+      const { shadow } = world.sun;
+      world.sun.castShadow = shadows > 0;
+      if (shadows && shadow.mapSize.x !== shadows) {
+        shadow.mapSize.set(shadows, shadows);
+        if (shadow.map) { shadow.map.dispose(); shadow.map = null; }
+      }
+    }
+  }
+
   // ---------- Module ----------
   const sound = new FPS.Sound();
   const world = new FPS.World(scene);
@@ -135,9 +151,9 @@
   function showStreak() {
     const wallhack = !match.mode ? 'MULTIPLAYER'
       : match.xray > 0 ? `ON ${Math.ceil(match.xray)}s` : `${match.streak % 3} / 3`;
-    const rocket = missileUsed ? 'USED' : missileReady() ? 'READY – X' : `${streak} / ${FPS.Missile.KILLS}`;
-    const mg = mgUsed ? 'USED' : mgReady() ? 'READY – B' : `${streak} / ${FPS.CONFIG.turret.kills}`;
-    const ship = streak >= streakNeeded ? 'READY – G' : `${streak} / ${streakNeeded}`;
+    const rocket = missileUsed ? 'USED' : missileReady() ? `READY – ${FPS.keys.name('KeyX')}` : `${streak} / ${FPS.Missile.KILLS}`;
+    const mg = mgUsed ? 'USED' : mgReady() ? `READY – ${FPS.keys.name('KeyB')}` : `${streak} / ${FPS.CONFIG.turret.kills}`;
+    const ship = streak >= streakNeeded ? `READY – ${FPS.keys.name('KeyG')}` : `${streak} / ${streakNeeded}`;
     hud.setStreak(streak, streakNeeded, `WALLHACK  ${wallhack}\nMISSILE   ${rocket}\nHEAVY MG  ${mg}\nGUNSHIP   ${ship}`);
   }
   hud.onKills = (kills) => {
@@ -433,6 +449,7 @@
       sound.explosion(end.distanceTo(camera.position));
       return;
     }
+    nearMiss(start, end);
     if (msg.w === 'mg') {
       turrets.fired(id);
       tracers.spawn(start, end, 0.05, 0.09, 0xff8a3d);
@@ -465,6 +482,22 @@
       sound.distantShot(start.distanceTo(camera.position));
     }
   };
+  /** Fremder Schuss: Zischen und Unterdrückung, wenn er knapp vorbeigeht, dazu Staub am Einschlag. */
+  const nearest = new THREE.Vector3();
+  function nearMiss(start, end) {
+    new THREE.Line3(start, end).closestPointToPoint(camera.position, true, nearest);
+    const gap = nearest.distanceTo(camera.position);
+    if (playing && gap < 3.5 && start.distanceTo(camera.position) > 6 && nearest.distanceTo(end) > 0.5) {
+      sound.whizz(gap);
+      if (match.real) {
+        FPS.suppression = Math.min(1, FPS.suppression + 0.22);
+        rig.addShake(0.12);
+      }
+    }
+    if (end.distanceTo(camera.position) > 50) return;
+    smoke.spawn(end, vec(rand(-0.6, 0.6), rand(0.6, 1.6), rand(-0.6, 0.6)), { size: rand(0.1, 0.2), life: rand(0.3, 0.7), color: 0xb9a98c });
+    for (let i = 0; i < 3; i++) debris.spawn(end, vec(rand(-2, 2), rand(1, 4), rand(-2, 2)), rand(0.02, 0.06), 0x8a7a60, rand(0.3, 0.6));
+  }
   match.onStart = () => {
     turrets.reset();
     artillery.reset();
@@ -478,6 +511,7 @@
     menu.setMatch(true, (id) => match.allowed(id));
     if (net.session.local) bots.start();
   };
+  match.onRespawn = () => weapons.refill();
   match.onBoom = (at) => {   // Hot Potato: die Bombe geht hoch
     explosions.spawn(at, vec(0, 1, 0), { radius: 9, shockwaveTime: 0.7, debris: 140 });
     const distance = at.distanceTo(camera.position);
@@ -534,7 +568,7 @@
   const bots = new FPS.Bots({ world, net, match, player, turrets, artillery });
 
   const menu = new FPS.Menu({
-    sound,
+    sound, input, video,
     onBots: (count, level) => bots.setup(count, level),
     onFit: (id) => weapons.weapons[id].fit(),
     net,
@@ -763,6 +797,7 @@
       return;
     }
     elapsed += dt;
+    FPS.suppression = Math.max(0, FPS.suppression - dt * 0.55);
     world.update(dt);
     // Gegen Bots hält das Menü das Spiel an
     const paused = !playing && net.session && net.session.local && match.mode && !(match.ending > 0);
@@ -942,8 +977,18 @@
     }
   }
 
+  // FPS-Anzeige: Mittel über eine halbe Sekunde
+  const fpsText = document.getElementById('fps');
+  let frames = 0;
+  let framesSince = performance.now();
   let last = performance.now();
   renderer.setAnimationLoop((now) => {
+    frames++;
+    if (now - framesSince > 500) {
+      fpsText.textContent = `${Math.round(frames * 1000 / (now - framesSince))} FPS`;
+      frames = 0;
+      framesSince = now;
+    }
     const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
     last = now;
     if (debug && FPS.debug && FPS.debug.paused) return;   // Testzugang: Schleife anhalten, step() treibt dann allein

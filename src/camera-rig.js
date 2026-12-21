@@ -106,7 +106,7 @@
 
     apply(player, fov) {
       this.lastFov = fov;
-      const shake = this.trauma * this.trauma;
+      const shake = this.trauma * this.trauma * FPS.CONFIG.camera.shake;
       const t = this.time * 23;
       const sx = noise(t) * shake;
       const sy = noise(t + 37) * shake;

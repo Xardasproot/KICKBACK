@@ -15,7 +15,14 @@
     { id: 'ads', label: 'Aim (ADS) sensitivity', range: [0.2, 1.5, 0.05], value: 1, show: times, apply: (v) => { FPS.CONFIG.player.adsSensitivity = v; } },
     { id: 'invert', label: 'Invert mouse Y', toggle: true, value: false, apply: (v) => { FPS.CONFIG.player.invertY = v; } },
     { id: 'fov', label: 'Field of view (FOV)', range: [60, 120, 1], value: FPS.CONFIG.camera.fov, show: (v) => `${v}°`, apply: (v) => { FPS.CONFIG.camera.fov = v; } },
-    { id: 'volume', label: 'Volume', range: [0, 100, 5], value: 100, show: (v) => `${v}%`, apply: (v, sound) => sound.setVolume(v / 100) },
+    { id: 'volume', label: 'Volume', range: [0, 100, 5], value: 100, show: (v) => `${v}%`, apply: (v, { sound }) => sound.setVolume(v / 100) },
+    { id: 'voice', label: 'Announcer voice', toggle: true, value: true, apply: (v, { sound }) => { sound.voice = v; } },
+    { id: 'toggleAim', label: 'Toggle aim (instead of hold)', toggle: true, value: false, apply: (v, { input }) => { input.toggleAim = v; input.aim = false; } },
+    { id: 'toggleCrouch', label: 'Toggle crouch', toggle: true, value: false, apply: (v, { input }) => { input.toggleCrouch = v; } },
+    { id: 'quality', label: 'Resolution', value: '1', options: { 'Full': '1', 'High (75%)': '0.75', 'Medium (60%)': '0.6', 'Low (45%)': '0.45' }, apply: (v, { video }) => video({ scale: Number(v) }) },
+    { id: 'shadows', label: 'Shadows', value: '3072', options: { High: '3072', Medium: '1536', Off: '0' }, apply: (v, { video }) => video({ shadows: Number(v) }) },
+    { id: 'fps', label: 'Show FPS', toggle: true, value: false, apply: (v) => document.getElementById('fps').classList.toggle('hidden', !v) },
+    { id: 'shake', label: 'Camera shake', range: [0, 100, 10], value: 100, show: (v) => `${v}%`, apply: (v) => { FPS.CONFIG.camera.shake = v / 100; } },
     {
       id: 'crosshair', label: 'Crosshair color', value: '#ffffff',
       options: { White: '#ffffff', Green: '#3dff7a', Yellow: '#ffd32a', Cyan: '#35e8ff', Pink: '#ff5ce1' },
@@ -36,7 +43,7 @@
   console.assert(loadSetting({ id: '__test', value: 7 }) === 7, 'loadSetting default');
 
   class Menu {
-    constructor({ net, sound, onSelect, onStart, onMap, onMatch, onFit, onBots }) {
+    constructor({ net, sound, input, video, onSelect, onStart, onMap, onMatch, onFit, onBots }) {
       this.net = net;
       net.onChange = () => this.info();
       this.root = document.getElementById('menu');
@@ -150,7 +157,8 @@
       this.onFit = onFit;
       this.parts = document.getElementById('parts');
       this.showParts('deagle');   // die Zweitwaffe ist immer dabei, auch bevor eine Hauptwaffe gewählt ist
-      this.buildSettings(sound);
+      this.buildSettings({ sound, input, video });
+      this.buildBinds();
 
       this.startButton.addEventListener('click', () => {
         if (!this.selected) return;
@@ -346,7 +354,7 @@
     }
 
     screen(which) {
-      if (which === 'settings') this.returnTo = this.home.classList.contains('hidden') ? 'loadout' : 'home';
+      if (which === 'settings') this.returnTo = ['home', 'lobby', 'loadout'].find((name) => !this[name].classList.contains('hidden')) || 'home';
       this.home.classList.toggle('hidden', which !== 'home');
       this.lobby.classList.toggle('hidden', which !== 'lobby');
       this.loadout.classList.toggle('hidden', which !== 'loadout');
@@ -356,7 +364,7 @@
     }
 
     /** Baut die Einstellungs-Seite aus SETTINGS und wendet die gespeicherten Werte sofort an. */
-    buildSettings(sound) {
+    buildSettings(parts) {
       this.settings = document.getElementById('settings');
       const list = document.getElementById('settings-list');
       const controls = SETTINGS.map((s) => {
@@ -379,7 +387,7 @@
         const set = (value, save) => {
           if (s.toggle) input.checked = value; else input.value = value;
           out.textContent = s.show ? s.show(value) : '';
-          s.apply(value, sound);
+          s.apply(value, parts);
           if (save) {
             try { localStorage.setItem(`kickback.${s.id}`, String(value)); } catch (err) { /* kein Speicher verfügbar */ }
           }
@@ -394,6 +402,39 @@
       document.getElementById('settings-reset').addEventListener('click', () => controls.forEach(({ s, set }) => set(s.value, true)));
       document.getElementById('settings-back').addEventListener('click', () => this.screen(this.returnTo));
       for (const button of this.root.querySelectorAll('[data-open-settings]')) button.addEventListener('click', () => this.screen('settings'));
+    }
+
+    /** Tastenliste: Knopf anklicken, neue Taste (oder Maustaste 3–5) drücken. ESC bricht ab. */
+    buildBinds() {
+      const box = document.getElementById('binds');
+      const { BINDS, bind, name, reset } = FPS.keys;
+      let waiting = null;
+      const draw = () => {
+        waiting = null;
+        for (const button of box.querySelectorAll('button')) button.textContent = name(button.dataset.action);
+      };
+      for (const [action, text] of Object.entries(BINDS)) {
+        const row = document.createElement('div');
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.action = action;
+        button.setAttribute('aria-label', `Change key: ${text}`);
+        button.addEventListener('click', () => { draw(); waiting = action; button.textContent = 'PRESS A KEY'; button.blur(); });
+        row.append(document.createTextNode(text), button);
+        box.append(row);
+      }
+      const take = (e, code) => {
+        if (!waiting) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (code !== 'Escape' && code !== 'Tab' && code !== 'Enter') bind(waiting, code);
+        draw();
+      };
+      window.addEventListener('keydown', (e) => take(e, e.code), true);
+      window.addEventListener('mousedown', (e) => { if (e.button === 1 || e.button > 2) take(e, `Mouse${e.button}`); }, true);
+      document.getElementById('binds-reset').addEventListener('click', () => { reset(); draw(); });
+      document.querySelectorAll('[data-open-settings]').forEach((b) => b.addEventListener('click', draw));   // Tastaturlayout ist beim Start noch unbekannt
+      draw();
     }
 
     show(visible) {

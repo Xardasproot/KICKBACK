@@ -170,7 +170,7 @@
       camera.lookAt(this.aim.x, 0, this.aim.z);
       camera.fov = 55;
       camera.updateProjectionMatrix();
-      this.text = `${!inRange ? 'TOO CLOSE' : gun.cooldown > 0 ? `LOADING ${Math.ceil(gun.cooldown)}s` : 'READY · LMB FIRE'} · ${Math.round(away.length())} m · RMB ZOOM · F LEAVE`;
+      this.text = `${!inRange ? 'TOO CLOSE' : gun.cooldown > 0 ? `LOADING ${Math.ceil(gun.cooldown)}s` : 'READY · LMB FIRE'} · ${Math.round(away.length())} m · RMB ZOOM · ${FPS.keys.name('KeyF')} LEAVE`;
       return true;
     }
 
@@ -251,7 +251,7 @@
     }
 
     show() {
-      const text = this.active ? this.text || '' : this.guns.length && this.near() ? 'F USE ARTILLERY' : '';
+      const text = this.active ? this.text || '' : this.guns.length && this.near() ? `${FPS.keys.name('KeyF')} USE ARTILLERY` : '';
       if (text === this.shown) return;
       this.shown = text;
       this.label.textContent = text;

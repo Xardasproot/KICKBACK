@@ -361,9 +361,9 @@
     show() {
       const t = this.mounted;
       const near = !t && !this.placing && this.map.size ? this.near() : null;
-      const text = t ? `${t.jam > 0 ? 'OVERHEATED' : 'HEAVY MG'} · ${t.fixed ? '' : `${Math.ceil(t.time)}s · `}F LEAVE`
+      const text = t ? `${t.jam > 0 ? 'OVERHEATED' : 'HEAVY MG'} · ${t.fixed ? '' : `${Math.ceil(t.time)}s · `}${FPS.keys.name('KeyF')} LEAVE`
         : this.placing ? 'LMB PLACE MG · RMB CANCEL'
-        : near ? (near.user ? 'MG IN USE' : 'F USE MG') : '';
+        : near ? (near.user ? 'MG IN USE' : `${FPS.keys.name('KeyF')} USE MG`) : '';
       if (text !== this.shown) {
         this.shown = text;
         this.label.textContent = text;

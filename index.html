@@ -14,6 +14,7 @@
     <div id="pull"></div>
     <div id="flash"></div>
     <div id="damage"></div>
+    <div id="lowhp"></div>
     <div id="hit-dir"><i></i></div>
     <div id="match" class="hidden"><span id="match-status"></span><div class="bar"><b id="match-hp"></b></div><div id="match-feed"></div></div>
     <pre id="match-board"></pre>
@@ -94,14 +95,17 @@
         <button id="lobby-start" class="big">START MATCH</button>
         <button id="lobby-free" class="big alt">FREE ROAM</button>
         <button id="lobby-leave" class="link">← Leave</button>
+        <button class="link" data-open-settings>⚙ Settings</button>
       </div>
     </div>
 
     <div id="settings" class="panel hidden">
       <h1>SET<span>TINGS</span></h1>
       <p class="sub">Saved in this browser.</p>
-      <div id="settings-list" class="options"></div>
-      <button id="settings-reset" class="link">Reset to defaults</button>
+      <div class="settings-columns">
+        <div><div id="settings-list" class="options"></div><button id="settings-reset" class="link">Reset settings</button></div>
+        <div><div id="binds"></div><button id="binds-reset" class="link">Reset keys</button></div>
+      </div>
       <button id="settings-back" class="big">BACK</button>
     </div>
 
@@ -175,6 +179,7 @@
 
   <div id="chat" class="hidden"><div id="chat-log" aria-live="polite"></div><input id="chat-input" type="text" autocomplete="off" spellcheck="false" placeholder="Say something …" aria-label="Chat message"></div>
 
+  <div id="fps" class="hidden"></div>
   <div id="error" class="hidden"></div>
 
   <script type="module">

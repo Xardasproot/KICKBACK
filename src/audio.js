@@ -4,11 +4,44 @@
     constructor() {
       this.ctx = null;
       this.volume = 1;   // 0..1 aus dem Settings-Menü
+      this.voice = true;
     }
 
     setVolume(value) {
       this.volume = value;
       if (this.master) this.master.gain.value = 0.55 * value;
+    }
+
+    /** Sprecher: liest eine Ansage mit der Sprachausgabe des Browsers vor (abschaltbar). */
+    say(text) {
+      const speech = window.speechSynthesis;
+      if (!this.voice || !speech || !this.volume) return;
+      if (!this.speaker) {   // englische Stimme, die auf dem Gerät liegt; die Liste kommt manchmal verspätet
+        const voices = speech.getVoices().filter((v) => v.lang.startsWith('en') && v.localService);
+        this.speaker = voices.find((v) => /david|mark|george|male/i.test(v.name)) || voices[0];
+        if (!this.speaker) return;
+      }
+      speech.cancel();
+      const line = new SpeechSynthesisUtterance(text.toLowerCase());
+      line.voice = this.speaker;
+      line.pitch = 0.45;
+      line.rate = 1.05;
+      line.volume = this.volume;
+      speech.speak(line);
+    }
+
+    /** Abschuss bestätigt: tiefer Schlag und heller Doppelton, deutlich anders als ein Treffer. */
+    kill(head) {
+      this.tone({ from: 210, to: 55, duration: 0.16, gain: 0.7 });
+      this.tone({ wave: 'triangle', from: 1320, duration: 0.07, gain: 0.2, delay: 0.03 });
+      this.tone({ wave: 'triangle', from: head ? 2640 : 1980, duration: 0.14, gain: 0.2, delay: 0.09, wet: 0.2 });
+    }
+    heartbeat() { for (const delay of [0, 0.17]) this.tone({ from: delay ? 62 : 74, to: 38, duration: 0.13, gain: delay ? 0.5 : 0.75, delay }); }
+    /** Kugel zischt am Kopf vorbei. */
+    whizz(distance) {
+      const g = Math.max(0.15, 1 - distance / 4);
+      this.noise({ duration: 0.09, gain: 0.5 * g, type: 'bandpass', from: 5200, to: 1400 });
+      this.click(3800, 0, 0.35 * g);
     }
 
     /** Muss aus einer Nutzeraktion heraus aufgerufen werden. */

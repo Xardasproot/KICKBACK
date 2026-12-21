@@ -132,7 +132,7 @@ FPS.CONFIG = {
   // Geschütze auf der Map FRONTLINE (F): Ziel von oben wählen, Granate fliegt ein paar Sekunden.
   artillery: { radius: 9, damage: 240, flight: 2.6, reload: 7, spread: 2.5, minRange: 45, reach: 3, launchSpeed: 20, launchLift: 16, shockwaveTime: 0.6, debris: 110 },
 
-  camera: { fov: 78, viewFov: 58 },
+  camera: { fov: 78, viewFov: 58, shake: 1 },   // shake: Faktor aus dem Settings-Menü
 
   // Killstreak: nach so vielen Abschüssen lässt sich mit G das Gunship rufen.
   gunship: {

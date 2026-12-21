@@ -84,6 +84,15 @@
       this.ads = 0;
     }
 
+    /** Neues Leben: alle Waffen geladen. */
+    refill() {
+      this.cancelCharge();
+      for (const w of Object.values(this.weapons)) {
+        w.reset();
+        w.ammo = w.cfg.magSize;
+      }
+    }
+
     get reloadProgress() {
       const w = this.current;
       return w.reloading > 0 ? w.reloading / w.cfg.reloadTime : 0;
@@ -104,7 +113,7 @@
       value += w.bloom * (1 - this.ads * 0.5);
       value += s.move * clamp(player.speed / FPS.CONFIG.player.speed, 0, 1) * (1 - this.ads * 0.7);
       if (!player.onGround) value += s.air;
-      if (FPS.realistic) value += FPS.CONFIG.realism.hipSpread * (1 - this.ads);
+      if (FPS.realistic) value += FPS.CONFIG.realism.hipSpread * (1 - this.ads) + FPS.suppression * 0.02;   // unter Beschuss zittern die Hände
       return value;
     }
 
