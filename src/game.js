@@ -258,7 +258,7 @@
   }
 
   // ---------- Menü und Spielzustand ----------
-  const net = new FPS.Net(scene);
+  const net = new FPS.Net(scene, player);
   window.addEventListener('beforeunload', () => net.leave());   // Mitspieler sehen sofort, dass man weg ist
   const menu = new FPS.Menu({
     net,
@@ -402,7 +402,7 @@
     elapsed += dt;
     world.update(dt);
     targets.update(dt, player.position);
-    net.update(dt, player);   // auch im Menü senden, sonst fällt man bei Mitspielern per Timeout raus
+    net.update(dt);
     singularities.update(dt);
     orbital.update(dt);
     hud.pull = singularities.pullAmount;

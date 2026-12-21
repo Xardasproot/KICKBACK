@@ -59,13 +59,14 @@
   }
 
   class Net {
-    constructor(scene) {
+    constructor(scene, player) {
       this.scene = scene;
+      this.player = player;
       this.peer = null;
       this.links = new Map();     // peerId → DataConnection (Host: alle Clients, Client: nur der Host)
       this.remotes = new Map();   // Spieler-ID → { group, name, target, yaw, seen }
       this.session = null;
-      this.sendTimer = 0;
+      this.sender = 0;            // setInterval statt Spielschleife: läuft auch in Hintergrund-Tabs (ca. 1×/s) weiter
       this.onChange = null;       // () => {} wenn Spieler kommen/gehen oder die Verbindung abbricht
       this.lastError = '';
     }
@@ -106,7 +107,14 @@
       // Nach dem Verbinden: Fehler nur noch melden, nicht mehr werfen.
       peer.off('error');
       peer.on('error', (err) => this.report(`Netzwerkfehler: ${err.type}`));
-      peer.on('disconnected', () => peer.reconnect());   // Vermittlungsserver weg; laufende Verbindungen bleiben
+      // Vermittlungsserver weg → neu anmelden; laufende Verbindungen bleiben. Nicht nach leave(), sonst lebt der Raum weiter.
+      peer.on('disconnected', () => { if (this.peer === peer) peer.reconnect(); });
+      this.sender = setInterval(() => this.send(), SEND_RATE * 1000);
+    }
+
+    send() {
+      const p = this.player.position;
+      this.broadcast({ id: this.peer.id, name: this.session.name, p: [p.x, p.y, p.z, this.player.yaw] });
     }
 
     attach(conn) {
@@ -182,15 +190,8 @@
       if (this.onChange) this.onChange();
     }
 
-    // Jeden Frame: eigene Position senden, Mitspieler weich nachziehen.
-    update(dt, player) {
-      if (!this.peer) return;
-      this.sendTimer -= dt;
-      if (this.sendTimer <= 0) {
-        this.sendTimer = SEND_RATE;
-        const p = player.position;
-        this.broadcast({ id: this.peer.id, name: this.session.name, p: [p.x, p.y, p.z, player.yaw] });
-      }
+    // Jeden Frame: Mitspieler weich nachziehen.
+    update(dt) {
       const blend = 1 - Math.exp(-12 * dt);
       for (const [id, remote] of this.remotes) {
         remote.seen += dt;
@@ -203,14 +204,30 @@
     }
 
     leave() {
+      clearInterval(this.sender);
       this.clearRemotes();
       for (const conn of this.links.values()) conn.close();
       this.links.clear();
-      if (this.peer) this.peer.destroy();
-      this.peer = null;
+      const peer = this.peer;
+      this.peer = null;   // zuerst, damit der 'disconnected'-Handler beim destroy() nicht neu verbindet
+      if (peer) peer.destroy();
       this.session = null;
       this.lastError = '';
     }
+  }
+
+  // Selbsttest der Eingangsprüfung: nur das gültige Paket darf eine Figur erzeugen.
+  {
+    const net = new Net({ add() {}, remove() {} }, null);
+    net.peer = { id: 'me' };
+    net.session = { mode: 'host' };
+    net.receive('a', { p: [1, 2, 'x', 0] });
+    net.receive('b', { p: [NaN, 0, 0, 0] });
+    net.receive('c', { p: [1, 2, 3] });
+    net.receive('d', 'kaputt');
+    net.receive('e', { p: [1, 2, 3, 0.5], name: 'X'.repeat(50) });
+    console.assert(net.remotes.size === 1 && net.remotes.has('e'), 'net: Eingangsprüfung');
+    net.clearRemotes();
   }
 
   FPS.Net = Net;
