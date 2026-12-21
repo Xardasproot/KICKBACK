@@ -221,7 +221,7 @@
 
     /** Zu Fuß: E steigt ein. */
     control(input) {
-      if (!input.pressed.has('KeyE') || !this.list.length) return;
+      if (!input.pressed.has('KeyE') || !this.list.length || this.ctx.match.unarmed) return;
       const v = this.near(this.ctx.player.position, this.me);
       if (!v) return;
       input.pressed.delete('KeyE');

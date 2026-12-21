@@ -181,6 +181,7 @@
   /** Gunship oder Rakete rufen und, solange sie fliegen, statt des Spielers steuern. Liefert true, wenn eins fliegt. */
   function gunshipFrame(dt, realDt) {
     showStreak();
+    if (match.unarmed) return false;
     if (match.real) return false;   // ernste Modi: G und X gehören den Granaten
     if (input.pressed.has('KeyG') && !missile.active) {
       if (gunship.active) {
@@ -451,6 +452,7 @@
     if (msg.e === 'proj' || msg.e === 'bang') return projectiles.receive(id, msg);
     if (msg.e === 'seat' || msg.e === 'veh' || msg.e === 'gun' || msg.e === 'vhit' || msg.e === 'vh') return vehicles.receive(id, msg);
     if (msg.e === 'spot' || msg.e === 'uav' || msg.e === 'plane') return tactics.receive(id, msg);
+    if (msg.e === 'chaos' || msg.e === 'infect') return match.party.receive(msg);
     if (msg.e === 'flag') return conquest.active && conquest.receive(msg.a);
     if (msg.e === 'died' && remote) {
       // trust boundary: Lage und Schwung nur als endliche Zahlen
@@ -914,6 +916,11 @@
       rig.look(player, input.dx, input.dy, FPS.CONFIG.player.sensitivity * adsSens * (camera.fov / FPS.CONFIG.camera.fov));
       const current = weapons.current;
       const slow = current.charging ? current.cfg.charge.slow : 1;
+      if (match.unarmed) {   // Infizierte: nur Klauen und Haken
+        if (input.fire) input.pressed.add('KeyV');
+        input.fire = input.firePressed = input.aim = false;
+        for (const key of ['KeyF', 'KeyG', 'KeyH', 'KeyX', 'KeyB', 'KeyR']) input.pressed.delete(key);
+      }
       vehicles.control(input);
       if (vehicles.list.length) vehicles.pushOut(player);
       tactics.control(dt, input);
@@ -990,6 +997,7 @@
       camera.updateProjectionMatrix();
     }
 
+    match.fullBoard = playing && input.down('KeyN');
     if (playing) conquest.mark(camera);
     tacmap.update(realDt, input, playing);
 
@@ -1044,7 +1052,7 @@
     renderer.clear();
     renderer.render(scene, camera);
     if (!playing) renderMirror();
-    if (playing && !gunship.active && !missile.active && !turrets.mounted && !vehicles.mine && !artillery.active && !(match.dead > 0)) {
+    if (playing && !gunship.active && !missile.active && !turrets.mounted && !vehicles.mine && !match.unarmed && !artillery.active && !(match.dead > 0)) {
       prepareGlass();
       renderer.clearDepth();
       renderer.render(viewScene, viewCamera);

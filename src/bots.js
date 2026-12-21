@@ -267,7 +267,7 @@
       const { match } = this.ctx;
       if (bot.dead > 0 || bot.safe > 0 || !match.mode || match.ending > 0) return;
       if (damage < 900 && bot.ride && this.ctx.vehicles.armored(bot.id)) return;
-      bot.hp -= damage * match.harm;
+      bot.hp -= damage * match.harm(bot.id);
       bot.alert = { id: from, time: 4 };
       bot.look = Math.min(bot.look, 0.1);
       if (bot.hp <= 0) this.die(bot, from, cause, head);
@@ -286,13 +286,15 @@
       bot.dead = match.deathTime;
       p.knock.set(0, 0, 0);
       this.state(bot);
+      match.party.burst(p.position, (point, cfg, d, why) => this.blast(bot, point, cfg, d, why));
     }
 
     /** Treffer eines Bots auf einen Gegner. */
     strike(bot, foe, damage, head, k, cause) {
       const { match, net } = this.ctx;
       if (match.mode === 'bomb') return;
-      if (match.rules.includes('i')) damage = 250;
+      damage = match.party.damage(damage, cause, bot.id);
+      if (damage <= 0 && !k) return;
       if (foe.me) this.tell(bot, { e: 'hit', to: net.peer.id, d: damage * this.level.damage, w: cause, k, n: head ? 1 : undefined });
       else {
         if (k) match.knock(k, foe.bot.player);
@@ -325,11 +327,12 @@
       ray.origin.copy(origin);
       ray.direction.copy(dir);
       const { x, y, z } = foe.at;
-      const top = y + foe.height;
+      const { size } = this.ctx.match.party;
+      const top = y + foe.height * size;
       const point = new THREE.Vector3();
-      const scale = this.ctx.match.rules.includes('b') ? 2.2 : 1;
-      if (ray.intersectSphere(new THREE.Sphere(new THREE.Vector3(x, top - 0.18, z), 0.23 * scale), point)) return { t: point.distanceTo(origin), head: true };
-      const body = new THREE.Box3(new THREE.Vector3(x - 0.36, y, z - 0.36), new THREE.Vector3(x + 0.36, top - 0.36, z + 0.36));
+      const scale = (this.ctx.match.rules.includes('b') || this.ctx.match.party.id === 'heads' ? 2.2 : 1) * size;
+      if (ray.intersectSphere(new THREE.Sphere(new THREE.Vector3(x, top - 0.18 * size, z), 0.23 * scale), point)) return { t: point.distanceTo(origin), head: true };
+      const body = new THREE.Box3(new THREE.Vector3(x - 0.36 * size, y, z - 0.36 * size), new THREE.Vector3(x + 0.36 * size, top - 0.36 * size, z + 0.36 * size));
       return ray.intersectBox(body, point) ? { t: point.distanceTo(origin), head: false } : null;
     }
 
@@ -476,6 +479,7 @@
         if (bomb && bomb.to === bot.id && nearest) return { at: node(nearest.at), hurry: 0.6 };
         return { at: nav.random() };
       }
+      if (match.party.infected(bot.id)) return nearest ? { at: node(nearest.at), hurry: 0.8 } : { at: nav.random() };
       if (bot.hp < 55) {   // verletzt: nächstes Medipack
         const packs = match.packs.filter((k) => !k.power && k.mesh.visible).map((k) => k.mesh.position).sort((a, b) => a.distanceTo(p) - b.distanceTo(p));
         if (packs[0] && packs[0].distanceTo(p) < 60) return { at: node(packs[0]) };
@@ -632,7 +636,20 @@
       if (arrived) this.arrive(bot, dt);
       else if (bot.path && bot.goal) dir = this.follow(bot, input);
 
-      if (target && !bot.climbing && match.mode !== 'bomb') {
+      const hunter = match.party.infected(bot.id);
+      bot.claw = (bot.claw || 0) - dt;
+      if (hunter && target && !bot.climbing) {   // Infizierte rennen hin und schlagen zu
+        const to = target.at.clone().sub(p.position);
+        const d = to.length();
+        to.setY(0).normalize();
+        if (d < 9 && Math.abs(target.at.y - p.position.y) < 1.2 && this.safeStep(p.position, to)) dir = to;
+        sprint = true;
+        if (d < 2.2 && bot.claw <= 0 && bot.seen > 0.35) {
+          bot.claw = 0.9;
+          this.tell(bot, { e: 'kick' });
+          this.strike(bot, target, 200, false, [to.x * 16, 6, to.z * 16].map(round), 'infect');
+        }
+      } else if (target && !bot.climbing && match.mode !== 'bomb') {
         const d = target.at.distanceTo(p.position);
         const close = bot.weapon === 'shotgun';
         if (real) {
@@ -642,7 +659,7 @@
         } else if (d < 45 && match.mode !== 'koth') {
           if (bot.strafe <= 0) { bot.strafe = rand(0.4, 1.3); bot.side = Math.random() < 0.5 ? -1 : 1; }
           const to = target.at.clone().sub(p.position).setY(0).normalize();
-          const want = close ? 5 : bot.weapon === 'sniper' ? 32 : 14;
+          const want = match.party.active ? 22 : close ? 5 : bot.weapon === 'sniper' ? 32 : 14;
           const push = d > want * 1.4 ? 0.9 : d < want * 0.6 ? -0.7 : 0;
           const move = new THREE.Vector3(to.x * push - to.z * bot.side, 0, to.z * push + to.x * bot.side).normalize();
           if (this.safeStep(p.position, move)) {
@@ -653,7 +670,8 @@
         }
       }
 
-      if (target) this.fight(bot, dt);
+      if (target && hunter) { bot.seen += dt; this.turn(bot, Math.atan2(p.position.x - target.at.x, p.position.z - target.at.z), 0, dt, 9); }
+      else if (target) this.fight(bot, dt);
       else if (dir) this.turn(bot, Math.atan2(-dir.x, -dir.z), 0, dt, bot.climbing ? 14 : 7);
       else if (bot.alert && !arrived) {   // getroffen, aber niemand zu sehen: umdrehen
         const from = bot.alert.id === this.ctx.net.peer.id ? this.ctx.player.position : this.byId(bot.alert.id)?.player.position;
@@ -669,7 +687,7 @@
       this.unstick(bot, dt, !!dir, input);
       const cfg = FPS.CONFIG.weapons[bot.weapon];
       if (this.ctx.vehicles.list.length) this.ctx.vehicles.pushOut(p);
-      p.update(dt, input, !!target && real, (cfg.moveSpeedFactor || 1) * (match.bomb && match.bomb.to === bot.id ? 1.2 : 1) * 0.92);
+      p.update(dt, input, !!target && real, (cfg.moveSpeedFactor || 1) * (match.bomb && match.bomb.to === bot.id ? 1.2 : 1) * (hunter ? 0.98 : 1) * match.party.speed * 0.92);
     }
 
     /** Ist ein Schritt in diese Richtung sicher (Boden auf ähnlicher Höhe)? */

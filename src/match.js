@@ -9,11 +9,12 @@
     gg: { name: 'GUN GAME', info: 'Every kill gives you the next weapon: AR-15 → Super Shotgun → Sniper → Rail-Cannon → Shotgun → Sniper. First through the ladder wins.', limit: LADDER.length, unit: ' kills' },
     bomb: { name: 'HOT POTATO', info: 'One player carries a ticking bomb. Kick (V) or touch someone to pass it on. When it blows, everyone else scores. First to 5. Guns only push.', limit: 5, unit: ' pts' },
     conq: { name: 'CONQUEST', info: 'Red vs Blue on IRON VALLEY: capture flags, drive tanks and jeeps, call in air strikes. Every death costs a ticket, holding fewer flags bleeds them. Realistic movement and damage.', limit: 0, unit: ' pts', map: 'valley', real: true, teams: true },
+    inf: { name: 'INFECTED', info: 'One player is infected and hunts with claws and hook. Whoever dies joins the hunt. Survive 2:00 to win.', limit: 0, unit: ' kills', teams: true },
     real: { name: 'REALISTIC', info: 'Red vs Blue. Slow movement: no hook, dash, slide, double jump or wallrun. Few hits kill, no crosshair, no killstreaks. First team to 20 kills wins. Best on FRONTLINE.', limit: 20, unit: ' kills', map: 'frontline', real: true, teams: true }
   };
   const REAL_WEAPONS = ['ar15', 'lmg', 'shotgun', 'sniper', 'rocket', 'deagle'];
   // Party-Regeln, die der Host in der Lobby einschaltet (als Buchstaben-String übers Netz)
-  const RULES = { b: 'Big heads', l: 'Low gravity', i: 'Instagib (one hit kills)', h: 'Short match (half the score limit)' };
+  const RULES = { b: 'Big heads', l: 'Low gravity', i: 'Instagib (one hit kills)', h: 'Short match (half the score limit)', c: 'CHAOS (a new random rule every 35 s)' };
   const MAX_HP = 100;
   const MAX_DAMAGE = 250;   // trust boundary: Obergrenze pro Treffer; mehr als 100 HP braucht ohnehin keiner
   const MAX_KNOCK = 60;     // trust boundary: Obergrenze fürs Wegschleudern (m/s)
@@ -44,7 +45,7 @@
   const BOMB_PAUSE = 3;
 
   // Womit jemand getroffen wurde, für Killfeed und Todesbildschirm
-  const CAUSES = { kick: 'KICK', hook: 'HOOK', slam: 'SLAM', gunship: 'GUNSHIP', missile: 'MISSILE', mg: 'HEAVY MG', arty: 'ARTILLERY', bomb: 'BOMB', shell: 'TANK SHELL', frag: 'GRENADE', boing: 'BOING', tank: 'TANK', jeep: 'JEEP', veh: 'WRECK', fall: 'GRAVITY', infect: 'INFECTED' };
+  const CAUSES = { kick: 'KICK', hook: 'HOOK', slam: 'SLAM', gunship: 'GUNSHIP', missile: 'MISSILE', mg: 'HEAVY MG', arty: 'ARTILLERY', bomb: 'BOMB', shell: 'TANK SHELL', frag: 'GRENADE', boing: 'BOING', tank: 'TANK', jeep: 'JEEP', veh: 'WRECK', fall: 'GRAVITY', infect: 'CLAWS', hot: 'HOT FEET' };
   // Schwung des Ragdolls je nach Todesursache (m/s)
   const PUNCH = { ar15: 4.5, lmg: 5, deagle: 7, sniper: 12, mg: 8, shotgun: 6, kick: 3, hook: 3 };
   for (const [id, cfg] of Object.entries(FPS.CONFIG.weapons)) CAUSES[id] = cfg.name;
@@ -52,6 +53,7 @@
 
   const TEAMS = [{ name: 'RED', color: 0xff4757 }, { name: 'BLUE', color: 0x1e90ff }];
   const TEAM_MATS = TEAMS.map((t) => FPS.util.flat(t.color));
+  const INFECTED_MAT = FPS.util.flat(0x6fe03a, { emissive: 0x2c7a10 });
 
   // Wallhack-Killstreak: rote Silhouette ohne Tiefentest, liegt also über jeder Wand
   const XRAY_KILLS = 3;
@@ -117,6 +119,8 @@
       this.onBoom = null;     // (Punkt) => {} Explosion der Bombe zeigen
       this.stats = { kills: 0, deaths: 0, kicks: 0, far: 0, best: 0 };
       this.allStats = new Map();
+      this.tally = new Map();   // ID → [Kills, Tode] für die große Punktetafel
+      this.party = new FPS.Party(this);
       this.bombAlert = document.getElementById('bomb-alert');
       this.powerText = document.getElementById('power');
       this.damage = document.getElementById('damage');
@@ -166,12 +170,30 @@
 
     /** Körperfarbe im Teammodus, sonst null (eigene Farbe). */
     bodyMaterial(id) {
-      return this.teams ? TEAM_MATS[this.teamOf(id)] : null;
+      return this.party.infected(id) ? INFECTED_MAT : this.teams ? TEAM_MATS[this.teamOf(id)] : null;
     }
 
-    /** Schadensfaktor beim Getroffenen. */
-    get harm() {
-      return this.real ? FPS.CONFIG.realism.damage : 1;
+    /** Schadensfaktor beim Getroffenen (id). */
+    harm(id) {
+      return this.real ? FPS.CONFIG.realism.damage : this.party.harm(id);
+    }
+
+    /** Infizierte haben keine Waffe: Linksklick schlägt zu. */
+    get unarmed() {
+      return !!this.net.peer && this.party.infected(this.net.peer.id);
+    }
+
+    applyGravity() {
+      FPS.CONFIG.player.gravity = BASE_GRAVITY * (this.rules.includes('l') ? 0.4 : 1) * this.party.gravity;
+    }
+
+    /** Kill und Tod für die Punktetafel zählen. */
+    count(by, victim) {
+      for (const [id, k] of [[by, 0], [victim, 1]]) {
+        if (!id) continue;
+        if (!this.tally.has(id)) this.tally.set(id, [0, 0]);
+        this.tally.get(id)[k]++;
+      }
     }
 
     get deathTime() {
@@ -184,7 +206,7 @@
 
     /** Wegschleudern: im Modus REALISTIC kaum. */
     soften(k) {
-      return k.map((v) => round(v * (this.real ? FPS.CONFIG.realism.push : 1)));
+      return k.map((v) => round(v * (this.real ? FPS.CONFIG.realism.push : this.party.push)));
     }
 
     /** Schwung, mit dem ein tödlich Getroffener (Player-Objekt) als Ragdoll wegfliegt: [x, y, z]. */
@@ -230,7 +252,10 @@
       }
       if (msg.e !== 'died' || !this.mode || this.ending) return;
       this.conquest.death(id);
-      if (!msg.by) return this.log(`${this.nameOf(id)} blew up`);
+      this.party.turn(id);
+      this.count(msg.by, id);
+      if (this.party.id === 'boom' && this.onBoom) this.onBoom(this.net.remotes.get(id).group.position.clone().setY(this.net.remotes.get(id).group.position.y + 1));
+      if (!msg.by) return this.log(`${this.nameOf(id)} ${msg.w === 'bomb' ? 'blew up' : `died · ${causeName(msg.w)}`}`);
       this.log(`${msg.by === me ? 'You' : this.nameOf(msg.by)} [${causeName(msg.w)}] ${this.nameOf(id)}`);
       this.firstBlood();
       if (msg.by === me) this.scored(id, msg.w);
@@ -241,6 +266,7 @@
       if (this.mode !== 'koth') this.net.score++;
       this.hud.registerHit({ points: 100, killed: true, head: false, kills: 0, label: ` ${victim === this.nemesis ? 'REVENGE ON' : cause === 'kick' ? 'KICKED' : !this.player.onGround ? 'AIR KILL' : 'KILLED'} ${this.nameOf(victim)}` });
       if (victim === this.nemesis) this.nemesis = null;
+      if (this.party.id === 'vamp') this.hp = Math.min(MAX_HP * 2, this.hp + 60);
       this.sound.kill(false);
       const shot = this.net.remotes.get(victim);
       this.stats.kills++;
@@ -299,7 +325,7 @@
     /** Host: Spieler zufällig auf Rot/Blau verteilen. Liefert die IDs des roten Teams (geht mit dem Start raus). */
     pickTeams() {
       const ids = [this.net.peer.id, ...this.net.remotes.keys()].sort(() => Math.random() - 0.5);
-      return ids.filter((id, i) => i % 2 === 0);
+      return this.net.gameMode === 'inf' ? ids.slice(0, Math.ceil(ids.length / 6)) : ids.filter((id, i) => i % 2 === 0);
     }
 
     /** 0 = Rot, 1 = Blau. Wer nach dem Start dazukommt, ist Blau. */
@@ -322,7 +348,9 @@
       this.bombWait = BOMB_PAUSE;
       this.lastKill = -99;
       this.blooded = false;
-      FPS.CONFIG.player.gravity = BASE_GRAVITY * (this.rules.includes('l') ? 0.4 : 1);
+      this.party.reset();
+      this.applyGravity();
+      this.tally.clear();
       const zone = FPS.MAPS[this.net.map].zone;   // [x, z, Boden-y, Radius]
       this.zone.visible = mode === 'koth';
       if (zone) {
@@ -459,7 +487,7 @@
     /** Lauftempo-Faktor aus Power-up und Bombe. */
     get speedFactor() {
       const me = this.net.peer && this.net.peer.id;
-      return (this.power && this.power.id === 'speed' ? 1.45 : 1) * (this.bomb && this.bomb.to === me ? 1.2 : 1);
+      return this.party.speed * (this.unarmed ? 1.2 : 1) * (this.power && this.power.id === 'speed' ? 1.45 : 1) * (this.bomb && this.bomb.to === me ? 1.2 : 1);
     }
 
     // ---------- Hot Potato ----------
@@ -581,7 +609,8 @@
       const live = this.mode && this.mode !== 'bomb' && !this.ending;   // Hot Potato: niemand verliert HP
       if (!live && !k) return;
       if (this.power && this.power.id === 'dmg') d *= 2;
-      if (live && this.rules.includes('i')) d = MAX_DAMAGE;
+      if (live) d = Math.min(MAX_DAMAGE, this.party.damage(d, cause, this.net.peer.id));
+      if (live && d <= 0 && !k) return;
       if (k) k = this.soften(k);
       this.net.event({ e: 'hit', to: id, d: live ? Math.round(d * 10) / 10 : 0, k, w: cause, n: head ? 1 : undefined });
       if (!live) return;
@@ -591,7 +620,7 @@
 
     /** Eigener Kugeltreffer auf einen Mitspieler. */
     shoot(id, cfg, head, dir) {
-      const push = this.mode === 'bomb' ? [dir.x * 9, 3, dir.z * 9].map(round) : undefined;
+      const push = this.mode === 'bomb' || this.party.id === 'bounce' ? [dir.x * 9, 3, dir.z * 9].map(round) : undefined;
       this.send(id, cfg.damage * (head ? cfg.headMultiplier || 1 : 1), head, push, cfg.id);
     }
 
@@ -601,7 +630,7 @@
     }
 
     kick(id, damage, k) {
-      this.send(id, damage, false, k.map(round), 'kick');
+      this.send(id, damage, false, k.map(round), this.unarmed ? 'infect' : 'kick');
       this.tryPass(id);
     }
 
@@ -639,7 +668,7 @@
 
     hurt(from, d, cause, head = false) {
       if (this.safe > 0 || this.dead > 0 || (d < 900 && this.vehicles.armored(this.net.peer.id))) return;
-      this.hp -= d * this.harm;
+      this.hp -= d * this.harm(this.net.peer.id);
       this.damage.style.opacity = 0.7;
       // Richtungsanzeige: Winkel zum Schützen relativ zur Blickrichtung (0 = vorne, im Uhrzeigersinn)
       const shooter = this.net.remotes.get(from);
@@ -652,7 +681,7 @@
       }
       this.sound.hit(false);
       if (this.hp > 0) return;
-      this.log(from ? `${this.nameOf(from)} [${causeName(cause)}] You` : `You [${causeName(cause)}] yourself`);
+      this.log(from ? `${this.nameOf(from)} [${causeName(cause)}] You` : `You died · ${causeName(cause)}`);
       this.firstBlood();
       this.nemesis = from;
       this.die(from, cause, head);
@@ -665,6 +694,8 @@
       const at = [...this.player.position.toArray(), this.player.yaw].map((v) => Math.round(v * 100) / 100);
       this.net.event({ e: 'died', by: from || undefined, w: cause, k: velocity, a: at, n: head ? 1 : undefined });
       this.conquest.death(this.net.peer.id);
+      this.party.turn(this.net.peer.id);
+      this.count(from, this.net.peer.id);
       this.stats.deaths++;
       this.power = null;
       this.streak = 0;
@@ -676,8 +707,9 @@
       this.player.knock.set(0, 0, 0);
       this.player.position.y = -60;
       this.player.velocity.set(0, 0, 0);
-      this.deathText.textContent = from ? `KILLED BY ${this.nameOf(from)}${Object.hasOwn(CAUSES, cause) ? ` · ${CAUSES[cause]}` : ''}` : 'BOOM!';
+      this.deathText.textContent = from ? `KILLED BY ${this.nameOf(from)}${Object.hasOwn(CAUSES, cause) ? ` · ${CAUSES[cause]}` : ''}` : cause === 'bomb' ? 'BOOM!' : causeName(cause);
       this.deathText.classList.remove('hidden');
+      this.party.burst(this.deathAt, (point, cfg, damage, why) => { if (this.onBoom) this.onBoom(point.clone()); this.blast(point, cfg, damage, why); });
     }
 
     /** Kamera während des Todesbildschirms: hinter dem eigenen Ragdoll, in Richtung Killer. */
@@ -707,7 +739,8 @@
       this.damage.style.opacity = Math.max(0, (Number(this.damage.style.opacity) || 0) - dt * 1.5);
       this.hitDir.style.opacity = Math.max(0, (Number(this.hitDir.style.opacity) || 0) - dt * 0.8);
       // Big Heads: Köpfe (und Visier) der Mitspieler aufblasen – größere Trefferfläche
-      const head = this.mode && this.rules.includes('b') ? 2.4 : 1;
+      const head = this.mode && (this.rules.includes('b') || this.party.id === 'heads') ? 2.4 : 1;
+      const { size } = this.party;
       this.xray -= dt;
       const ownTeam = this.net.peer ? this.teamOf(this.net.peer.id) : 1;
       for (const [id, remote] of this.net.remotes) {
@@ -717,13 +750,16 @@
           remote.xray.userData.xray = true;
           remote.group.add(remote.xray);
         }
-        remote.xray.visible = !!this.mode && this.xray > 0 && !(this.teams && this.teamOf(id) === ownTeam);
+        remote.group.scale.setScalar(size);
+        remote.xray.visible = !!this.mode && (this.xray > 0 || (this.party.last && this.unarmed)) && !(this.teams && this.teamOf(id) === ownTeam);
         remote.tag.visible = !this.real || this.teamOf(id) === ownTeam;   // Namen leuchten durch Wände und würden Gegner verraten
         // Team Deathmatch: Körper in Teamfarbe, sonst die eigene Farbe zurück
         const want = this.bodyMaterial(id) || remote.mainMat;
         if (want !== remote.wantMat) remote.figure.setMain(remote.wantMat = want);   // nur bei Wechsel: das Wärmebild tauscht Materialien auch
         remote.figure.head.scale.setScalar(head);
+        remote.figure.gun.visible = !this.party.infected(id);
       }
+      this.hud.root.classList.toggle('unarmed', this.unarmed);
       this.showBomb();
       // Wenig Leben: roter Rand im Takt des Herzschlags
       const weak = this.mode && !this.ending && !(this.dead > 0) ? FPS.util.clamp(1 - this.hp / 40, 0, 1) : 0;
@@ -749,6 +785,7 @@
       this.updatePacks(dt);
       if (this.mode === 'bomb') this.updateBomb(dt);
       this.conquest.update(dt);
+      this.party.update(dt);
       if (!this.mode || this.ending > 0) return;
       if (this.power && (this.power.time -= dt) <= 0) this.power = null;
       this.powerText.classList.toggle('hidden', !this.power);
@@ -776,8 +813,10 @@
         const best = teamScore[0] >= teamScore[1] ? 0 : 1;
         lead = { name: `${TEAMS[best].name} TEAM`, score: teamScore[best] };
       }
-      const board = all.slice(1).concat(all[0]).sort((a, b) => b.score - a.score).slice(0, 6)
-        .map((p, i) => `${i + 1}. ${p === all[0] ? '▶ ' : ''}${teams ? `[${TEAMS[this.teamOf(p.id)].name[0]}] ` : ''}${p.name}  ${p.score}`).join('\n');
+      const tag = (id) => (!teams ? '' : `[${this.mode === 'inf' ? (this.party.infected(id) ? '☣' : ' ') : TEAMS[this.teamOf(id)].name[0]}] `);
+      // N: alle Spieler mit Kills und Toden, sonst nur die ersten sechs
+      const board = (this.fullBoard ? 'PLAYER · SCORE · KILLS/DEATHS\n' : '') + all.slice(1).concat(all[0]).sort((a, b) => b.score - a.score).slice(0, this.fullBoard ? 32 : 6)
+        .map((p, i) => `${i + 1}. ${p === all[0] ? '▶ ' : ''}${tag(p.id)}${p.name}  ${p.score}${this.fullBoard ? `  ${(this.tally.get(p.id) || [0, 0]).join('/')}` : ''}`).join('\n');
       if (board !== this.lastBoard) this.board.textContent = this.lastBoard = board;   // vor der Siegprüfung: end() zeigt den Endstand
       // Erst nach einer Sekunde prüfen: alte Punktstände aus dem letzten Match sind dann überschrieben.
       const limit = Math.ceil(cfg.limit * (this.rules.includes('h') ? 0.5 : 1));
@@ -791,10 +830,11 @@
         : this.mode === 'gg' ? ` · ${FPS.CONFIG.weapons[this.forced].name}`
         : this.mode === 'bomb' && this.bomb ? ` · BOMB ${Math.max(0, Math.ceil(this.bomb.time))}s`
         : this.mode === 'conq' ? ` · YOU ARE ${TEAMS[myTeam].name}`
+        : this.mode === 'inf' ? ''
         : teams ? ` · RED ${teamScore[0]} : ${teamScore[1]} BLUE · YOU ARE ${TEAMS[myTeam].name}` : '';
-      this.status.textContent = `${cfg.name} · YOU ${this.net.score}${limit ? `/${limit}` : ''}${cfg.unit}${extra}${this.safe > 0 ? ' · SPAWN PROTECTION' : ''}${this.xray > 0 ? ` · WALLHACK ${Math.ceil(this.xray)}s` : ''}`;
+      this.status.textContent = `${cfg.name} · YOU ${this.net.score}${limit ? `/${limit}` : ''}${cfg.unit}${extra}${this.party.text}${this.safe > 0 ? ' · SPAWN PROTECTION' : ''}${this.xray > 0 ? ` · WALLHACK ${Math.ceil(this.xray)}s` : ''}`;
       this.hpBar.style.width = `${Math.min(100, Math.max(0, this.hp))}%`;
-      this.hpBar.style.background = this.hp > MAX_HP ? '#ffd32a' : teams ? `#${TEAM_MATS[myTeam].color.getHexString()}` : '';
+      this.hpBar.style.background = this.hp > MAX_HP ? '#ffd32a' : teams ? `#${this.bodyMaterial(all[0].id).color.getHexString()}` : '';
     }
   }
 
