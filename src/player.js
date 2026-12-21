@@ -18,7 +18,8 @@
     }
 
     spawn() {
-      this.position.set(FPS.CONFIG.arena.spawn[0], 0, FPS.CONFIG.arena.spawn[1]);
+      const [x, z] = FPS.CONFIG.arena.spawn;
+      this.position.set(x, this.space.world.terrain ? this.space.floor(x, z) : 0, z);
       this.velocity.set(0, 0, 0);
       this.knock.set(0, 0, 0);
       this.yaw = FPS.CONFIG.arena.spawn[2] || 0;   // optionale Blickrichtung des Startpunkts

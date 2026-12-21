@@ -316,7 +316,7 @@
         const mesh = new THREE.Group();
         mesh.add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), FPS.util.flat(0xffffff, { emissive: 0x335533 })));
         for (const [w, h] of [[0.7, 0.18], [0.18, 0.7]]) mesh.add(new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.64), FPS.util.flat(0x2ed573, { emissive: 0x1a7a40 })));
-        mesh.position.set(x, y + 0.8, z);
+        mesh.position.set(x, y + 0.8 + (FPS.MAPS[this.net.map].flags && this.player.space.world.terrain ? this.player.space.floor(x, z) : 0), z);
         this.scene.add(mesh);
         return { mesh, timer: 0 };
       });

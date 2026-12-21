@@ -8,7 +8,8 @@
   });
 
   class Explosions {
-    constructor(scene, { debris, smoke, decals, ragdolls }) {
+    constructor(scene, { debris, smoke, decals, ragdolls, onSpawn }) {
+      this.onSpawn = onSpawn;
       this.ragdolls = ragdolls;
       this.debris = debris;
       this.smoke = smoke;
@@ -40,6 +41,7 @@
     }
 
     spawn(point, normal, cfg) {
+      if (this.onSpawn) this.onSpawn(point, cfg);
       const center = point.clone().addScaledVector(normal, 0.35);
       const wave = this.waves[this.next];
       this.next = (this.next + 1) % this.waves.length;

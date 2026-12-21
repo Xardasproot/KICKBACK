@@ -12,6 +12,14 @@
       if (this.master) this.master.gain.value = 0.55 * value;
     }
 
+    /** Mauer bricht (wall) oder Baum fällt. */
+    crumble(distance, wall) {
+      const g = Math.max(0, 1 - distance / 120);
+      if (g < 0.03) return;
+      this.noise({ duration: wall ? 0.7 : 0.9, gain: 0.6 * g, from: wall ? 1500 : 900, to: 120, wet: 0.3 });
+      for (let i = 0; i < 3; i++) this.click(300 + Math.random() * 500, 0.05 + Math.random() * 0.4, 0.3 * g);
+    }
+
     /** Sprecher: liest eine Ansage mit der Sprachausgabe des Browsers vor (abschaltbar). */
     say(text) {
       const speech = window.speechSynthesis;

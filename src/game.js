@@ -83,7 +83,20 @@
   let elapsed = 0;
   let smokeTimer = 0;
   let freeze = 0;          // verbleibender Hitstop in Sekunden
-  const explosions = new FPS.Explosions(scene, { debris, smoke, decals, ragdolls });
+  const explosions = new FPS.Explosions(scene, { debris, smoke, decals, ragdolls, onSpawn: (at, cfg) => { if (!cfg.soft) world.breakables.blast(at, cfg.radius); } });
+  // Zerbrochene Wände und Bäume: Trümmer und Staub in der Farbe des Teils
+  world.breakables.onBreak = (item, from) => {
+    const near = item.at.distanceTo(camera.position);
+    if (near > 160) return;
+    const push = from ? item.at.clone().sub(from).setY(0).normalize().multiplyScalar(5) : new THREE.Vector3();
+    const wall = item.kind === 'wall';
+    for (let i = 0; i < (wall ? 16 : 8); i++) {
+      const at = item.at.clone().add(new THREE.Vector3(rand(-1, 1) * item.size, rand(-1, 1.2), rand(-1, 1) * item.size));
+      debris.spawn(at, push.clone().add(new THREE.Vector3(rand(-3, 3), rand(1, 7), rand(-3, 3))), rand(0.08, wall ? 0.4 : 0.2), item.color, rand(1.2, 2.6));
+      if (wall && i % 3 === 0) smoke.spawn(at, new THREE.Vector3(rand(-1, 1), rand(0.4, 1.6), rand(-1, 1)), { size: rand(0.6, 1.3), life: rand(0.8, 1.8), color: 0xb5a994, opacity: 0.5, rise: 0.4 });
+    }
+    sound.crumble(near, wall);
+  };
   // Druckwellen von Supernova und Ragnarök: Ziele fliegen weg, Mitspieler im Radius sterben.
   const superBlast = (point, dir, cfg, direct) => {
     match.blast(point, cfg, 250, weapons.current.cfg.id);
@@ -799,6 +812,7 @@
     elapsed += dt;
     FPS.suppression = Math.max(0, FPS.suppression - dt * 0.55);
     world.update(dt);
+    world.follow(camera.position);
     // Gegen Bots hält das Menü das Spiel an
     const paused = !playing && net.session && net.session.local && match.mode && !(match.ending > 0);
     gadgets.update(dt);
@@ -943,7 +957,7 @@
     renderer.getDrawingBufferSize(buffer);
     glass.uSize.value.copy(buffer);
     // Sonne: Lage im Bild; Reflexe nur, wenn sie vor der Kamera steht
-    sunAt.copy(world.sun.position).normalize().multiplyScalar(100).add(camera.position).project(camera);
+    sunAt.copy(world.sunOffset).normalize().multiplyScalar(100).add(camera.position).project(camera);
     const reach = Math.hypot(sunAt.x, sunAt.y);
     glass.uSun.value.set(sunAt.x, sunAt.y, sunAt.z < 1 ? Math.max(0, 1 - reach / 2.4) * (1 - world.dim) : 0);
     if (!weapons.current.model.optic || weapons.ads < 0.02) return;

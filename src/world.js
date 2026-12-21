@@ -15,6 +15,8 @@
       this.posts = [];      // Schützenstände für Bots: [x, z, y, Blickrichtung, Seite 0/1/2 = beide]
       this.mgs = [];        // fest aufgestellte MGs: [x, y, z, Blickrichtung]
       this.guns = [];       // Geschütze: [x, y, z, Blickrichtung]
+      this.vehicles = [];   // Fahrzeuge: [Art, x, z, Blickrichtung, Team 0/1/2 = beide]
+      this.breakables = new FPS.Breakables(this);
       this.terrain = null;  // Höhenfeld der Map (oder null = ebener Boden)
       this.space = new FPS.Space(this);
       this.time = 0;
@@ -32,8 +34,9 @@
         this.scene.remove(this.root);
         this.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
       }
-      this.solids.length = this.colliders.length = this.clouds.length = this.pads.length = this.pits.length = this.gates.length = this.vents.length = this.posts.length = this.mgs.length = this.guns.length = 0;
+      this.solids.length = this.colliders.length = this.clouds.length = this.pads.length = this.pits.length = this.gates.length = this.vents.length = this.posts.length = this.mgs.length = this.guns.length = this.vehicles.length = 0;
       this.terrain = null;
+      this.breakables.clear();
       this.space.dirty();
       this.root = new THREE.Group();
       this.scene.add(this.root);
@@ -42,17 +45,35 @@
       const half = FPS.CONFIG.arena.half = FPS.MAPS[id].half || 45;
       // Große Maps: Sonne weiter weg, Nebel weiter draußen, eigene Himmelsfarbe
       const scale = Math.max(1, half / 45);
-      this.sun.position.set(22, 38, 14).multiplyScalar(scale);
-      this.sun.shadow.camera.far = 130 * scale;
+      // Riesige Maps: Schatten nur im Umkreis der Kamera (follow), sonst wären sie zu grob
+      this.shadowSpan = half > 130 ? 75 : 0;
+      const reach = this.shadowSpan ? 2.6 : scale;
+      this.sunOffset = new THREE.Vector3(22, 38, 14).multiplyScalar(reach);
+      this.sun.position.copy(this.sunOffset);
+      this.sun.target.position.set(0, 0, 0);
+      this.sun.target.updateMatrixWorld();
+      this.sun.shadow.camera.far = 130 * reach;
       [this.scene.fog.near, this.scene.fog.far] = FPS.MAPS[id].fog || [60 * scale, 170 * scale];
       this.dayColor.set(FPS.MAPS[id].sky || 0x8fcfff);
       this.applySky();
-      Object.assign(this.sun.shadow.camera, { left: -half - 17, right: half + 17, top: half + 17, bottom: -half - 17 });
+      const span = this.shadowSpan || half + 17;
+      Object.assign(this.sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span });
       this.sun.shadow.camera.updateProjectionMatrix();
       this.trimDrop = 0;
       FPS.MAPS[id].build(this);
       this.bake();
+      this.breakables.bake();
       return FPS.MAPS[id];
+    }
+
+    /** Schattenbereich der Kamera nachziehen, in groben Schritten, damit die Schatten nicht flimmern. */
+    follow({ x, z }) {
+      if (!this.shadowSpan) return;
+      const at = this.sun.target.position;
+      if (Math.hypot(at.x - x, at.z - z) < 12) return;
+      at.set(Math.round(x / 6) * 6, 0, Math.round(z / 6) * 6);
+      this.sun.position.copy(at).add(this.sunOffset);
+      this.sun.target.updateMatrixWorld();
     }
 
     /**
@@ -83,7 +104,8 @@
             position.push(...v.fromBufferAttribute(g.attributes.position, i).applyMatrix4(mesh.matrixWorld).toArray());
             normal.push(...v.fromBufferAttribute(g.attributes.normal, i).applyMatrix3(n).normalize().toArray());
           }
-          for (const i of g.index.array) index.push(base + i);
+          if (g.index) for (const i of g.index.array) index.push(base + i);
+          else for (let i = 0; i < g.attributes.position.count; i++) index.push(base + i);
           mesh.matrixAutoUpdate = false;
           if (!solid.has(mesh)) {
             this.root.remove(mesh);

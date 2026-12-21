@@ -87,6 +87,7 @@
         const [x, z, yaw = 0] = spawns[i % spawns.length];
         bot.player.spawn();
         bot.player.position.set(x + rand(-2, 2), 0, z + rand(-2, 2));
+        if (this.ctx.world.terrain) bot.player.position.y = this.ctx.world.space.floor(bot.player.position.x, bot.player.position.z);
         bot.player.yaw = yaw;
         this.state(bot);
       });
@@ -121,7 +122,7 @@
       let at;
       if (map.sides && match.teams) {
         const [x, z, yaw] = pick(map.spawns.filter((_, i) => i % 2 === match.teamOf(bot.id)));
-        at = this.nav.at(this.nav.near(x + rand(-4, 4), 0, z + rand(-3, 3)));
+        at = this.nav.at(this.nav.near(x + rand(-4, 4), this.ground(x, z), z + rand(-3, 3)));
         bot.player.yaw = yaw;
       } else {
         // weit weg von allen Gegnern: der beste aus ein paar zufälligen Punkten
@@ -136,6 +137,11 @@
       }
       bot.player.position.copy(at);
       this.state(bot);
+    }
+
+    /** Bodenhöhe auf Gelände-Maps, sonst 0. */
+    ground(x, z) {
+      return this.ctx.world.terrain ? this.ctx.world.space.floor(x, z) : 0;
     }
 
     /** Positionspaket, genau wie von einem echten Mitspieler. */
