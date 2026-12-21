@@ -51,6 +51,9 @@ Haken = eingebaut **und** im Browser geprüft.
 - [x] Gegner markieren (Q) für das ganze Team
 - [x] Unterstützung statt Killstreaks: Aufklärer, Sperrfeuer, Bombenteppich
 - [x] Zerstörbare Hauswände und umfallende Bäume
+- [x] Helikopter mit Raketen und Bord-MG, auch von Bots geflogen
+- [x] CONQUEST auf FRONTLINE mit fünf eigenen Flaggen
+- [x] Modus BREAKTHROUGH: Rot stürmt Abschnitt für Abschnitt, Blau verteidigt
 
 ### E. Spaß-Inhalte (nicht in den ernsten Modi)
 - [x] CHAOS-Regel: alle 35 Sekunden eine neue Zufallsregel
@@ -61,5 +64,12 @@ Haken = eingebaut **und** im Browser geprüft.
 - [x] Alle Modi mit Bots auf allen Maps durchspielen
 - [x] Host und Gast in zwei Tabs prüfen
 - [x] Balance, Leistung, README
+- [x] Menüs und Anzeige von 800 × 500 bis 2560 × 1440 geprüft, Lobby zweispaltig
 
 ## 3. Bewusst nicht gemacht
+
+- **Killcam / Play of the Game:** müsste alle Bewegungen aufzeichnen und abspielen – ein eigenes Projekt.
+- **Kompassleiste oben:** Die Minikarte dreht sich mit und markiert Norden, das reicht.
+- **Option „Sichtweite":** Nebel und Sichtweite gehören zur Balance der Map. Auflösung und Schatten bringen mehr Leistung.
+- **Panzer auf FRONTLINE:** Die Map besteht aus Gräben, Panzer kämen nicht vom Fleck.
+- **Eigener Server:** Das Spiel läuft weiter direkt zwischen den Browsern, der Host rechnet.

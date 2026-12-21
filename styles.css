@@ -401,6 +401,7 @@ h1 span { color: #ff7a3d; }
 #conquest b:first-child { text-align: right; margin-right: 6px; }
 #conquest b:last-child { text-align: left; margin-left: 6px; }
 #conquest i { width: 28px; height: 28px; line-height: 23px; font-style: normal; font-weight: 700; border: 2.5px solid; }
+#conquest i.locked { opacity: .4; }
 #conquest i.fight { animation: streakBlink .35s infinite alternate; }
 #conquest small { display: block; height: 18px; margin-top: 6px; font-size: 13px; color: #ffd32a; }
 #marks div { position: absolute; left: 0; top: 0; text-align: center; color: var(--team); opacity: .85; }

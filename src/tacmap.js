@@ -96,8 +96,10 @@
         pen.fillStyle = color; pen.fill(); pen.strokeStyle = '#000c'; pen.lineWidth = 1.2; pen.stroke(); pen.restore();
       };
       const k = big ? 1.5 : 1;
-      if (match.mode === 'conq') {
+      if (conquest.active) {
+        const { open } = conquest;
         for (const f of conquest.flags) {
+          pen.globalAlpha = open.includes(f) ? 1 : 0.45;
           const [px, py] = edge(f.x, f.z);
           const color = f.owner < 0 ? '#e8e3d5' : TEAM[f.owner];
           const [ox, oy] = place(f.x, f.z);
@@ -106,6 +108,7 @@
           pen.strokeStyle = color; pen.lineWidth = 2; pen.strokeRect(px - 9 * k, py - 9 * k, 18 * k, 18 * k);
           pen.fillStyle = color; pen.font = `bold ${13 * k}px Bahnschrift, sans-serif`; pen.textAlign = 'center'; pen.textBaseline = 'middle'; pen.fillText(f.name, px, py + 1);
         }
+        pen.globalAlpha = 1;
       } else if (match.mode === 'koth') {
         const [px, py] = edge(match.zone.position.x, match.zone.position.z);
         pen.strokeStyle = '#ffd32a'; pen.lineWidth = 2.5; pen.strokeRect(px - 6, py - 6, 12, 12);

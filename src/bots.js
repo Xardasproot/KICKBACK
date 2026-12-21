@@ -113,7 +113,7 @@
       this.drivers.prepare();
       this.list.forEach((bot, i) => {
         bot.score = bot.zoneTime = bot.kills = bot.deaths = bot.best = bot.run = 0;
-        bot.weapon = match.mode === 'gg' ? FPS.LADDER[0] : (match.mode === 'conq' ? GUNS_CONQUEST : match.real ? GUNS_REAL : GUNS)[Math.floor(i / (match.teams ? 2 : 1)) % 5];
+        bot.weapon = match.mode === 'gg' ? FPS.LADDER[0] : (this.ctx.conquest.active ? GUNS_CONQUEST : match.real ? GUNS_REAL : GUNS)[Math.floor(i / (match.teams ? 2 : 1)) % 5];
         this.spawn(bot);
         bot.wait = rand(0, 1.5);
       });
@@ -126,8 +126,8 @@
       bot.reset();
       let at;
       // CONQUEST: meist an einer eigenen Flagge nahe der Front, sonst am Hauptquartier (dort stehen die Fahrzeuge)
-      const team = match.mode === 'conq' ? match.teamOf(bot.id) : 0;
-      const owned = match.mode === 'conq' ? conquest.options(team).slice(1) : [];
+      const team = conquest.active ? match.teamOf(bot.id) : 0;
+      const owned = conquest.active ? conquest.options(team).slice(1) : [];
       const deploy = owned.length && Math.random() < 0.75 && conquest.spot(pick(owned), team);
       if (deploy) {
         at = this.nav.at(this.nav.near(deploy[0], this.ground(deploy[0], deploy[1]), deploy[1]));
@@ -453,11 +453,11 @@
     /** CONQUEST: Flagge, um die sich dieser Bot kümmern soll. Nahe und nicht (sicher) eigene zuerst. */
     objective(bot, vehicle = false) {
       const { match, conquest } = this.ctx;
-      if (match.mode !== 'conq') return null;
+      if (!conquest.active) return null;
       const team = match.teamOf(bot.id);
       const p = bot.player.position;
       let best = null, least = Infinity;
-      for (const f of conquest.flags) {
+      for (const f of conquest.open) {
         const safe = f.owner === team && Math.abs(f.value) === 1 && !f.count[1 - team];
         const helpers = this.list.filter((b) => b !== bot && match.teamOf(b.id) === team && b.flag === f.name).length;
         const cost = Math.hypot(f.x - p.x, f.z - p.z) * (vehicle ? 0.5 : 1) + (safe ? 170 : 0) + helpers * 45 + rand(0, 60);
@@ -489,7 +489,7 @@
         const z = match.zone.position, r = match.zone.scale.x * 0.6;
         return { at: nav.near(z.x + rand(-r, r), z.y, z.z + rand(-r, r)), wait: rand(2, 6) };
       }
-      if (match.mode === 'conq') {
+      if (this.ctx.conquest.active) {
         const ride = this.drivers.nav && this.drivers.ride(bot);
         if (ride && Math.random() < 0.8) {
           const spot = this.ctx.vehicles.exitSpot(ride, { fits: () => true, position: new THREE.Vector3() });

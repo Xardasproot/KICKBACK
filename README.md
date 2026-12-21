@@ -22,6 +22,7 @@ Game modes (100 HP; all weapons allowed – Supernova and Ragnarök blasts kill 
 - **Hot Potato** – one player carries a bomb with a 15 s fuse. Kick or touch someone to pass it on; when it blows, everyone else scores. First to 5. Guns only push.
 - **Realistic** – Red vs Blue, slow movement: no hook, dash, slide, double jump, slam or wallrun, no recoil jumps. Damage × 1.7, 5 s respawn, no crosshair, inaccurate from the hip, no killstreaks or power-ups, enemy names hidden. Only AR-15, LMG, Super Shotgun, Sniper, Rocket Launcher and Deagle. Same grenades, spotting and support as Conquest. First team to 20 kills. Values: `realistic` and `realism` in `src/config.js`.
 - **Conquest** – Red vs Blue with the Realistic rules, made for IRON VALLEY: see below.
+- **Breakthrough** – the flags of Conquest, one sector after the other: Red attacks from the south, Blue defends. Taken flags stay taken and open the next sector. Red wins with the last flag, Blue wins when Red has no tickets left (55, plus 20 per flag; fewer on IRON VALLEY). Made for FRONTLINE, great on IRON VALLEY. Values: `breakthrough` in `src/config.js`.
 - **Infected** – one player (one in six) starts infected: no gun, but claws (left click) and the hook. Whoever dies joins the hunt. Survive 2 minutes to win.
 
 Party rules (host ticks them in the lobby): **Big heads**, **Low gravity**, **Instagib**, **Short match** (half the score limit, tickets and time) and **CHAOS**: every 35 seconds a new random rule (giants, tiny players, kicks only, bouncy bullets, exploding bodies …; not in the serious modes). At the end the winner, the final ranking and awards (MVP, On fire, Eagle eye, Kickboxer, Punching bag) are shown. Players who join while a match is running jump straight in.
@@ -114,7 +115,7 @@ Values: `conquest`, `support`, `vehicles` and `projectiles` in `src/config.js`.
 | `src/artillery.js` | Artillery guns of the map: aiming from above, shells, impact |
 | `src/projectiles.js` | Shells, rockets, grenades, smoke |
 | `src/vehicles.js` | Tanks and jeeps: driving, seats, guns, damage |
-| `src/conquest.js` | Flags, tickets, deploying |
+| `src/conquest.js` | Conquest and Breakthrough: flags, sectors, tickets, deploying |
 | `src/tactics.js` | Spotting, grenades, recon, barrage, air strike |
 | `src/tacmap.js` | Minimap and big map |
 | `src/party.js` | CHAOS rules and Infected |

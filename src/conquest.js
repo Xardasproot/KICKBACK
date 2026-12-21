@@ -1,8 +1,10 @@
 // Modus CONQUEST: Flaggen einnehmen, Tickets herunterspielen, an eigenen Flaggen einsteigen.
+// Modus BREAKTHROUGH: dieselben Flaggen, aber in Abschnitten nacheinander – Rot greift an, Blau verteidigt.
 // Der Host rechnet Flaggen und Tickets und schickt den Stand zweimal pro Sekunde; alle zeigen ihn nur an.
 (() => {
   const { clamp, flat } = FPS.util;
   const CFG = FPS.CONFIG.conquest;
+  const PUSH = FPS.CONFIG.breakthrough;
   const NAMES = ['RED', 'BLUE'];
   const COLORS = [0xff4757, 0x3b8dff];
   const CSS = ['#ff4757', '#3b8dff'];
@@ -42,6 +44,13 @@
     return [['A', 0.5, a], ['B', 0, a], ['C', 0.5, b]].map(([name, f, s]) => ({ name, title: `POINT ${name}`, x: zx + (s[0] - zx) * f, z: zz + (s[1] - zz) * f, r: 9 }));
   }
 
+  /** Abschnitt einer Flagge beim Angriff von Rot (Süden, +z) nach Blau: 0, 1 oder 2. */
+  const sectorOf = (z, half) => (z > half * PUSH.line ? 0 : z < -half * PUSH.line ? 2 : 1);
+  /** Umkämpfter Abschnitt: der erste, in dem noch nicht alles Rot gehört. Alles erobert: Infinity. */
+  const front = (flags) => Math.min(...flags.filter((f) => f.owner !== 0).map((f) => f.sector));
+  console.assert(sectorOf(90, 200) === 0 && sectorOf(-2, 200) === 1 && sectorOf(-90, 200) === 2, 'conquest: sectors run south to north');
+  console.assert(front([{ owner: 0, sector: 0 }, { owner: 1, sector: 1 }, { owner: 1, sector: 2 }]) === 1 && front([{ owner: 0, sector: 2 }]) === Infinity, 'conquest: front moves on');
+
   class Conquest {
     /** ctx: { scene, world, net, match, player, bots(), sound, hud } */
     constructor(ctx) {
@@ -55,7 +64,15 @@
       this.marks = document.getElementById('marks');
     }
 
-    get active() { return this.ctx.match.mode === 'conq'; }
+    get active() { return this.ctx.match.mode === 'conq' || this.push; }
+    /** Läuft BREAKTHROUGH? */
+    get push() { return this.ctx.match.mode === 'brk'; }
+    /** Flaggen, um die gerade gekämpft werden kann. */
+    get open() {
+      if (!this.push) return this.flags;
+      const now = front(this.flags);
+      return this.flags.filter((f) => f.sector === now && f.owner !== 0);
+    }
     get myTeam() { return this.ctx.match.teamOf(this.ctx.net.peer.id); }
 
     start() {
@@ -84,9 +101,11 @@
         mark.innerHTML = '<b></b><small></small>';
         mark.firstChild.textContent = f.name;
         this.marks.append(mark);
-        return { ...f, y, value: 0, owner: -1, cloth, ring, mark, count: [0, 0] };
+        const start = this.push ? { value: 1, owner: 1, last: 1, sector: sectorOf(f.z, FPS.CONFIG.arena.half) } : { value: 0, owner: -1 };
+        return { ...f, y, ...start, cloth, ring, mark, count: [0, 0] };
       });
-      this.tickets = [0, 0].map(() => Math.round(CFG.tickets * (match.rules.includes('h') ? 0.5 : 1)));
+      this.rate = { ...PUSH, ...FPS.MAPS[net.map].push };   // Werte für BREAKTHROUGH auf dieser Map
+      this.tickets = [0, 0].map(() => Math.round((this.push ? this.rate : CFG).tickets * (match.rules.includes('h') ? 0.5 : 1)));
       this.full = this.tickets[0];
       this.bleed = 0;
       this.sync = 0;
@@ -113,6 +132,7 @@
       const { net, match } = this.ctx;
       if (net.session.mode !== 'host' || match.ending > 0) return;
       const team = match.teamOf(id);
+      if (this.push && team === 1) return;   // Verteidiger haben unbegrenzt Leute
       this.tickets[team] = Math.max(0, this.tickets[team] - 1);
     }
 
@@ -143,12 +163,15 @@
     own(flag, owner) {
       if (flag.last === owner) return;
       const first = flag.last === undefined;
+      const before = this.push && front(this.flags);
       flag.last = flag.owner = owner;
       if (first || (owner !== 0 && owner !== 1)) return;
       const { match, player, net, bots, hud } = this.ctx;
       const mine = owner === this.myTeam;
       match.log(`${NAMES[owner]} captured ${flag.name} – ${flag.title}`);
-      match.announce(mine ? `${flag.name} SECURED` : `${flag.name} LOST`);
+      const moved = this.push && front(this.flags) !== before;
+      match.announce(!moved ? `${flag.name} ${mine ? 'SECURED' : 'LOST'}` : mine ? 'SECTOR TAKEN – PUSH ON' : 'SECTOR LOST – FALL BACK');
+      if (this.push && net.session.mode === 'host' && owner === 0) this.tickets[0] += this.rate.reward;
       if (mine && !(match.dead > 0) && this.inside(flag, player.position)) {
         net.score += 2;
         match.earn(2);
@@ -167,11 +190,11 @@
         for (const [, at, team] of bodies) if (this.inside(f, at)) f.count[team]++;
       }
       if (net.session.mode === 'host' && !(match.ending > 0)) {
-        for (const f of this.flags) { advance(f, f.count, dt); const o = f.owner; f.owner = f.last ?? -1; this.own(f, o); }
-        // Wer weniger Flaggen hält, verliert laufend Tickets
+        for (const f of this.open) { advance(f, f.count, this.push ? dt * this.rate.pace : dt); const o = f.owner; f.owner = f.last ?? -1; this.own(f, o); }
+        // CONQUEST: Wer weniger Flaggen hält, verliert laufend Tickets
         const held = [0, 1].map((t) => this.flags.filter((f) => f.owner === t).length);
         this.bleed += dt;
-        if (this.bleed >= CFG.bleedTime) {
+        if (!this.push && this.bleed >= CFG.bleedTime) {
           this.bleed = 0;
           const lead = held[0] - held[1];
           if (lead) { const t = lead > 0 ? 1 : 0; this.tickets[t] = Math.max(0, this.tickets[t] - Math.ceil(Math.abs(lead) / 2)); }
@@ -182,7 +205,8 @@
           net.event({ e: 'flag', a: [...this.flags.flatMap((f) => [Math.round(f.value * 100), f.owner]), ...this.tickets] });
         }
         const loser = this.tickets[0] <= 0 ? 0 : this.tickets[1] <= 0 ? 1 : -1;
-        if (loser >= 0) match.finish(`${NAMES[1 - loser]} TEAM`);
+        if (this.push && !this.open.length) match.finish('RED TEAM');
+        else if (loser >= 0) match.finish(`${NAMES[1 - loser]} TEAM`);
       }
       for (const f of this.flags) {
         const color = f.owner < 0 ? NEUTRAL : COLORS[f.owner];
@@ -197,14 +221,15 @@
     }
 
     // ---------- Einsteigen ----------
-    /** Mögliche Einstiegspunkte des eigenen Teams. */
+    /** Mögliche Einstiegspunkte des eigenen Teams. Verteidiger steigen hinter dem umkämpften Abschnitt ein. */
     options(team = this.myTeam) {
-      return [null, ...this.flags.filter((f) => f.owner === team)];
+      const { open } = this;
+      return [null, ...this.flags.filter((f) => f.owner === team && !(this.push && open.includes(f)))];
     }
 
     /** Startpunkt [x, z, Blickrichtung, Höhe] an der gewählten Flagge (oder null = HQ). */
     spot(flag, team) {
-      if (!flag || flag.owner !== team) return null;
+      if (!flag || !this.options(team).includes(flag)) return null;
       const foes = this.bodies().filter(([, , t]) => t !== team).map(([, at]) => at);
       const { world } = this.ctx;
       let best = null, far = -1;
@@ -230,7 +255,8 @@
     show() {
       const { match } = this.ctx;
       const mine = this.myTeam;
-      const here = !(match.dead > 0) && this.flags.find((f) => this.inside(f, this.ctx.player.position));
+      const { open } = this;
+      const here = !(match.dead > 0) && open.find((f) => this.inside(f, this.ctx.player.position));
       const key = JSON.stringify([this.tickets, this.flags.map((f) => [f.owner, Math.round(f.value * 20), f.count[0] > 0 && f.count[1] > 0]), here && here.name, match.dead > 0 && this.choice, Math.ceil(match.dead)]);
       if (key === this.shown) return;
       this.shown = key;
@@ -241,16 +267,17 @@
         const share = Math.abs(f.value) * 100;
         el.style.background = `linear-gradient(to top, ${f.value ? CSS[f.value < 0 ? 0 : 1] : 'transparent'} ${share}%, rgba(0,0,0,.5) ${share}%)`;
         el.classList.toggle('fight', f.count[0] > 0 && f.count[1] > 0);
+        el.classList.toggle('locked', !open.includes(f));
         return el;
       };
       const side = (t) => {
         const el = document.createElement('b');
         el.style.color = CSS[t];
-        el.textContent = `${t === mine ? '▶ ' : ''}${NAMES[t]} ${this.tickets[t]}`;
+        el.textContent = `${t === mine ? '▶ ' : ''}${NAMES[t]} ${this.push && t ? '∞' : this.tickets[t]}`;
         return el;
       };
       const row = document.createElement('div');
-      row.append(side(0), ...this.flags.map(cell), side(1));
+      row.append(side(0), ...(this.push ? [...this.flags].sort((a, b) => a.sector - b.sector) : this.flags).map(cell), side(1));
       const note = document.createElement('small');
       if (here) {
         const contested = here.count[0] && here.count[1];
@@ -274,11 +301,12 @@
     mark(camera) {
       if (!this.active) return;
       const v = new THREE.Vector3();
+      const { open } = this;
       for (const f of this.flags) {
         v.set(f.x, f.y + 10, f.z);
         const d = v.distanceTo(camera.position);
         v.project(camera);
-        const off = v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05;
+        const off = !open.includes(f) || v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05;
         f.mark.classList.toggle('hidden', off);
         if (off) continue;
         f.mark.style.transform = `translate(${((v.x + 1) / 2 * window.innerWidth).toFixed(1)}px, ${((1 - v.y) / 2 * window.innerHeight).toFixed(1)}px) translate(-50%, -50%)`;

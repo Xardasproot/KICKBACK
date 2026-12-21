@@ -9,6 +9,7 @@
     gg: { name: 'GUN GAME', info: 'Every kill gives you the next weapon: AR-15 → Super Shotgun → Sniper → Rail-Cannon → Shotgun → Sniper. First through the ladder wins.', limit: LADDER.length, unit: ' kills' },
     bomb: { name: 'HOT POTATO', info: 'One player carries a ticking bomb. Kick (V) or touch someone to pass it on. When it blows, everyone else scores. First to 5. Guns only push.', limit: 5, unit: ' pts' },
     conq: { name: 'CONQUEST', info: 'Red vs Blue on IRON VALLEY: capture flags, drive tanks and jeeps, call in air strikes. Every death costs a ticket, holding fewer flags bleeds them. Realistic movement and damage.', limit: 0, unit: ' pts', map: 'valley', real: true, teams: true },
+    brk: { name: 'BREAKTHROUGH', info: 'Red attacks, Blue defends. Take every flag of a sector to open the next one – taken flags stay taken. Red wins with the last flag, Blue wins when Red runs out of tickets. Great on FRONTLINE and IRON VALLEY.', limit: 0, unit: ' pts', map: 'frontline', real: true, teams: true },
     inf: { name: 'INFECTED', info: 'One player is infected and hunts with claws and hook. Whoever dies joins the hunt. Survive 2:00 to win.', limit: 0, unit: ' kills', teams: true },
     real: { name: 'REALISTIC', info: 'Red vs Blue. Slow movement: no hook, dash, slide, double jump or wallrun. Few hits kill, no crosshair, no killstreaks. First team to 20 kills wins. Best on FRONTLINE.', limit: 20, unit: ' kills', map: 'frontline', real: true, teams: true }
   };
@@ -384,7 +385,7 @@
         this.scene.add(mesh);
         this.packs.push({ mesh, timer: 0, power: true, turn: i });
       });
-      if (mode === 'conq') this.conquest.start(); else this.conquest.stop();
+      if (this.conquest.active) this.conquest.start(); else this.conquest.stop();
       this.respawn();
       if (this.forced && this.onWeapon) this.onWeapon(this.forced);
       if (this.onStart) this.onStart();
@@ -603,7 +604,7 @@
     respawn() {
       const map = FPS.MAPS[this.net.map];
       const spawns = map.sides && this.teams ? map.spawns.filter((_, i) => i % 2 === this.teamOf(this.net.peer.id)) : map.spawns;
-      FPS.CONFIG.arena.spawn = (this.mode === 'conq' && this.conquest.spot(this.conquest.flags.find((f) => f.name === this.conquest.choice), this.teamOf(this.net.peer.id))) || this.safest(spawns);
+      FPS.CONFIG.arena.spawn = (this.conquest.active && this.conquest.spot(this.conquest.flags.find((f) => f.name === this.conquest.choice), this.teamOf(this.net.peer.id))) || this.safest(spawns);
       this.player.spawn();
       if (this.onRespawn) this.onRespawn();
       this.hp = MAX_HP;
@@ -836,6 +837,7 @@
         : this.mode === 'gg' ? ` · ${FPS.CONFIG.weapons[this.forced].name}`
         : this.mode === 'bomb' && this.bomb ? ` · BOMB ${Math.max(0, Math.ceil(this.bomb.time))}s`
         : this.mode === 'conq' ? ` · YOU ARE ${TEAMS[myTeam].name}`
+        : this.mode === 'brk' ? (myTeam ? ' · DEFEND THE SECTOR' : ' · ATTACK THE SECTOR')
         : this.mode === 'inf' ? ''
         : teams ? ` · RED ${teamScore[0]} : ${teamScore[1]} BLUE · YOU ARE ${TEAMS[myTeam].name}` : '';
       this.status.textContent = `${cfg.name} · YOU ${this.net.score}${limit ? `/${limit}` : ''}${cfg.unit}${extra}${this.party.text}${this.safe > 0 ? ' · SPAWN PROTECTION' : ''}${this.xray > 0 ? ` · WALLHACK ${Math.ceil(this.xray)}s` : ''}`;
