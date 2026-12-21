@@ -202,6 +202,7 @@ h1 span { color: #ff7a3d; }
 #match .bar { width: 220px; height: 7px; margin: 6px auto; background: rgba(0, 0, 0, .5); }
 #match b { display: block; height: 100%; width: 100%; background: #3dff7a; }
 #match-feed { font-size: 13px; color: #ffd32a; }
+#match-board { position: fixed; right: 24px; top: 18px; margin: 0; padding: 8px 12px; font: 700 14px "Bahnschrift", "Segoe UI", sans-serif; letter-spacing: 1px; line-height: 1.5; text-align: left; background: rgba(0, 0, 0, .35); }
 .rules { display: flex; flex-direction: column; gap: 6px; padding: 10px 14px; letter-spacing: 1px; font-size: 14px; background: rgba(20, 30, 48, .88); border: 3px solid #33445f; }
 .rules label { display: flex; gap: 10px; align-items: center; cursor: pointer; }
 .rules input { width: 18px; height: 18px; accent-color: #ffd32a; }

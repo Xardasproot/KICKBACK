@@ -234,6 +234,8 @@
     outpostHalf(w, 1);
     outpostHalf(w, -1);
     mine(w);
+    // Sprungpads: von der Flanke rauf auf den Hügel (neben der Tunnelachse, sonst landet man im Tunnelmund)
+    for (const s of [1, -1]) w.pad(22 * s, 6 * s, 21, [-10.5 * s, -1.3 * s]);
     w.addFloor(0xd9c89e, 0xcdb98c, 0x9bbf6a);   // erst nach den Minen: die Löcher kommen aus w.pits
     w.addScenery([0xc9a27a, 0xb88d66]);
   }

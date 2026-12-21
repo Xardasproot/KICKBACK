@@ -17,7 +17,7 @@ Game modes (100 HP; AR-15, Sniper and Rail-Cannon – Supernova and Ragnarök ar
 
 Party rules (host ticks them in the lobby): **Big heads**, **Low gravity**, **Instagib**.
 
-You see other players' tracers and hear their shots. Rail-Cannon explosions and the slam hurt other players and launch them through the air – the launching works in free roam too. An announcer calls FIRST BLOOD, DOUBLE/TRIPLE/MULTI KILL, RAMPAGE and UNSTOPPABLE.
+You see other players' tracers and hear their shots. Rail-Cannon explosions and the slam hurt other players and launch them through the air – the launching works in free roam too. An announcer calls FIRST BLOOD, DOUBLE/TRIPLE/MULTI KILL, RAMPAGE and UNSTOPPABLE. Killed players burst into cubes, a scoreboard sits top right, and after a respawn you are protected for 2 seconds. Press **T** to honk: your figure spins and everyone hears it.
 
 The shooter reports the hit, the victim takes the damage and reports the kill; the host decides the winner. Everyone then returns to the lobby. Code: `src/net.js`, `src/match.js`.
 

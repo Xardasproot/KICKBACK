@@ -242,6 +242,12 @@
         // kürzester Weg zum Zielwinkel
         const diff = Math.atan2(Math.sin(remote.yaw - remote.group.rotation.y), Math.cos(remote.yaw - remote.group.rotation.y));
         remote.group.rotation.y += diff * blend;
+        // Hupe: Pirouette mit kleinem Hüpfer (der Hüpfer wird jeden Frame neu aufgesetzt, nicht aufaddiert)
+        remote.group.position.y -= remote.hop || 0;
+        remote.spin = Math.max(0, (remote.spin || 0) - dt);
+        remote.hop = Math.sin(remote.spin * Math.PI) * 0.6;
+        remote.group.position.y += remote.hop;
+        remote.group.rotation.y += dt * 14 * remote.spin;
       }
     }
 

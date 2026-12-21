@@ -284,6 +284,15 @@
   // Schüsse der Mitspieler: Leuchtspur, beim Rail-Cannon Explosion, Knall nach Entfernung.
   const matchEvent = net.onEvent;
   net.onEvent = (id, msg) => {
+    const remote = net.remotes.get(id);
+    if (msg.e === 'taunt') {
+      if (remote) {
+        remote.spin = 1;   // net.update dreht die Figur eine Sekunde lang
+        sound.honk(remote.group.position.distanceTo(camera.position));
+      }
+      return;
+    }
+    if (msg.e === 'died' && remote) burst(remote.group.position, remote.group.children[0].material.color);
     if (msg.e !== 'shot') return matchEvent(id, msg);
     const a = msg.a;   // trust boundary: 6 endliche Zahlen, Strahl nicht länger als die Map
     if (!Array.isArray(a) || a.length !== 6 || !a.every(Number.isFinite)) return;
@@ -368,6 +377,26 @@
 
   // ---------- Movement-Effekte ----------
   const vec = (x, y, z) => new THREE.Vector3(x, y, z);
+
+  /** Mitspieler stirbt: zerplatzt in Würfel seiner Farbe. */
+  function burst(at, color) {
+    for (let i = 0; i < 45; i++) {
+      const from = vec(at.x + rand(-0.3, 0.3), at.y + rand(0.3, 1.8), at.z + rand(-0.3, 0.3));
+      debris.spawn(from, vec(rand(-6, 6), rand(2, 10), rand(-6, 6)), rand(0.06, 0.2), i % 4 ? color.getHex() : 0xf1c9a5, rand(0.8, 1.6));
+    }
+    smoke.spawn(vec(at.x, at.y + 1, at.z), vec(0, 1, 0), { size: 1.2, life: 0.8, color: 0xffffff, opacity: 0.6 });
+    sound.hit(true);
+  }
+
+  // Hupe (T): die eigene Figur dreht sich bei den anderen, alle hören es.
+  let honkCooldown = 0;
+  function honk(dt) {
+    honkCooldown -= dt;
+    if (!input.pressed.has('KeyT') || honkCooldown > 0) return;
+    honkCooldown = 1.2;
+    sound.honk(0);
+    net.event({ e: 'taunt' });
+  }
 
   function dustRing(at, count, speed, size) {
     for (let i = 0; i < count; i++) {
@@ -482,6 +511,7 @@
         if (player.onGround && p.y <= pad.y + 0.05 && Math.hypot(p.x - pad.x, p.z - pad.z) < pad.radius + 0.15) player.bounce(pad.power, pad.push);
       }
       weapons.update(dt, input, player);
+      honk(dt);
       rig.breathAmount = (weapons.current.cfg.breath || 0) * FPS.util.smooth(weapons.ads);
       rig.update(dt, player);
 

@@ -13,6 +13,7 @@
   const MAX_DAMAGE = 250;   // trust boundary: Obergrenze pro Treffer; mehr als 100 HP braucht ohnehin keiner
   const MAX_KNOCK = 60;     // trust boundary: Obergrenze fürs Wegschleudern (m/s)
   const BANNER_TIME = 4;    // Sekunden Siegesanzeige, danach zurück in die Lobby
+  const SPAWN_SAFE = 2;     // Sekunden unverwundbar nach dem Respawn (gegen Spawn-Camper)
   const BASE_GRAVITY = FPS.CONFIG.player.gravity;
   const round = (v) => Math.round(v * 10) / 10;
 
@@ -34,6 +35,7 @@
       this.feed = document.getElementById('match-feed');
       this.banner = document.getElementById('match-banner');
       this.announcer = document.getElementById('announce');
+      this.board = document.getElementById('match-board');
       this.damage = document.getElementById('damage');
 
       // Leuchtender Ring für King of the Hill
@@ -147,6 +149,7 @@
       FPS.CONFIG.arena.spawn = spawns[Math.floor(Math.random() * spawns.length)];
       this.player.spawn();
       this.hp = MAX_HP;
+      this.safe = SPAWN_SAFE;
     }
 
     /** Treffer an einen Mitspieler schicken: Schaden nur im Match, Wegschleudern (k) immer. */
@@ -193,6 +196,7 @@
     }
 
     hurt(from, d) {
+      if (this.safe > 0) return;
       this.hp -= d;
       this.damage.style.opacity = 0.7;
       this.sound.hit(false);
@@ -235,6 +239,7 @@
         return;
       }
       this.since += dt;
+      this.safe -= dt;
       const cfg = MODES[this.mode];
       let inZone = false;
       if (this.mode === 'koth' && this.zone.visible) {
@@ -255,8 +260,11 @@
       }
       const extra = this.mode === 'koth' ? (inZone ? ' · IN THE ZONE' : ' · GET TO THE ZONE')
         : this.mode === 'gg' ? ` · ${FPS.CONFIG.weapons[this.forced].name}` : '';
-      this.status.textContent = `${cfg.name} · YOU ${this.net.score}/${cfg.limit}${cfg.unit} · LEAD ${lead.name} ${lead.score}${extra}`;
+      this.status.textContent = `${cfg.name} · YOU ${this.net.score}/${cfg.limit}${cfg.unit}${extra}${this.safe > 0 ? ' · SPAWN PROTECTION' : ''}`;
       this.hpBar.style.width = `${Math.max(0, this.hp)}%`;
+      const board = all.slice(1).concat(all[0]).sort((a, b) => b.score - a.score).slice(0, 6)
+        .map((p, i) => `${i + 1}. ${p === all[0] ? '▶ ' : ''}${p.name}  ${p.score}`).join('\n');
+      if (board !== this.lastBoard) this.board.textContent = this.lastBoard = board;
     }
   }
 

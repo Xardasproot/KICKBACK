@@ -479,6 +479,16 @@
       }
     }
 
+    /** Hupe (Taunt): zweitönig, leiser mit Entfernung. */
+    honk(distance) {
+      const g = Math.max(0, 1 - distance / 80);
+      if (g < 0.03) return;
+      for (const [from, delay] of [[392, 0], [330, 0.16]]) {
+        this.tone({ wave: 'square', from, duration: 0.15, gain: 0.25 * g, delay });
+        this.tone({ wave: 'sawtooth', from: from * 1.26, duration: 0.15, gain: 0.12 * g, delay });
+      }
+    }
+
     /** Schuss eines Mitspielers: leiser und dumpfer, je weiter weg. */
     distantShot(distance) {
       const g = Math.max(0, 1 - distance / 90);
