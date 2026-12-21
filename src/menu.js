@@ -36,7 +36,7 @@
   console.assert(loadSetting({ id: '__test', value: 7 }) === 7, 'loadSetting default');
 
   class Menu {
-    constructor({ net, sound, onSelect, onStart, onMap, onMatch }) {
+    constructor({ net, sound, onSelect, onStart, onMap, onMatch, onFit }) {
       this.net = net;
       net.onChange = () => this.info();
       this.root = document.getElementById('menu');
@@ -127,9 +127,13 @@
           this.startButton.disabled = false;
           this.startButton.textContent = 'CLICK & OPEN FIRE';
           this.hint.textContent = '';
+          this.showParts(this.selected);
           onSelect(this.selected);
         });
       }
+      this.onFit = onFit;
+      this.parts = document.getElementById('parts');
+      this.showParts('deagle');   // die Zweitwaffe ist immer dabei, auch bevor eine Hauptwaffe gewählt ist
       this.buildSettings(sound);
 
       this.startButton.addEventListener('click', () => {
@@ -137,6 +141,58 @@
         this.startButton.blur();   // sonst löst die Leertaste den Knopf erneut aus
         onStart(this.selected, this.session);
       });
+    }
+
+    /** Aufsätze der Waffe (Haupt- oder Zweitwaffe) zum Umschalten, daneben die geänderten Werte. */
+    showParts(weapon) {
+      const { SLOTS, PARTS, options, list, stats, apply, choose } = FPS.attachments;
+      const el = (tag, className, text) => {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+      };
+      const button = (text, on, click, title = '') => {
+        const b = el('button', '', text);
+        b.type = 'button';
+        b.title = title;
+        b.setAttribute('aria-pressed', String(on));
+        b.addEventListener('click', click);
+        return b;
+      };
+      const base = FPS.CONFIG.weapons[weapon];
+      const tabs = el('div', 'parts-tabs');
+      for (const id of new Set([this.selected || 'deagle', 'deagle'])) {
+        tabs.append(button(`${id === 'deagle' ? '2 · ' : '1 · '}${FPS.CONFIG.weapons[id].name}`, id === weapon, () => this.showParts(id)));
+      }
+
+      const slots = el('div', 'parts-slots');
+      const active = list(weapon);
+      for (const [slot, label] of Object.entries(SLOTS)) {
+        const ids = options(weapon, slot);
+        if (!ids.length) continue;
+        const row = el('div', 'parts-row');
+        const pick = (id) => () => {
+          choose(weapon, slot, id);
+          this.onFit(weapon);
+          this.showParts(weapon);
+        };
+        row.append(el('span', '', label), button('NONE', !ids.some((id) => active.includes(id)), pick(null)),
+          ...ids.map((id) => button(PARTS[id].name, active.includes(id), pick(id), PARTS[id].info)),
+          el('small', '', active.filter((id) => ids.includes(id)).map((id) => PARTS[id].info).join('')));
+        slots.append(row);
+      }
+
+      const table = el('div', 'parts-stats');
+      const before = stats(base);
+      stats(apply(base, active)).forEach(([name, value, unit, more], i) => {
+        const change = value / before[i][1] - 1;
+        const row = el('div', Math.abs(change) < 0.005 ? '' : (change > 0) === more ? 'good' : 'bad');
+        row.append(el('span', '', name), el('b', '', `${Number(value.toFixed(value < 10 ? 2 : 0))}${unit}`),
+          el('i', '', row.className ? `${change > 0 ? '+' : '−'}${Math.round(Math.abs(change) * 100)}%` : ''));
+        table.append(row);
+      });
+      this.parts.replaceChildren(tabs, slots, table);
     }
 
     /** Hut und Farbe: im Browser gemerkt, gehen mit jedem Positionspaket an die anderen. */

@@ -42,7 +42,10 @@ The shooter reports the hit, the victim takes the damage and reports the kill; t
 | Left click | Fire (Supernova / RAGNARÖK: hold = charge, release = fire) |
 | Right click (hold) | ADS / scope |
 | R | Reload |
+| 1 / 2 / mouse wheel | Main weapon / Deagle / swap (not in Gun Game) |
 | X | Remote-controlled missile (after 6 kills, once per run to the gunship) |
+| B | Place a heavy MG (after 8 kills, once per run to the gunship) |
+| F | Use or leave a placed MG |
 | G | Call the gunship (after 10 kills) |
 | T / Enter | Honk / chat (multiplayer) |
 | Tab / ESC | Back to weapon select |
@@ -66,6 +69,8 @@ The shooter reports the hit, the victim takes the damage and reports the kill; t
 | `src/scope-optic.js` | 3D sniper scope (tube, lenses, mil-dot reticle) |
 | `src/glass.js` | Sight glass: reflex sight pane and refracting scope lens (shaders) |
 | `src/shotgun.js` | Super Shotgun viewmodel and break-open reload |
+| `src/deagle.js` | Deagle viewmodel (secondary weapon) |
+| `src/attachments.js` | Attachments: stat factors, saved choice, visible parts |
 | `src/figure.js` | Animated figure for players and dummies, hats, crown, colors |
 | `src/rail-cannon.js` | Rail-cannon viewmodel and reload mechanism |
 | `src/explosion.js` | Shockwave, debris and fire at the impact |
@@ -75,6 +80,7 @@ The shooter reports the hit, the victim takes the damage and reports the kill; t
 | `src/orbital.js` | Orbital strike: target laser, uplink, orbital lance, meteors, finale |
 | `src/gunship.js` | Gunship killstreak: circling flight, thermal view, three onboard guns |
 | `src/missile.js` | Missile killstreak: steer a rocket from high above in thermal view into the enemies |
+| `src/turret.js` | Heavy MG killstreak: placing, mounting, firing, sync |
 | `src/camera-rig.js` | Camera kick, shake, FOV punch |
 | `src/player.js` | Movement: slide, dash, double jump, slam, climbing, wallrun, collision, knockback |
 | `src/weapons.js` | Magazine, fire rate, reloading, weapon animation |
@@ -105,6 +111,12 @@ The extreme values are in `src/config.js` under `weapons.rail`: `recoil` (camera
 ## Super Shotgun
 
 Four barrels, two shots, 16 pellets each: deadly up to about 9 m, almost harmless beyond 34 m. Hits fling enemies away, and every shot launches you the other way (aim at the floor to fly). Values: `weapons.shotgun`.
+
+## Secondary weapon and attachments
+
+Everyone carries a **Deagle** next to the main weapon: 7 rounds, two body shots or one headshot kill.
+
+On the weapon screen each weapon has up to four slots (sight, muzzle, magazine, stock). Every attachment has an upside and a downside; the table shows the changed values. The choice is saved per weapon in the browser. AR-15, Super Shotgun, Sniper and Deagle show their attachments on the model; the super weapons only get magazine and stock. To add one, add an entry to `PARTS` in `src/attachments.js`: `mods` are factors on paths in `src/config.js`.
 
 ## Movement
 
@@ -164,6 +176,10 @@ While the strike is running, there's no second one. Afterwards the weapon swaps 
 
 ## Missile killstreak
  **6 kills** (on the way to the gunship) **X** launches a remote-controlled missile 110 m above the arena, in the same thermal view. Steer with the mouse, hold **left click** to boost, **X** detonates early. It explodes on contact with walls, the ground or an enemy and kills everyone close by. Supernova and Ragnarök of other players are shown to everyone (black hole, orbital lance, meteors).
+
+## Heavy MG killstreak
+
+After **8 kills** **B** shows a preview (green = fits), **left click** places the MG and puts you behind it. 45 damage at 15 rounds per second, no ammo limit, but it overheats after about 6 seconds of continuous fire. The shield stops bullets, your head sticks out. **F** gets you off – after that **anyone** can use it, enemies too. Kicks, hooks, shotgun blasts and explosions throw the gunner off. It disappears after 60 seconds. Kills with it don't count toward the next killstreak. Values: `turret` in `src/config.js`.
 
 ## Gunship killstreak
 

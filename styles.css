@@ -344,3 +344,28 @@ h1 span { color: #ff7a3d; }
 #chat.ingame:not(.typing) p { animation: chatFade 9s forwards; }
 @keyframes chatFade { 0%, 80% { opacity: 1; } 100% { opacity: 0; } }
 @media (max-width: 1100px) { #menu:not(.hidden) ~ #chat { width: 28vw; } }
+
+/* ---------- Aufsätze (Waffenwahl) ---------- */
+#parts { display: grid; grid-template-columns: 1fr 250px; gap: 8px 22px; margin-top: 12px; padding: 12px 16px; text-align: left; background: rgba(20, 30, 48, .88); border: 3px solid #33445f; }
+.parts-tabs { grid-column: 1 / -1; display: flex; gap: 8px; }
+.parts-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
+.parts-row span { flex: 0 0 90px; font-size: 12px; letter-spacing: 2px; opacity: .75; }
+.parts-row small { font-size: 12px; opacity: .7; margin-left: 6px; }
+#parts button { padding: 6px 11px; font: 700 13px "Bahnschrift", "Segoe UI", sans-serif; letter-spacing: 1px; color: #cfd8e6; background: #1c2638; border: 2px solid #33445f; cursor: pointer; }
+#parts button:hover { border-color: #7b92b5; }
+#parts button[aria-pressed="true"] { color: #101722; background: #ffd32a; border-color: #ffd32a; }
+.parts-stats { font-size: 12px; letter-spacing: 1px; line-height: 1.55; }
+.parts-stats div { display: grid; grid-template-columns: 1fr 64px 50px; }
+.parts-stats b, .parts-stats i { text-align: right; font-style: normal; }
+.parts-stats .good { color: #5dff94; }
+.parts-stats .bad { color: #ff7b85; }
+@media (max-width: 800px) { #parts { grid-template-columns: 1fr; } }
+
+/* ---------- Aufgestelltes MG ---------- */
+#mg { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); text-align: center; font-size: 16px; font-weight: 700; letter-spacing: 3px; white-space: nowrap; }
+#mg .bar { display: none; width: 260px; height: 8px; margin: 8px auto 0; background: rgba(0, 0, 0, .55); }
+#mg.on { bottom: 34px; }
+#mg.on .bar { display: block; }
+#mg b { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ffd32a, #ff2a1a); }
+#mg.jam { color: #ff5a3d; }
+#hud.mounted :is(#ammo, #reload, #charge, #move) { display: none; }

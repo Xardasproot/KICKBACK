@@ -53,6 +53,7 @@
         this.dx += e.movementX;
         this.dy += e.movementY;
       });
+      window.addEventListener('wheel', () => { if (this.locked) this.pressed.add('Wheel'); }, { passive: true });
       window.addEventListener('contextmenu', (e) => e.preventDefault());
       window.addEventListener('blur', () => this.reset());
 

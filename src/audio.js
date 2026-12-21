@@ -470,8 +470,16 @@
     }
     ready() { this.click(2200, 0, 0.5); this.tone({ wave: 'square', from: 1320, duration: 0.09, gain: 0.14 }); this.tone({ wave: 'square', from: 1760, duration: 0.14, gain: 0.14, delay: 0.09 }); }
 
-    shot(id) {
-      if (id === 'ragnarok') {
+    shot(id, quiet) {
+      if (quiet) {   // Schalldämpfer
+        this.noise({ duration: 0.11, gain: 0.5, type: 'bandpass', from: 1500, to: 500 });
+        this.tone({ from: 150, to: 60, duration: 0.09, gain: 0.45 });
+        this.click(1900, 0.02, 0.22);
+      } else if (id === 'deagle') {
+        this.noise({ duration: 0.05, gain: 0.9, type: 'highpass', from: 2400 });
+        this.noise({ duration: 0.34, gain: 1.2, from: 4200, to: 160, wet: 0.5, drive: true });
+        this.tone({ from: 170, to: 34, duration: 0.26, gain: 1.3 });
+      } else if (id === 'ragnarok') {
         this.ragnarokShot();
       } else if (id === 'nova') {
         this.novaShot();
@@ -495,6 +503,15 @@
         this.noise({ duration: 0.16, gain: 0.9, from: 5200, to: 420, wet: 0.25 });
         this.tone({ wave: 'triangle', from: 190, to: 45, duration: 0.11, gain: 0.9 });
       }
+    }
+
+    /** Aufgestelltes MG, eigenes oder fremdes. */
+    turretShot(distance) {
+      const g = Math.max(0, 1 - distance / 130);
+      if (g < 0.03) return;
+      this.noise({ duration: 0.14, gain: 0.85 * g, from: 700 + 3200 * g, to: 200, wet: 0.25 });
+      this.tone({ wave: 'triangle', from: 150, to: 38, duration: 0.12, gain: 1.1 * g });
+      this.click(620, 0.02, 0.3 * g);
     }
 
     /** Hupe (Taunt): zweitönig, leiser mit Entfernung. */

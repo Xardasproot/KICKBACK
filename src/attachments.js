@@ -1,0 +1,170 @@
+// Aufsätze: verändern die Werte einer Waffe (Faktoren auf Pfade in config.js) und bauen sichtbare Teile ans Modell.
+(() => {
+  const { box, tube } = FPS.viewmodelKit;
+  const LIGHT = ['ar15', 'sniper', 'deagle'];
+  const NORMAL = ['ar15', 'shotgun', 'sniper', 'deagle'];
+  const ALL = Object.keys(FPS.CONFIG.weapons);
+
+  const SLOTS = { sight: 'SIGHT', muzzle: 'MUZZLE', mag: 'MAGAZINE', stock: 'STOCK' };
+  // mods: Faktor pro Wert. Fehlt der Wert in der Waffe (z. B. moveSpeedFactor), gilt 1 als Ausgangswert.
+  const PARTS = {
+    zoom: { slot: 'sight', name: 'HIGH ZOOM', info: 'Much closer, slower to raise.', for: LIGHT, mods: { adsFov: 0.55, adsTime: 1.3 } },
+    quick: { slot: 'sight', name: 'QUICK SIGHT', info: 'Up in an instant, less zoom.', for: NORMAL, mods: { adsFov: 1.2, adsTime: 0.55 } },
+    silencer: { slot: 'muzzle', name: 'SUPPRESSOR', info: 'Quiet, and other players see no tracer.', for: LIGHT, quiet: true, mods: { damage: 0.88, 'recoil.pitch': 0.85, 'viewKick.rise': 0.85 } },
+    comp: { slot: 'muzzle', name: 'COMPENSATOR', info: 'Tames the recoil, worse from the hip.', for: LIGHT, mods: { 'recoil.pitch': 0.6, 'recoil.yaw': 0.6, 'viewKick.rise': 0.65, 'spread.perShot': 0.75, 'spread.base': 1.3 } },
+    barrel: { slot: 'muzzle', name: 'LONG BARREL', info: 'Hits harder, slower to aim.', for: LIGHT, mods: { damage: 1.3, 'spread.ads': 0.7, adsTime: 1.4 } },
+    choke: { slot: 'muzzle', name: 'CHOKE', info: 'Tight pattern with more range, slower reload.', for: ['shotgun'], mods: { 'spread.base': 0.6, 'spread.ads': 0.5, 'falloff.0': 1.5, 'falloff.1': 1.4, reloadTime: 1.2 } },
+    ext: { slot: 'mag', name: 'EXTENDED', info: 'More rounds, slower reload.', for: LIGHT, mods: { magSize: 1.6, reloadTime: 1.3, moveSpeedFactor: 0.96 } },
+    fast: { slot: 'mag', name: 'QUICK LOADER', info: 'Reloads much faster, slower to aim.', for: ALL, mods: { reloadTime: 0.6, adsTime: 1.25 } },
+    magnum: { slot: 'mag', name: 'MAGNUM ROUNDS', info: 'More damage and kick, fewer rounds.', for: LIGHT, mods: { damage: 1.3, 'recoil.pitch': 1.35, 'viewKick.rise': 1.2, magSize: 0.7 } },
+    shells: { slot: 'mag', name: 'MAGNUM SHELLS', info: 'More damage, and you fly even further. Slower reload.', for: ['shotgun'], mods: { damage: 1.3, 'launch.impulse': 1.25, 'push.lift': 1.3, reloadTime: 1.35 } },
+    light: { slot: 'stock', name: 'LIGHT STOCK', info: 'Run and aim faster, more recoil.', for: ALL, mods: { moveSpeedFactor: 1.1, adsTime: 0.7, 'recoil.pitch': 1.25 } },
+    heavy: { slot: 'stock', name: 'HEAVY STOCK', info: 'Less recoil, slower on your feet.', for: ALL, mods: { 'recoil.pitch': 0.65, 'recoil.yaw': 0.65, 'spread.perShot': 0.8, moveSpeedFactor: 0.93 } },
+    laser: { slot: 'stock', name: 'LASER GRIP', info: 'Accurate from the hip and on the move, slower to aim.', for: LIGHT, mods: { 'spread.base': 0.4, 'spread.move': 0.6, 'spread.air': 0.6, adsTime: 1.2 } }
+  };
+
+  /** Aufsätze einer Waffe für einen Platz. */
+  const options = (weapon, slot) => Object.keys(PARTS).filter((id) => PARTS[id].slot === slot && PARTS[id].for.includes(weapon));
+
+  /** Neue Waffenwerte aus Grundwerten und Aufsätzen; die Grundwerte bleiben unberührt. */
+  function apply(base, ids) {
+    const cfg = structuredClone(base);
+    for (const id of ids) {
+      if (PARTS[id].quiet) cfg.quiet = true;
+      for (const [path, factor] of Object.entries(PARTS[id].mods)) {
+        const keys = path.split('.');
+        const last = keys.pop();
+        const owner = keys.reduce((o, key) => o[key], cfg);
+        owner[last] = (owner[last] ?? 1) * factor;
+      }
+    }
+    cfg.magSize = Math.max(1, Math.round(cfg.magSize));
+    return cfg;
+  }
+
+  // ---------- Auswahl pro Waffe, im Browser gemerkt ----------
+  const chosen = {};   // Waffe → { Platz: Aufsatz }
+  for (const weapon of ALL) {
+    chosen[weapon] = {};
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(`kickback.parts.${weapon}`)); } catch (err) { /* kein Speicher oder kaputter Eintrag */ }
+    for (const slot of Object.keys(SLOTS)) {
+      if (saved && options(weapon, slot).includes(saved[slot])) chosen[weapon][slot] = saved[slot];
+    }
+  }
+
+  /** id = null: Platz leer lassen. */
+  function choose(weapon, slot, id) {
+    if (id) chosen[weapon][slot] = id; else delete chosen[weapon][slot];
+    try { localStorage.setItem(`kickback.parts.${weapon}`, JSON.stringify(chosen[weapon])); } catch (err) { /* kein Speicher verfügbar */ }
+  }
+
+  // ---------- Vergleichswerte fürs Menü: [Name, Wert, Einheit, mehr ist besser] ----------
+  const stats = (cfg) => [
+    ['DAMAGE', cfg.damage * (cfg.pellets || 1), '', true],
+    ['ROUNDS', cfg.magSize, '', true],
+    ['RELOAD', cfg.reloadTime, ' s', false],
+    ['RECOIL', cfg.recoil.pitch * 100, '', false],
+    ['HIP SPREAD', cfg.spread.base * 100, '', false],
+    ['AIM TIME', cfg.adsTime, ' s', false],
+    ['ZOOM', FPS.CONFIG.camera.fov / cfg.adsFov, '×', true],
+    ['MOVE SPEED', (cfg.moveSpeedFactor || 1) * 100, '%', true],
+    ...(cfg.falloff ? [['RANGE', cfg.falloff[0], ' m', true]] : [])
+  ];
+
+  // ---------- Sichtbare Teile ---------- (Lage je Waffe; Super-Waffen zeigen ihre Aufsätze nicht)
+  const MOUNTS = {
+    ar15: { sight: [0, 0.122, -0.13, 0.06], mag: [0, -0.225, -0.155, 0.05, 0.075, -0.34], stock: [0, -0.03, 0.235, 0.066, 0.05, 0.1], side: [0.048, 0.004, -0.42] },
+    sniper: { sight: [0, 0.115, -0.075, 0.05], mag: [0, -0.165, -0.1, 0.052, 0.087, 0], stock: [0, -0.06, 0.24, 0.074, 0.06, 0.1], side: [0.045, -0.02, -0.3] },
+    deagle: { sight: [0, 0.112, -0.05, 0.043], mag: [0, -0.16, 0.012, 0.05, 0.076, 0.22], stock: [0, -0.115, 0.028, 0.052, 0.03, 0.076], side: [0, -0.034, -0.16] },
+    shotgun: { sight: [0, 0.128, 0.03, 0.05], stock: [0, -0.05, 0.27, 0.07, 0.05, 0.1] }
+  };
+  const STEEL = 0x5b6472;
+  const BLACK = 0x15181f;
+  const BUILD = {
+    zoom: (kit, [x, y, z, r]) => {
+      const ring = (radius, depth, color) => {
+        const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, depth, 28, 1, true), FPS.util.flat(color, { side: THREE.DoubleSide }));
+        mesh.rotation.x = Math.PI / 2;
+        mesh.position.set(x, y, z);
+        kit.body.add(mesh);
+      };
+      ring(r, 0.045, BLACK);
+      ring(r + 0.004, 0.012, 0x35e8ff);
+      box(kit.body, BLACK, 0.024, 0.03, 0.035, x, y - r - 0.01, z);
+    },
+    quick: (kit, [x, y, z, r]) => { for (const side of [-1, 1]) box(kit.body, 0x3dff7a, 0.006, 0.03, 0.03, x + side * (r + 0.008), y, z - 0.05); },
+    silencer: (kit) => {
+      tube(kit.muzzle, BLACK, 0.031, 0.2, 0, 0, -0.08);
+      for (const z of [0, -0.16]) tube(kit.muzzle, STEEL, 0.033, 0.012, 0, 0, z);
+      return 0.19;
+    },
+    comp: (kit) => {
+      box(kit.muzzle, STEEL, 0.056, 0.05, 0.08, 0, 0, -0.03);
+      for (let i = 0; i < 3; i++) box(kit.muzzle, 0xff7a3d, 0.058, 0.03, 0.008, 0, 0.004, -0.008 - i * 0.022);
+      return 0.08;
+    },
+    barrel: (kit) => {
+      tube(kit.muzzle, STEEL, 0.018, 0.2, 0, 0, -0.08);
+      tube(kit.muzzle, BLACK, 0.024, 0.03, 0, 0, -0.175);
+      return 0.2;
+    },
+    choke: (kit) => {
+      box(kit.muzzle, BLACK, 0.118, 0.118, 0.05, 0, 0, 0.01);
+      box(kit.muzzle, 0xffb52e, 0.122, 0.122, 0.01, 0, 0, 0);
+      return 0.03;
+    },
+    ext: (kit, m) => box(kit.mag, STEEL, m[3], 0.08, m[4], m[0], m[1] - 0.02, m[2], m[5]),
+    fast: (kit, m) => { for (const side of [-1, 1]) box(kit.mag, 0xff7a3d, 0.008, 0.06, 0.03, m[0] + side * 0.028, m[1], m[2], m[5]); },
+    magnum: (kit, m) => box(kit.mag, 0xd93636, m[3] + 0.002, 0.02, m[4] + 0.002, m[0], m[1] + 0.03, m[2], m[5]),
+    light: (kit, [x, y, z, w, h, d]) => box(kit.body, 0x35e8ff, w, 0.012, d, x, y, z),
+    heavy: (kit, [x, y, z, w, h, d]) => box(kit.body, BLACK, w + 0.012, h + 0.03, d, x, y, z),
+    laser: (kit, m, side) => {
+      box(kit.body, BLACK, 0.026, 0.026, 0.08, ...side);
+      const lens = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.014, 0.004), new THREE.MeshBasicMaterial({ color: 0xff2a2a }));
+      lens.position.set(side[0], side[1], side[2] - 0.042);
+      kit.body.add(lens);
+    }
+  };
+
+  /** Baut die sichtbaren Teile neu ans Modell und schiebt die Mündung nach vorn. */
+  function dress(model, weapon, ids) {
+    const mounts = MOUNTS[weapon];
+    if (!mounts) return;
+    model.muzzleHome ??= model.muzzle.position.clone();
+    for (const part of model.extras || []) {
+      part.removeFromParent();
+      part.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+    }
+    const kit = { body: new THREE.Group(), mag: new THREE.Group(), muzzle: new THREE.Group() };
+    model.group.add(kit.body);
+    (model.parts.magazine || model.group).add(kit.mag);
+    kit.muzzle.position.copy(model.muzzleHome);
+    model.muzzle.parent.add(kit.muzzle);
+    model.extras = Object.values(kit);
+    model.muzzle.position.copy(model.muzzleHome);
+    for (const id of ids) {
+      const { slot } = PARTS[id];
+      if (slot !== 'muzzle' && !mounts[slot]) continue;
+      const longer = BUILD[id](kit, mounts[slot], mounts.side);
+      if (slot === 'muzzle') model.muzzle.position.z -= longer;
+    }
+  }
+
+  // Selbsttest: Faktoren wirken, Grundwerte bleiben, jeder Pfad existiert bei jeder Waffe, für die der Aufsatz gedacht ist.
+  {
+    const base = FPS.CONFIG.weapons.ar15;
+    const out = apply(base, ['barrel', 'ext', 'heavy']);
+    console.assert(Math.abs(out.damage - base.damage * 1.3) < 1e-9 && out.magSize === 48 && out.moveSpeedFactor < 0.9 && base.magSize === 30 && !base.moveSpeedFactor, 'attachments: apply');
+    for (const [id, part] of Object.entries(PARTS)) {
+      for (const weapon of part.for) {
+        for (const path of Object.keys(part.mods)) {
+          const value = path.split('.').reduce((o, key) => o?.[key], FPS.CONFIG.weapons[weapon]);
+          console.assert(Number.isFinite(value) || path === 'moveSpeedFactor', `attachments: ${id} → ${weapon}.${path}`);
+        }
+      }
+    }
+  }
+
+  FPS.attachments = { SLOTS, PARTS, options, apply, choose, stats, dress, list: (weapon) => Object.values(chosen[weapon]) };
+})();

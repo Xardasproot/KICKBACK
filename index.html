@@ -22,6 +22,7 @@
     <div id="death" class="hidden"></div>
     <div id="bomb-alert" class="hidden"></div>
     <div id="power" class="hidden"></div>
+    <div id="mg" class="hidden"><span></span><div class="bar"><b></b></div></div>
     <div id="scope"><div class="scope-blur"></div></div>
     <div id="crosshair">
       <i class="ch top"></i><i class="ch bottom"></i><i class="ch left"></i><i class="ch right"></i><i class="ch-dot"></i>
@@ -57,7 +58,7 @@
       <div><span id="mag">0</span><em>/ ∞</em></div>
       <div id="pips"></div>
     </div>
-    <div id="help">WASD Move · Shift Sprint · Space Jump (2× = double jump) · C Slide / Crouch / Slam · Q Dash · E Hook · V Kick · RMB Aim · R Reload · G Gunship · X Missile · T Honk · Enter Chat · TAB / ESC Weapon select</div>
+    <div id="help">WASD Move · Shift Sprint · Space Jump (2× = double jump) · C Slide / Crouch / Slam · Q Dash · E Hook · V Kick · RMB Aim · R Reload · 1 / 2 / Wheel Swap weapon · X Missile · B Heavy MG · F Use MG · G Gunship · T Honk · Enter Chat · TAB / ESC Weapon select</div>
   </div>
 
   <div id="menu" class="hidden">
@@ -160,11 +161,12 @@
           <ul><li>Target laser</li><li>Orbital lance</li><li>Meteors</li><li>Slow motion</li></ul>
         </button>
       </div>
+      <div id="parts" aria-label="Attachments"></div>
       <button id="start" disabled>Pick a weapon first</button>
       <p id="menu-hint"></p>
       <button id="back" class="link">← Back</button>
       <button class="link" data-open-settings>⚙ Settings</button>
-      <p class="keys"><b>WASD</b> Move · <b>Mouse</b> Aim · <b>Shift</b> Sprint · <b>Space</b> Jump, in the air double jump (on walls: wallrun) · <b>C</b> Slide / Crouch, in the air Slam · <b>Q</b> Dash · <b>E</b> Grappling hook · <b>V</b> Kick · <b>LMB</b> Fire (Supernova / Ragnarök: hold) · <b>RMB</b> Zoom · <b>R</b> Reload · <b>G</b> Gunship (after 10 kills) · <b>T</b> Honk · <b>Enter</b> Chat (multiplayer) · <b>TAB/ESC</b> Menu</p>
+      <p class="keys"><b>WASD</b> Move · <b>Mouse</b> Aim · <b>Shift</b> Sprint · <b>Space</b> Jump, in the air double jump (on walls: wallrun) · <b>C</b> Slide / Crouch, in the air Slam · <b>Q</b> Dash · <b>E</b> Grappling hook · <b>V</b> Kick · <b>LMB</b> Fire (Supernova / Ragnarök: hold) · <b>RMB</b> Zoom · <b>R</b> Reload · <b>1/2/Wheel</b> Swap to the Deagle and back · <b>X</b> Missile (6 kills) · <b>B</b> Heavy MG (8 kills) · <b>F</b> Use an MG · <b>G</b> Gunship (10 kills) · <b>T</b> Honk · <b>Enter</b> Chat (multiplayer) · <b>TAB/ESC</b> Menu</p>
     </div>
   </div>
 
@@ -177,7 +179,7 @@
     // Klassische Skripte statt ES-Module, damit ein Doppelklick auf index.html genügt.
     const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
     const FILES = [
-      'config', 'util', 'audio', 'input', 'glass', 'figure', 'world', 'maps', 'effects', 'viewmodels', 'scope-optic', 'shotgun', 'rail-cannon', 'supernova', 'ragnarok', 'explosion', 'singularity', 'orbital', 'gunship', 'missile',
+      'config', 'util', 'audio', 'input', 'glass', 'figure', 'world', 'maps', 'effects', 'viewmodels', 'scope-optic', 'shotgun', 'deagle', 'rail-cannon', 'supernova', 'ragnarok', 'attachments', 'explosion', 'singularity', 'orbital', 'gunship', 'missile', 'turret',
       'camera-rig', 'player', 'weapons', 'targets', 'hud', 'net', 'match', 'gadgets', 'chat', 'menu', 'game'
     ];
 

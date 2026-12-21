@@ -41,7 +41,7 @@
   const BOMB_PAUSE = 3;
 
   // Womit jemand getroffen wurde, für Killfeed und Todesbildschirm
-  const CAUSES = { kick: 'KICK', hook: 'HOOK', slam: 'SLAM', gunship: 'GUNSHIP', missile: 'MISSILE', bomb: 'BOMB' };
+  const CAUSES = { kick: 'KICK', hook: 'HOOK', slam: 'SLAM', gunship: 'GUNSHIP', missile: 'MISSILE', mg: 'HEAVY MG', bomb: 'BOMB' };
   for (const [id, cfg] of Object.entries(FPS.CONFIG.weapons)) CAUSES[id] = cfg.name;
   const causeName = (w) => (Object.hasOwn(CAUSES, w) ? CAUSES[w] : '✖');
 

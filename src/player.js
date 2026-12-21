@@ -56,6 +56,17 @@
       this.mantle = null;        // { from, to, t }
       this.hook = null;          // Greifhaken: { point, time }
       this.speedBlend = 0;       // 0..1, Tempo-Sichtfeld und Speedlines
+      this.seatEye = null;       // Augenhöhe am aufgestellten MG (sonst null)
+    }
+
+    /** Bewegung sofort beenden und aufrecht hinstellen (MG besetzen). */
+    halt() {
+      this.velocity.set(0, 0, 0);
+      this.knock.set(0, 0, 0);
+      this.wall = this.mantle = this.hook = null;
+      this.crouched = this.sliding = this.slamming = this.launched = false;
+      this.slideBlend = this.crouchBlend = this.wallBlend = this.speedBlend = this.wallTilt = this.slideTilt = this.tumble = this.speed = 0;
+      this.onGround = true;
     }
 
     emit(name, data) {
@@ -69,6 +80,7 @@
 
     /** Augenhöhe über den Füßen (geduckt und im Slide tiefer). */
     get eye() {
+      if (this.seatEye !== null) return this.seatEye;
       const { eyeHeight, move } = FPS.CONFIG.player;
       return eyeHeight + (move.crouchEye - eyeHeight) * this.crouchBlend;
     }

@@ -128,20 +128,23 @@
   let streak = 0;
   let missileUsed = false;   // eine Rakete pro Anlauf zum Gunship
   const missileReady = () => !missileUsed && streak >= FPS.Missile.KILLS;
+  let mgUsed = false;        // ebenso ein MG pro Anlauf
+  const mgReady = () => !mgUsed && streak >= FPS.CONFIG.turret.kills;
   /** Alle Killstreaks untereinander; läuft jeden Frame, weil sich der Wallhack-Stand auch beim Tod ändert. */
   function showStreak() {
     const wallhack = !match.mode ? 'MULTIPLAYER'
       : match.xray > 0 ? `ON ${Math.ceil(match.xray)}s` : `${match.streak % 3} / 3`;
     const rocket = missileUsed ? 'USED' : missileReady() ? 'READY – X' : `${streak} / ${FPS.Missile.KILLS}`;
+    const mg = mgUsed ? 'USED' : mgReady() ? 'READY – B' : `${streak} / ${FPS.CONFIG.turret.kills}`;
     const ship = streak >= streakNeeded ? 'READY – G' : `${streak} / ${streakNeeded}`;
-    hud.setStreak(streak, streakNeeded, `WALLHACK  ${wallhack}\nMISSILE   ${rocket}\nGUNSHIP   ${ship}`);
+    hud.setStreak(streak, streakNeeded, `WALLHACK  ${wallhack}\nMISSILE   ${rocket}\nHEAVY MG  ${mg}\nGUNSHIP   ${ship}`);
   }
   hud.onKills = (kills) => {
-    if (gunship.active || missile.active || streak >= streakNeeded) return;   // Abschüsse aus Gunship und Rakete zählen nicht
-    const before = missileReady();
+    if (gunship.active || missile.active || turrets.mounted || streak >= streakNeeded) return;   // Abschüsse aus Gunship, Rakete und MG zählen nicht
+    const before = missileReady() + mgReady();
     streak = Math.min(streakNeeded, streak + kills);
     showStreak();
-    if (streak >= streakNeeded || (!before && missileReady())) sound.streakReady();
+    if (streak >= streakNeeded || before < missileReady() + mgReady()) sound.streakReady();
   };
 
   /** Gunship oder Rakete rufen und, solange sie fliegen, statt des Spielers steuern. Liefert true, wenn eins fliegt. */
@@ -152,7 +155,7 @@
         gunship.exit();
       } else if (streak >= streakNeeded) {
         streak = 0;
-        missileUsed = false;
+        missileUsed = mgUsed = false;
         showStreak();
         weapons.cancelCharge();
         gunship.enter();
@@ -176,7 +179,7 @@
   const muzzlePosition = () => weapons.current.model.muzzle.getWorldPosition(new THREE.Vector3());
 
   weapons.onShot = (weapon, scale, heat) => {
-    const cfg = weapon.cfg;
+    const cfg = weapon.cfg;   // Werte samt Aufsätzen
     const sniper = cfg.id === 'sniper';
     const spread = weapons.spread(player);
     rig.aimQuaternion(player, aim);
@@ -212,7 +215,7 @@
     }
 
     // Mitspieler sehen die Leuchtspur (Super-Waffen zeigen dort nur den Strahl).
-    net.event({ e: 'shot', a: [...start.toArray(), ...end.toArray()].map((v) => Math.round(v * 100) / 100), w: cfg.id, p: Math.round(weapon.power * 100) / 100 || 1 });
+    net.event({ e: 'shot', a: [...start.toArray(), ...end.toArray()].map((v) => Math.round(v * 100) / 100), w: cfg.id, p: Math.round(weapon.power * 100) / 100 || 1, n: cfg.quiet ? 1 : undefined });
 
     if (cfg.launch) player.launch(direction, cfg.launch);
     else player.applyKnockback(direction, cfg.recoil.knockback);
@@ -224,7 +227,7 @@
     worldFlash.color.set(ragnarok ? 0xff3b1f : nova ? 0xb48cff : rail ? 0x6fe6ff : 0xffb347);
     viewFlash.color.copy(worldFlash.color);
     worldFlash.position.copy(origin).addScaledVector(direction, 1.2);
-    worldFlash.intensity = ragnarok ? 520 : nova ? 420 : rail ? 220 : sniper || shotgun ? 90 : 45;
+    worldFlash.intensity = cfg.quiet ? 8 : ragnarok ? 520 : nova ? 420 : rail ? 220 : sniper || shotgun ? 90 : 45;
     viewFlash.position.copy(muzzlePosition());
     viewFlash.intensity = ragnarok ? 16 : nova ? 14 : rail ? 9 : sniper || shotgun ? 5 : 2.5;
 
@@ -331,7 +334,7 @@
   /** Einschlag in Wand oder Boden: Loch, Splitter, Staub. */
   function impact(hit, big) {
     const normal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
-    decals.spawn(hit.point, normal, big ? 0.26 : 0.11);
+    if (!hit.object.userData.turret) decals.spawn(hit.point, normal, big ? 0.26 : 0.11);   // der MG-Schild dreht sich, Löcher blieben in der Luft stehen
     for (let i = 0; i < (big ? 24 : 7); i++) {
       const velocity = normal.clone().multiplyScalar(rand(1, big ? 7 : 4))
         .add(new THREE.Vector3(rand(-2, 2), rand(-1, 3), rand(-2, 2)));
@@ -354,6 +357,7 @@
 
   /** Map wechseln: Welt, Ziele und Spieler neu aufstellen. Gäste starten am zweiten Spawn. */
   function loadMap(id) {
+    turrets.clear();
     const map = FPS.MAPS[id];
     const spawn = net.session && net.session.mode === 'join' ? 1 : 0;
     FPS.CONFIG.arena.spawn = map.spawns[Math.min(spawn, map.spawns.length - 1)];
@@ -388,6 +392,7 @@
     }
     if (msg.e === 'chat') return chat.receive(remote ? remote.name : 'Player', msg.n);
     if (msg.e === 'rope') return gadgets.remoteRope(id, msg.a, msg.d);
+    if (msg.e === 'mg' || msg.e === 'mgu') return turrets.receive(id, msg);
     if (msg.e === 'kick') {
       if (remote) remote.kick = 1;
       return;
@@ -410,6 +415,12 @@
       sound.explosion(end.distanceTo(camera.position));
       return;
     }
+    if (msg.w === 'mg') {
+      turrets.fired(id);
+      tracers.spawn(start, end, 0.05, 0.09, 0xff8a3d);
+      sound.turretShot(start.distanceTo(camera.position));
+      return;
+    }
     const cfg = Object.hasOwn(FPS.CONFIG.weapons, msg.w) ? FPS.CONFIG.weapons[msg.w] : FPS.CONFIG.weapons.ar15;
     const power = Number.isFinite(msg.p) ? Math.min(1, Math.max(0.3, msg.p)) : 1;
     if (cfg.singularity) {
@@ -429,12 +440,17 @@
         tracers.spawn(start, end.clone().add(vec(rand(-reach, reach), rand(-reach, reach), rand(-reach, reach))), 0.02, 0.1, 0xff8a3d);
       }
       sound.distantShot(start.distanceTo(camera.position) * 0.7);
+    } else if (msg.n === 1) {   // Schalldämpfer: keine Leuchtspur, nur aus der Nähe zu hören
+      sound.distantShot(start.distanceTo(camera.position) * 4);
     } else {
       tracers.spawn(start, end, cfg.id === 'sniper' ? 0.05 : 0.03, cfg.id === 'sniper' ? 0.25 : 0.09, 0xff8a3d);
       sound.distantShot(start.distanceTo(camera.position));
     }
   };
-  match.onStart = () => menu.setMatch(true);
+  match.onStart = () => {
+    turrets.clear();
+    menu.setMatch(true);
+  };
   match.onBoom = (at) => {   // Hot Potato: die Bombe geht hoch
     explosions.spawn(at, vec(0, 1, 0), { radius: 9, shockwaveTime: 0.7, debris: 140 });
     const distance = at.distanceTo(camera.position);
@@ -452,8 +468,44 @@
     if (document.pointerLockElement) document.exitPointerLock(); else setPlaying(false);
   };
 
+  /** Zwischen Hauptwaffe (1) und Zweitwaffe (2) wechseln, Mausrad schaltet um. Gun Game gibt die Waffe vor. */
+  let primary = 'ar15';
+  function swapWeapon() {
+    if (match.forced) return;
+    const held = weapons.current.cfg.id;
+    const next = input.pressed.has('Digit1') ? primary : input.pressed.has('Digit2') ? 'deagle'
+      : input.pressed.has('Wheel') ? (held === 'deagle' ? primary : 'deagle') : held;
+    if (next === held) return;
+    weapons.select(next);
+    hud.setWeapon(weapons.current.cfg);
+    sound.select();
+  }
+
+  // Aufgestellte MGs. Schuss: eigene Schilde halten die Kugeln nicht auf, fremde schon.
+  const turrets = new FPS.Turrets({
+    scene, world, player, net, match, targets, sound, hud, rig, weapons,
+    eye: eyePosition,
+    aim: () => new THREE.Vector3(0, 0, -1).applyQuaternion(rig.aimQuaternion(player, aim)),
+    ready: mgReady,
+    used: () => { mgUsed = true; },
+    dust: (at) => dustRing(at, 24, 5, 0.4),
+    shoot: (origin, start, direction, turret) => {
+      raycaster.set(origin, direction);
+      const solids = world.solids.filter((o) => o.userData.turret !== turret);
+      const hit = raycaster.intersectObjects(solids.concat(targets.hittables(), net.hittables()), false)[0];
+      const end = hit ? hit.point.clone() : origin.clone().addScaledVector(direction, 150);
+      tracers.spawn(start, end, 0.045, 0.07);
+      if (hit) resolveHit(hit, direction, { id: 'mg', ...FPS.CONFIG.turret });
+      net.event({ e: 'shot', a: [...start.toArray(), ...end.toArray()].map((v) => Math.round(v * 100) / 100), w: 'mg' });
+      worldFlash.color.set(0xffb347);
+      worldFlash.position.copy(start);
+      worldFlash.intensity = 60;
+    }
+  });
+
   const menu = new FPS.Menu({
     sound,
+    onFit: (id) => weapons.weapons[id].fit(),
     net,
     onMap: loadMap,
     onMatch: (mode) => {
@@ -463,12 +515,12 @@
     },
     onSelect: (id) => {
       sound.unlock();
-      weapons.select(id);
+      weapons.select(primary = id);
       sound.select();
     },
     onStart: async (id) => {
       sound.unlock();
-      weapons.select(match.forced || id);   // im Gun Game bestimmt die Stufe die Waffe
+      weapons.select(match.forced || (primary = id));   // im Gun Game bestimmt die Stufe die Waffe
       if (debug) {
         setPlaying(true);
         return;
@@ -517,6 +569,8 @@
       weapons.cancelCharge();
       gunship.exit();
       missile.exit();
+      turrets.dismount();
+      turrets.cancel();
     }
     menu.show(!value);
     hud.show(value);
@@ -679,6 +733,7 @@
     elapsed += dt;
     world.update(dt);
     gadgets.update(dt);
+    turrets.update(dt);
     chat.update();
     targets.update(dt, player.position);
     if (weapons.current) net.weapon = weapons.current.cfg.id;   // vor der ersten Waffenwahl gibt es noch keine
@@ -705,6 +760,9 @@
       player.hook = null;
       match.deathView(camera);   // Todesbildschirm: keine Steuerung, Blick auf den Killer
       input.dx = input.dy = 0;
+    } else if (playing && turrets.frame(dt, input, camera)) {
+      // Am aufgestellten MG: umsehen und feuern, kein Laufen.
+      hud.update(realDt, { weapons, player, camera, rig });
     } else if (playing) {
       const adsSens = THREE.MathUtils.lerp(1, FPS.CONFIG.player.adsSensitivity, weapons.ads);
       rig.look(player, input.dx, input.dy, FPS.CONFIG.player.sensitivity * adsSens * (camera.fov / FPS.CONFIG.camera.fov));
@@ -718,6 +776,8 @@
       }
       boosts(dt);
       gadgets.control(dt, input);
+      swapWeapon();
+      turrets.control(input);
       weapons.update(dt, input, player);
       honk(dt);
       rig.breathAmount = (weapons.current.cfg.breath || 0) * FPS.util.smooth(weapons.ads);
@@ -831,7 +891,7 @@
     renderer.clear();
     renderer.render(scene, camera);
     if (!playing) renderMirror();
-    if (playing && !gunship.active && !missile.active && !(match.dead > 0)) {
+    if (playing && !gunship.active && !missile.active && !turrets.mounted && !(match.dead > 0)) {
       prepareGlass();
       renderer.clearDepth();
       renderer.render(viewScene, viewCamera);
@@ -857,6 +917,7 @@
       gunship,
       missile,
       gadgets,
+      turrets,
       chat,
       mirror,
       renderer,

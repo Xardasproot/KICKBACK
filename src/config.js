@@ -125,6 +125,23 @@ FPS.CONFIG = {
     ]
   },
 
+  // Killstreak: MG zum Aufstellen (B), jeder kann es benutzen (F).
+  turret: {
+    kills: 8,              // Killstreak-Punkte, einmal pro Anlauf zum Gunship
+    time: 60,              // Sekunden, dann verschwindet es
+    damage: 45,
+    headMultiplier: 1.6,
+    fireInterval: 0.065,
+    spread: 0.004,
+    heat: 0.011,           // Hitze pro Schuss (1 = überhitzt)
+    cool: 0.4,             // Abkühlung pro Sekunde
+    jam: 2.2,              // Sekunden Zwangspause nach dem Überhitzen
+    reach: 2.4,            // so nah muss man zum Aufsteigen sein
+    throwOff: 9,           // ab diesem Tempo (m/s) wirft ein Treffer den Schützen herunter
+    zoomFov: 45,
+    recoil: { pitch: 0.004, yaw: 0.004, permanent: 0, recover: 9, shake: 0.2, fovKick: 1.2, roll: 0.006 }
+  },
+
   weapons: {
     ar15: {
       id: 'ar15',
@@ -151,6 +168,23 @@ FPS.CONFIG = {
         knockback: 0.45
       },
       viewKick: { back: 0.085, up: 0.014, rise: 0.15, roll: 0.09, side: 0.022 }
+    },
+
+    // Zweitwaffe, immer dabei (Taste 2 oder Mausrad)
+    deagle: {
+      id: 'deagle',
+      name: 'DEAGLE',
+      auto: false,
+      magSize: 7,
+      fireInterval: 0.2,
+      reloadTime: 1.5,
+      damage: 55,
+      headMultiplier: 2,
+      adsFov: 56,
+      adsTime: 0.13,
+      spread: { base: 0.014, ads: 0.0012, perShot: 0.035, max: 0.1, recover: 0.24, move: 0.015, air: 0.03 },
+      recoil: { pitch: 0.085, yaw: 0.022, escalation: 0, maxHeat: 0, permanent: 0.15, recover: 7, shake: 0.55, fovKick: 7, roll: 0.035, knockback: 1.5 },
+      viewKick: { back: 0.13, up: 0.03, rise: 0.5, roll: 0.12, side: 0.02 }
     },
 
     // Vier Läufe, zwei pro Schuss: vernichtend auf kurze Distanz, darüber fast wirkungslos.
