@@ -8,7 +8,8 @@
   });
 
   class Explosions {
-    constructor(scene, { debris, smoke, decals }) {
+    constructor(scene, { debris, smoke, decals, ragdolls }) {
+      this.ragdolls = ragdolls;
       this.debris = debris;
       this.smoke = smoke;
       this.decals = decals;
@@ -77,6 +78,7 @@
       }
 
       this.decals.spawn(point, normal, rand(2.4, 3));
+      this.ragdolls.blast(center, cfg.radius);
     }
 
     shape(wave) {

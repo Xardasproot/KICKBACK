@@ -7,8 +7,10 @@
     koth: { name: 'KING OF THE HILL', info: 'Stand in the glowing zone to score. First to 60 seconds wins. Kills don\'t count.', limit: 60, unit: 's' },
     tdm: { name: 'TEAM DEATHMATCH', info: 'Red vs Blue, teams are shuffled by the host. First team to 15 kills wins. No friendly fire.', limit: 15, unit: ' kills' },
     gg: { name: 'GUN GAME', info: 'Every kill gives you the next weapon: AR-15 → Super Shotgun → Sniper → Rail-Cannon → Shotgun → Sniper. First through the ladder wins.', limit: LADDER.length, unit: ' kills' },
-    bomb: { name: 'HOT POTATO', info: 'One player carries a ticking bomb. Kick (V) or touch someone to pass it on. When it blows, everyone else scores. First to 5. Guns only push.', limit: 5, unit: ' pts' }
+    bomb: { name: 'HOT POTATO', info: 'One player carries a ticking bomb. Kick (V) or touch someone to pass it on. When it blows, everyone else scores. First to 5. Guns only push.', limit: 5, unit: ' pts' },
+    real: { name: 'REALISTIC', info: 'Red vs Blue. Slow movement: no hook, dash, slide, double jump or wallrun. Few hits kill, no crosshair, no killstreaks. First team to 20 kills wins. Best on FRONTLINE.', limit: 20, unit: ' kills' }
   };
+  const REAL_WEAPONS = ['ar15', 'shotgun', 'sniper', 'deagle'];
   // Party-Regeln, die der Host in der Lobby einschaltet (als Buchstaben-String übers Netz)
   const RULES = { b: 'Big heads', l: 'Low gravity', i: 'Instagib (one hit kills)', h: 'Short match (half the score limit)' };
   const MAX_HP = 100;
@@ -41,7 +43,9 @@
   const BOMB_PAUSE = 3;
 
   // Womit jemand getroffen wurde, für Killfeed und Todesbildschirm
-  const CAUSES = { kick: 'KICK', hook: 'HOOK', slam: 'SLAM', gunship: 'GUNSHIP', missile: 'MISSILE', mg: 'HEAVY MG', bomb: 'BOMB' };
+  const CAUSES = { kick: 'KICK', hook: 'HOOK', slam: 'SLAM', gunship: 'GUNSHIP', missile: 'MISSILE', mg: 'HEAVY MG', arty: 'ARTILLERY', bomb: 'BOMB' };
+  // Schwung des Ragdolls je nach Todesursache (m/s)
+  const PUNCH = { ar15: 4.5, deagle: 7, sniper: 12, mg: 8, shotgun: 6, kick: 3, hook: 3 };
   for (const [id, cfg] of Object.entries(FPS.CONFIG.weapons)) CAUSES[id] = cfg.name;
   const causeName = (w) => (Object.hasOwn(CAUSES, w) ? CAUSES[w] : '✖');
 
@@ -53,6 +57,32 @@
   const XRAY_TIME = 8;
   const XRAY_GEO = new THREE.BoxGeometry(0.75, 1.85, 0.5).translate(0, 0.92, 0);
   const XRAY_MAT = new THREE.MeshBasicMaterial({ color: 0xff2030, transparent: true, opacity: 0.55, depthTest: false, depthWrite: false });
+
+  /** Tauscht Werte (auch verschachtelt) aus und liefert die alten in derselben Form zurück. */
+  function swap(target, patch) {
+    const old = {};
+    for (const [key, value] of Object.entries(patch)) {
+      if (value && typeof value === 'object') old[key] = swap(target[key], value);
+      else { old[key] = target[key]; target[key] = value; }
+    }
+    return old;
+  }
+  {
+    const t = { a: 1, b: { c: 2, d: 3 } };
+    const old = swap(t, { b: { c: 9 } });
+    console.assert(t.b.c === 9 && t.b.d === 3, 'match: swap');
+    swap(t, old);
+    console.assert(t.b.c === 2, 'match: swap back');
+  }
+  let normalMovement = null;
+  /** Langsame Bewegung des Modus REALISTIC an- oder abschalten. */
+  function setRealistic(on) {
+    if (on === FPS.realistic) return;
+    FPS.realistic = on;
+    if (on) normalMovement = swap(FPS.CONFIG.player, FPS.CONFIG.realistic);
+    else swap(FPS.CONFIG.player, normalMovement);
+  }
+  FPS.realistic = false;
 
   class Match {
     constructor({ net, player, hud, sound, scene }) {
@@ -79,6 +109,7 @@
       this.hitDir = document.getElementById('hit-dir');
       this.dead = 0;
       this.bomb = null;       // Hot Potato: { to, time, held }
+      this.onDeath = null;    // ({ at, velocity, head }) => Ragdoll des eigenen Körpers
       this.onBoom = null;     // (Punkt) => {} Explosion der Bombe zeigen
       this.stats = { kills: 0, deaths: 0, kicks: 0, far: 0, best: 0 };
       this.allStats = new Map();
@@ -118,6 +149,51 @@
       return this.mode === 'gg' ? LADDER[Math.min(this.net.score, LADDER.length - 1)] : null;
     }
 
+    get real() {
+      return this.mode === 'real';
+    }
+
+    /** Zwei Teams (Rot gegen Blau)? */
+    get teams() {
+      return this.mode === 'tdm' || this.real;
+    }
+
+    /** Körperfarbe im Teammodus, sonst null (eigene Farbe). */
+    bodyMaterial(id) {
+      return this.teams ? TEAM_MATS[this.teamOf(id)] : null;
+    }
+
+    /** Schadensfaktor beim Getroffenen. */
+    get harm() {
+      return this.real ? FPS.CONFIG.realism.damage : 1;
+    }
+
+    get deathTime() {
+      return this.real ? FPS.CONFIG.realism.deathTime : DEATH_TIME;
+    }
+
+    allowed(weapon) {
+      return !this.real || REAL_WEAPONS.includes(weapon);
+    }
+
+    /** Wegschleudern: im Modus REALISTIC kaum. */
+    soften(k) {
+      return k.map((v) => round(v * (this.real ? FPS.CONFIG.realism.push : 1)));
+    }
+
+    /** Schwung, mit dem ein tödlich Getroffener (Player-Objekt) als Ragdoll wegfliegt: [x, y, z]. */
+    fling(from, victim, cause) {
+      const v = victim.velocity.clone().add(victim.knock);
+      const remote = this.net.remotes.get(from);
+      const shooter = remote ? remote.group.position : from && from === this.net.peer.id ? this.player.position : null;
+      if (shooter) {
+        const dir = victim.position.clone().sub(shooter).setY(0);
+        if (dir.lengthSq() > 1e-4) v.addScaledVector(dir.normalize(), Object.hasOwn(PUNCH, cause) ? PUNCH[cause] : 0);
+        v.y += 1.8;
+      } else if (cause === 'bomb') v.y += 16;
+      return v.clampLength(0, MAX_KNOCK).toArray().map(round);
+    }
+
     nameOf(id) {
       const remote = this.net.remotes.get(id);
       return remote ? remote.name : 'Someone';
@@ -132,7 +208,7 @@
       if (msg.e === 'hit' && msg.to === me) {
         // Wegschleudern geht auch ohne Match – Freunde durch die Gegend schießen macht auch im Free Roam Spaß.
         if (Array.isArray(msg.k) && msg.k.length === 3 && msg.k.every(Number.isFinite)) this.knock(msg.k);
-        if (this.mode && !this.ending && Number.isFinite(msg.d) && msg.d > 0) this.hurt(id, Math.min(msg.d, MAX_DAMAGE), msg.w);
+        if (this.mode && !this.ending && Number.isFinite(msg.d) && msg.d > 0) this.hurt(id, Math.min(msg.d, MAX_DAMAGE), msg.w, msg.n === 1);
         return;
       }
       if (msg.e === 'pack' && Number.isInteger(msg.n) && this.packs[msg.n]) this.usePack(this.packs[msg.n]);
@@ -172,7 +248,7 @@
         : this.multi >= 4 ? 'MULTI KILL' : this.multi === 3 ? 'TRIPLE KILL' : this.multi === 2 ? 'DOUBLE KILL' : '';
       if (text) this.announce(text);
       // Killstreak WALLHACK: alle 3 Kills ohne Tod sieht man die Gegner kurz rot durch Wände
-      if (this.streak % XRAY_KILLS === 0) {
+      if (!this.real && this.streak % XRAY_KILLS === 0) {
         this.xray = XRAY_TIME;
         if (!text) this.announce('WALLHACK');
       }
@@ -207,6 +283,8 @@
       // trust boundary: Liste roter IDs vom Host, nur Strings
       this.red = new Set(Array.isArray(red) ? red.filter((id) => typeof id === 'string').slice(0, 32) : []);
       this.mode = mode;
+      setRealistic(this.real);
+      this.hud.root.classList.toggle('real', this.real);
       this.rules = this.net.rules;
       this.net.score = 0;
       this.held = this.since = this.ending = this.streak = this.multi = this.xray = 0;
@@ -236,7 +314,7 @@
         this.scene.add(mesh);
         return { mesh, timer: 0 };
       });
-      (FPS.MAPS[this.net.map].powers || []).forEach(([x, z, y = 0], i) => {
+      (this.real ? [] : FPS.MAPS[this.net.map].powers || []).forEach(([x, z, y = 0], i) => {
         const mesh = new THREE.Group();
         for (const { color } of POWERS) {
           const gem = new THREE.Group();
@@ -292,6 +370,8 @@
       this.clearPacks();
       this.board.textContent = this.lastBoard = '';   // leer = ausgeblendet (CSS :empty)
       this.mode = null;
+      setRealistic(false);
+      this.hud.root.classList.remove('real');
       this.power = this.bomb = null;
       this.showBomb();
       this.powerText.classList.add('hidden');
@@ -445,7 +525,8 @@
     }
 
     respawn() {
-      const spawns = FPS.MAPS[this.net.map].spawns;
+      const map = FPS.MAPS[this.net.map];
+      const spawns = map.sides && this.teams ? map.spawns.filter((_, i) => i % 2 === this.teamOf(this.net.peer.id)) : map.spawns;
       FPS.CONFIG.arena.spawn = spawns[Math.floor(Math.random() * spawns.length)];
       this.player.spawn();
       this.hp = MAX_HP;
@@ -456,12 +537,13 @@
 
     /** Treffer an einen Mitspieler schicken: Schaden nur im Match, Wegschleudern (k) immer. */
     send(id, d, head, k, cause) {
-      if (this.mode === 'tdm' && this.teamOf(id) === this.teamOf(this.net.peer.id)) return;   // kein Friendly Fire
+      if (this.teams && this.teamOf(id) === this.teamOf(this.net.peer.id)) return;   // kein Friendly Fire
       const live = this.mode && this.mode !== 'bomb' && !this.ending;   // Hot Potato: niemand verliert HP
       if (!live && !k) return;
       if (this.power && this.power.id === 'dmg') d *= 2;
       if (live && this.rules.includes('i')) d = MAX_DAMAGE;
-      this.net.event({ e: 'hit', to: id, d: live ? Math.round(d * 10) / 10 : 0, k, w: cause });
+      if (k) k = this.soften(k);
+      this.net.event({ e: 'hit', to: id, d: live ? Math.round(d * 10) / 10 : 0, k, w: cause, n: head ? 1 : undefined });
       if (!live) return;
       this.hud.registerHit({ points: Math.round(Math.min(d, MAX_HP)), killed: false, head, kills: 0 });
       this.sound.hit(head);
@@ -488,12 +570,12 @@
       this.send(id, 10, false, [back.x * 30, 9, back.z * 30].map(round), 'hook');
     }
 
-    /** Eigene Explosion (Rail-Cannon, Slam): Schaden mit Abfall nach außen, alle im Radius fliegen weg. */
-    blast(point, cfg, damage, cause) {
+    /** Eigene Explosion (Rail-Cannon, Slam): Schaden mit Abfall nach außen, alle im Radius fliegen weg. covered(Punkt) = hinter einer Wand sicher. */
+    blast(point, cfg, damage, cause, covered = null) {
       for (const [id, remote] of this.net.remotes) {
         const dir = remote.group.position.clone().setY(remote.group.position.y + 1).sub(point);
         const distance = dir.length();
-        if (distance > cfg.radius) continue;
+        if (distance > cfg.radius || (covered && covered(dir.clone().add(point)))) continue;
         const f = 1 - 0.6 * distance / cfg.radius;
         dir.setY(0);
         if (dir.lengthSq() < 1e-4) dir.set(0, 0, 1);
@@ -502,10 +584,9 @@
       }
     }
 
-    /** Von einer fremden Explosion weggeschleudert werden. */
-    knock([x, y, z]) {
+    /** Von einer fremden Explosion weggeschleudert werden (der Spieler oder ein Bot). */
+    knock([x, y, z], p = this.player) {
       const clamp = (v) => Math.max(-MAX_KNOCK, Math.min(MAX_KNOCK, v));
-      const p = this.player;
       p.knock.x += clamp(x);
       p.knock.z += clamp(z);
       p.velocity.y = Math.max(p.velocity.y, clamp(y));
@@ -515,9 +596,9 @@
       p.wall = null;
     }
 
-    hurt(from, d, cause) {
+    hurt(from, d, cause, head = false) {
       if (this.safe > 0 || this.dead > 0) return;
-      this.hp -= d;
+      this.hp -= d * this.harm;
       this.damage.style.opacity = 0.7;
       // Richtungsanzeige: Winkel zum Schützen relativ zur Blickrichtung (0 = vorne, im Uhrzeigersinn)
       const shooter = this.net.remotes.get(from);
@@ -533,34 +614,40 @@
       this.log(`${this.nameOf(from)} [${causeName(cause)}] You`);
       this.firstBlood();
       this.nemesis = from;
-      this.die(from, cause);
+      this.die(from, cause, head);
     }
 
     /** Eigener Tod; from = null, wenn die Bombe schuld war. */
-    die(from, cause) {
+    die(from, cause, head = false) {
       if (this.dead > 0) return;
-      this.net.event({ e: 'died', by: from || undefined, w: cause });
+      const velocity = this.fling(from, this.player, cause);
+      const at = [...this.player.position.toArray(), this.player.yaw].map((v) => Math.round(v * 100) / 100);
+      this.net.event({ e: 'died', by: from || undefined, w: cause, k: velocity, a: at, n: head ? 1 : undefined });
       this.stats.deaths++;
       this.power = null;
       this.streak = 0;
       // Todesbildschirm: kurz auf den Killer schauen, dann Respawn. Die eigene Figur verschwindet so lange unter der Map.
-      this.dead = DEATH_TIME;
+      this.dead = this.deathTime;
       this.killer = from;
       this.deathAt = this.player.position.clone();
+      this.corpse = this.onDeath ? this.onDeath({ at, velocity, head }) : null;
+      this.player.knock.set(0, 0, 0);
       this.player.position.y = -60;
       this.player.velocity.set(0, 0, 0);
       this.deathText.textContent = from ? `KILLED BY ${this.nameOf(from)}${Object.hasOwn(CAUSES, cause) ? ` · ${CAUSES[cause]}` : ''}` : 'BOOM!';
       this.deathText.classList.remove('hidden');
     }
 
-    /** Kamera während des Todesbildschirms: von oben hinter dem Todesort auf den Killer. */
+    /** Kamera während des Todesbildschirms: hinter dem eigenen Ragdoll, in Richtung Killer. */
     deathView(camera) {
       const killer = this.net.remotes.get(this.killer);
-      const look = killer ? killer.group.position.clone().setY(killer.group.position.y + 1.2) : this.deathAt;
-      const back = this.deathAt.clone().sub(look).setY(0);
-      if (back.lengthSq() < 1e-4) back.set(0, 0, 1);
-      camera.position.copy(this.deathAt).addScaledVector(back.normalize(), 2.5).setY(this.deathAt.y + 3);
-      camera.lookAt(look);
+      const body = this.corpse ? this.corpse.body.points.hipL : this.deathAt;
+      const at = new THREE.Vector3(body.x, body.y, body.z);
+      const to = killer && killer.group.position.y > -50 ? killer.group.position.clone().sub(at).setY(0) : new THREE.Vector3();
+      const far = to.length();
+      if (far < 0.1) to.set(0, 0, -1); else to.divideScalar(far);
+      camera.position.copy(at).addScaledVector(to, -3.6).setY(Math.max(at.y, this.deathAt.y) + 2.6);
+      camera.lookAt(at.addScaledVector(to, Math.min(far, 5)).setY(at.y + 0.6));
     }
 
     log(text, reset = false) {
@@ -588,9 +675,10 @@
           remote.xray.userData.xray = true;
           remote.group.add(remote.xray);
         }
-        remote.xray.visible = !!this.mode && this.xray > 0 && !(this.mode === 'tdm' && this.teamOf(id) === ownTeam);
+        remote.xray.visible = !!this.mode && this.xray > 0 && !(this.teams && this.teamOf(id) === ownTeam);
+        remote.tag.visible = !this.real || this.teamOf(id) === ownTeam;   // Namen leuchten durch Wände und würden Gegner verraten
         // Team Deathmatch: Körper in Teamfarbe, sonst die eigene Farbe zurück
-        const want = this.mode === 'tdm' ? TEAM_MATS[this.teamOf(id)] : remote.mainMat;
+        const want = this.bodyMaterial(id) || remote.mainMat;
         if (want !== remote.wantMat) remote.figure.setMain(remote.wantMat = want);   // nur bei Wechsel: das Wärmebild tauscht Materialien auch
         remote.figure.head.scale.setScalar(head);
       }
@@ -631,7 +719,7 @@
       }
 
       const all = this.scores();
-      const teams = this.mode === 'tdm';
+      const { teams } = this;
       let lead = all.reduce((a, b) => (b.score > a.score ? b : a));
       const teamScore = [0, 0];
       if (teams) {
@@ -663,8 +751,8 @@
     }
   }
 
+  FPS.LADDER = LADDER;
   FPS.MODES = MODES;
   FPS.RULES = RULES;
-  FPS.MATCH_WEAPONS = Object.keys(FPS.CONFIG.weapons);   // alle Waffen frei; Gun Game gibt die Waffe ohnehin vor
   FPS.Match = Match;
 })();

@@ -12,6 +12,9 @@
       this.pits = [];       // Senken im Boden (Minen): [x0, z0, x1, z1, Tiefe, offen = ohne Bodenfliese darüber]
       this.gates = [];      // Boost-Ringe: { x, y, z, axis, radius, ring, flash }
       this.vents = [];      // Aufwinde: { x, z, radius, top, rings }
+      this.posts = [];      // Schützenstände für Bots: [x, z, y, Blickrichtung, Seite 0/1/2 = beide]
+      this.mgs = [];        // fest aufgestellte MGs: [x, y, z, Blickrichtung]
+      this.guns = [];       // Geschütze: [x, y, z, Blickrichtung]
       this.time = 0;
       this.trimDrop = 0;    // > 0: Leuchtstreifen nur als Kante statt über die ganze Oberseite
       this.root = null;     // alles, was zur aktuellen Map gehört
@@ -27,7 +30,7 @@
         this.scene.remove(this.root);
         this.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
       }
-      this.solids.length = this.colliders.length = this.clouds.length = this.pads.length = this.pits.length = this.gates.length = this.vents.length = 0;
+      this.solids.length = this.colliders.length = this.clouds.length = this.pads.length = this.pits.length = this.gates.length = this.vents.length = this.posts.length = this.mgs.length = this.guns.length = 0;
       this.root = new THREE.Group();
       this.scene.add(this.root);
       this.mapId = id;
@@ -37,8 +40,7 @@
       const scale = Math.max(1, half / 45);
       this.sun.position.set(22, 38, 14).multiplyScalar(scale);
       this.sun.shadow.camera.far = 130 * scale;
-      this.scene.fog.near = 60 * scale;
-      this.scene.fog.far = 170 * scale;
+      [this.scene.fog.near, this.scene.fog.far] = FPS.MAPS[id].fog || [60 * scale, 170 * scale];
       this.dayColor.set(FPS.MAPS[id].sky || 0x8fcfff);
       this.applySky();
       Object.assign(this.sun.shadow.camera, { left: -half - 17, right: half + 17, top: half + 17, bottom: -half - 17 });
@@ -51,7 +53,7 @@
 
     /**
      * Fasst alle festen Quader je Material zu einem Mesh zusammen (Hunderte Draw Calls → eine Handvoll).
-     * Die einzelnen Quader bleiben unsichtbar in der Szene: der Raycaster trifft sie weiterhin.
+     * Die einzelnen Quader bleiben unsichtbar in der Szene: der Raycaster trifft sie weiterhin. Reine Deko fällt danach weg.
      */
     bake() {
       this.root.updateMatrixWorld(true);
@@ -62,6 +64,7 @@
         groups.get(mesh.material).push(mesh);
         mesh.visible = false;
       }
+      const solid = new Set(this.solids);
       const v = new THREE.Vector3();
       const n = new THREE.Matrix3();
       for (const [material, meshes] of groups) {
@@ -77,6 +80,11 @@
             normal.push(...v.fromBufferAttribute(g.attributes.normal, i).applyMatrix3(n).normalize().toArray());
           }
           for (const i of g.index.array) index.push(base + i);
+          mesh.matrixAutoUpdate = false;
+          if (!solid.has(mesh)) {
+            this.root.remove(mesh);
+            g.dispose();
+          }
         }
         const geometry = new THREE.BufferGeometry();
         geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
@@ -431,6 +439,7 @@
 
     addScenery(mountain = [0x6d6aa8, 0x57609a]) {
       const HALF = FPS.CONFIG.arena.half;
+      const out = HALF - 45;   // große Maps: Kulisse weiter weg
       const deco = (geometry, color, x, y, z) => {
         const mesh = new THREE.Mesh(geometry, flat(color));
         mesh.position.set(x, y, z);
@@ -440,7 +449,7 @@
 
       for (let i = 0; i < 22; i++) {
         const a = (i / 22) * Math.PI * 2 + rand(-0.1, 0.1);
-        const r = rand(85, 115);
+        const r = rand(85, 115) + out;
         const h = rand(14, 34);
         const radius = rand(14, 24);
         const x = Math.cos(a) * r;
@@ -451,7 +460,7 @@
 
       for (let i = 0; i < 70; i++) {
         const a = rand(0, Math.PI * 2);
-        const r = rand(46, 72);
+        const r = rand(46, 72) + out;
         const x = Math.cos(a) * r;
         const z = Math.sin(a) * r;
         if (Math.abs(x) < HALF + 3 && Math.abs(z) < HALF + 3) continue;   // nicht in den Ecken der Arena

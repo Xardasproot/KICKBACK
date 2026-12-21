@@ -369,3 +369,10 @@ h1 span { color: #ff7a3d; }
 #mg b { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ffd32a, #ff2a1a); }
 #mg.jam { color: #ff5a3d; }
 #hud.mounted :is(#ammo, #reload, #charge, #move) { display: none; }
+
+/* ---------- Artillerie und Modus REALISTIC ---------- */
+#arty { position: absolute; left: 50%; bottom: 110px; transform: translateX(-50%); font-size: 16px; font-weight: 700; letter-spacing: 3px; white-space: nowrap; }
+#hud.spotting #crosshair { display: none; }
+#hud.real :is(#crosshair, #help, #move, #streak, #speedlines, #wallrun) { display: none; }
+.home-box .rules select { padding: 4px 8px; font: inherit; color: #fff; background: #1b2638; border: 2px solid #33445f; }
+.rules input[type="range"] { width: 160px; }

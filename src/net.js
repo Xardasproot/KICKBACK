@@ -80,12 +80,21 @@
       this.hat = 0;               // Hut (Index in FPS.HAT_IDS) und Farbe (Index in FPS.PLAYER_COLORS, -1 = automatisch)
       this.color = -1;
       this.onEvent = null;        // (id, msg) => {} für Match-Nachrichten (hit, died, start, end)
+      this.onSend = null;         // (msg) => {} eigene Nachrichten, für die Bots
       this.onJoin = null;         // (id) => {} wenn ein neuer Mitspieler auftaucht
     }
 
     /** Match-Nachricht an alle (Gäste schicken sie an den Host, der verteilt sie weiter). */
     event(msg) {
       if (this.peer) this.broadcast({ ...msg, id: this.peer.id });
+      if (this.onSend) this.onSend(msg);
+    }
+
+    /** Raum ohne Netz: man ist selbst der Host, die Mitspieler sind Bots (bots.js speist sie über receive() ein). */
+    startLocal(name) {
+      this.leave();
+      this.session = { mode: 'host', name, room: null, local: true };
+      this.peer = { id: 'me', destroy() {} };
     }
 
     /** Treffbare Teile der Mitspieler (ohne Namensschild: Sprites brauchen beim Raycast eine Kamera). */
@@ -203,8 +212,9 @@
       let remote = this.remotes.get(id);
       if (!remote) {
         const figure = new FPS.Figure(FPS.PLAYER_COLORS[hashColor(id)]);
-        figure.root.add(nameSprite(name));
-        remote = { group: figure.root, figure, name, target: new THREE.Vector3(x, y, z), last: new THREE.Vector3(x, y, z), speed: 0, kick: 0, yaw, seen: 0 };
+        const tag = nameSprite(name);
+        figure.root.add(tag);
+        remote = { group: figure.root, tag, figure, name, target: new THREE.Vector3(x, y, z), last: new THREE.Vector3(x, y, z), speed: 0, kick: 0, yaw, seen: 0 };
         dress(remote, id, {});
         remote.group.position.set(x, y, z);
         this.scene.add(remote.group);

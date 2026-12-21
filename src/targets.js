@@ -1,4 +1,4 @@
-// Ziele: laufende Low-Poly-Gegner (zerplatzen) und Zielscheiben (fallen um).
+// Ziele: laufende Low-Poly-Gegner (fallen als Ragdoll um) und Zielscheiben (fallen um).
 (() => {
   const { flat, rand, clamp, damp } = FPS.util;
 
@@ -122,10 +122,11 @@
 
   class Enemy {
     constructor(scene, ctx, { from, to, speed, color, y = 0 }) {
-      this.ctx = ctx;   // { debris, smoke, sound, colliders }
+      this.ctx = ctx;   // { debris, smoke, sound, colliders, ragdolls }
       this.from = new THREE.Vector3(from[0], y, from[1]);
       this.to = new THREE.Vector3(to[0], y, to[1]);
       this.speed = speed;
+      this.color = color;
       this.parts = [];
       this.group = new THREE.Group();
       scene.add(this.group);
@@ -147,11 +148,10 @@
       return this.group.position.clone().add(new THREE.Vector3(0, 1.1, 0));
     }
 
-    /** Von der Druckwelle erfasst: erst fliegen, dann zerplatzen. */
+    /** Von der Druckwelle erfasst: fliegt als Ragdoll davon. */
     launch(velocity) {
-      this.alive = false;
       this.group.scale.setScalar(1);
-      this.flight.start(velocity);
+      this.fall(velocity);
       return 150;
     }
 
@@ -162,7 +162,8 @@
     }
 
     release(velocity) {
-      this.flight.release(velocity);
+      this.fall(velocity);
+      this.flight.reset();
       return 150;
     }
 
@@ -182,12 +183,7 @@
 
     update(dt, playerPosition) {
       if (this.flight.active) {
-        const trail = this.center();
-        this.ctx.smoke.spawn(trail, new THREE.Vector3(), { size: rand(0.14, 0.24), life: 0.5, color: 0xffa62b, opacity: 0.7, rise: 0.2 });
-        if (this.flight.update(dt)) {
-          this.shatter(this.flight.velocity.clone().normalize(), 1.4);
-          this.ctx.sound.shatter();
-        }
+        this.flight.update(dt);   // im Sog der Supernova, bis release()
         return;
       }
       if (!this.alive) {
@@ -239,21 +235,17 @@
       this.flinch = Math.min(0.55, this.flinch + total / 220);
       if (this.hp > 0) return { killed: false, head, points: 10 };
 
-      this.shatter(direction, weapon.id === 'sniper' ? 2 : 1);
+      this.fall(direction.clone().multiplyScalar(weapon.id === 'sniper' ? 11 : 6).setY(2.5), head);
       this.ctx.sound.shatter();
       return { killed: true, head, points: head ? 200 : 100 };
     }
 
-    shatter(direction, force) {
+    /** Tot: die Figur fällt als Ragdoll um, der Gegner kommt später wieder. */
+    fall(velocity, head = false) {
       this.group.updateMatrixWorld(true);
-      const origin = new THREE.Vector3();
-      for (const part of this.parts) {
-        part.getWorldPosition(origin);
-        for (let i = 0; i < 2; i++) {
-          const at = origin.clone().add(new THREE.Vector3(rand(-0.16, 0.16), rand(-0.22, 0.22), rand(-0.16, 0.16)));
-          const velocity = new THREE.Vector3(rand(-3.5, 3.5), rand(1, 7), rand(-3.5, 3.5)).addScaledVector(direction, rand(2, 7) * force);
-          this.ctx.debris.spawn(at, velocity, rand(0.07, 0.19), part.userData.color, rand(1.2, 2.2));
-        }
+      this.ctx.ragdolls.spawn(this.figure, { velocity, head });
+      for (let i = 0; i < 14; i++) {
+        this.ctx.debris.spawn(this.center(), new THREE.Vector3(rand(-3.5, 3.5), rand(1, 6), rand(-3.5, 3.5)).addScaledVector(velocity, 0.4), rand(0.05, 0.13), this.color, rand(0.8, 1.6));
       }
       this.alive = false;
       this.group.visible = false;

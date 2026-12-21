@@ -6,6 +6,10 @@ Online: **https://xardasproot.github.io/KICKBACK/**
 
 Locally: double-click `index.html`. No build, no install. Three.js (CDN) needs an internet connection.
 
+## Solo vs bots
+
+**SOLO VS BOTS** on the start screen plays every game mode against 1–12 bots (easy, normal, hard) without a connection. The lobby picks map, mode, rules, number and difficulty. The game pauses while the menu is open. Bots walk, climb, fetch medipacks, use the fixed MGs and the artillery on FRONTLINE. A bot is a fake guest: it sends the same packets as a real player (`src/bots.js`), and finds its way on a grid built from the map's collision boxes (`src/nav.js`), so it works on every map.
+
 ## Multiplayer
 
 One player clicks **CREATE ROOM** and shares the 5-character code, the others enter it and click **JOIN**. Everyone lands in the **lobby**: player list, chat, map and game mode (the host picks) and **START MATCH** (host only). **FREE ROAM** just runs around without a match. Browsers connect directly (WebRTC via PeerJS); the host relays everything.
@@ -16,14 +20,15 @@ Game modes (100 HP; all weapons allowed – Supernova and Ragnarök blasts kill 
 - **Team Deathmatch** – Red vs Blue (the host shuffles the teams), first team to 15 kills wins, no friendly fire.
 - **Gun Game** – every kill gives you the next weapon (AR-15 → Super Shotgun → Sniper → Rail-Cannon → Super Shotgun → Sniper), first through the ladder wins.
 - **Hot Potato** – one player carries a bomb with a 15 s fuse. Kick or touch someone to pass it on; when it blows, everyone else scores. First to 5. Guns only push.
+- **Realistic** – Red vs Blue, slow movement: no hook, dash, slide, double jump, slam or wallrun, no recoil jumps. Damage × 1.7, 5 s respawn, no crosshair, inaccurate from the hip, no killstreaks or power-ups, enemy names hidden. Only AR-15, Super Shotgun, Sniper and Deagle. First team to 20 kills. Values: `realistic` and `realism` in `src/config.js`.
 
 Party rules (host ticks them in the lobby): **Big heads**, **Low gravity**, **Instagib**, **Short match** (half the score limit). At the end the winner, the final ranking and awards (MVP, On fire, Eagle eye, Kickboxer, Punching bag) are shown. Players who join while a match is running jump straight in.
 
-You see other players' tracers and hear their shots. Rail-Cannon explosions and the slam hurt other players and launch them through the air – the launching works in free roam too. An announcer calls FIRST BLOOD, DOUBLE/TRIPLE/MULTI KILL, RAMPAGE and UNSTOPPABLE. Killed players burst into cubes, a scoreboard sits top right, and after a respawn you are protected for 2 seconds. Press **T** to honk: your figure spins and everyone hears it. Other players' figures show their weapon and crouch, and when you die the camera shows who killed you for 2 seconds. In a match, player kills count double towards the gunship (5 kills) – and its shells hit other players. A red arrow at the crosshair shows where hits come from, the kill feed keeps the last 4 kills, and medipacks (+50 HP, back after 20 s) wait behind cover walls. Every 3 kills without dying trigger **WALLHACK**: for 8 seconds enemies show up red through walls.
+You see other players' tracers and hear their shots. Rail-Cannon explosions and the slam hurt other players and launch them through the air – the launching works in free roam too. An announcer calls FIRST BLOOD, DOUBLE/TRIPLE/MULTI KILL, RAMPAGE and UNSTOPPABLE. Killed players (and dummies) fall as ragdolls that explosions throw around, a scoreboard sits top right, and after a respawn you are protected for 2 seconds. Press **T** to honk: your figure spins and everyone hears it. Other players' figures show their weapon and crouch, and when you die the camera shows who killed you for 2 seconds. In a match, player kills count double towards the gunship (5 kills) – and its shells hit other players. A red arrow at the crosshair shows where hits come from, the kill feed keeps the last 4 kills, and medipacks (+50 HP, back after 20 s) wait behind cover walls. Every 3 kills without dying trigger **WALLHACK**: for 8 seconds enemies show up red through walls.
 
 **Power-ups** float on fixed spots during a match and rotate: double damage, speed (12 s each) and +100 shield. The sole leader wears a **crown**. Pick a **hat and color** on the start screen; they are saved in the browser. **Enter** opens the text chat.
 
-Maps: **OUTPOST** (desert, hill, mines), **OVERDRIVE** (huge speed map, see below), **RUSH** (big 130 × 130 m speed map: wallrun alleys and fins, launch pads that shoot you through the alleys, walkways at 6 m, corner halls, an underpass and a roofed plateau in the middle – cover against air strikes) and **TEST PLACE**.
+Maps: **OUTPOST** (desert, hill, mines), **OVERDRIVE** (huge speed map, see below), **RUSH** (big 130 × 130 m speed map: wallrun alleys and fins, launch pads that shoot you through the alleys, walkways at 6 m, corner halls, an underpass and a roofed plateau in the middle – cover against air strikes), **FRONTLINE** (trenches, made for Realistic, see below) and **TEST PLACE**.
 
 The shooter reports the hit, the victim takes the damage and reports the kill; the host decides the winner. Everyone then returns to the lobby. Code: `src/net.js`, `src/match.js`.
 
@@ -45,7 +50,7 @@ The shooter reports the hit, the victim takes the damage and reports the kill; t
 | 1 / 2 / mouse wheel | Main weapon / Deagle / swap (not in Gun Game) |
 | X | Remote-controlled missile (after 6 kills, once per run to the gunship) |
 | B | Place a heavy MG (after 8 kills, once per run to the gunship) |
-| F | Use or leave a placed MG |
+| F | Use or leave an MG or an artillery gun |
 | G | Call the gunship (after 10 kills) |
 | T / Enter | Honk / chat (multiplayer) |
 | Tab / ESC | Back to weapon select |
@@ -63,7 +68,8 @@ The shooter reports the hit, the victim takes the damage and reports the kill; t
 | `src/audio.js` | Synthesized sounds (Web Audio) |
 | `src/input.js` | Keyboard, mouse, pointer lock |
 | `src/world.js` | Building blocks (floor, walls, crates, huts, jump pads), lights, collision boxes, Test Place course |
-| `src/maps.js` | Map pool: OUTPOST, RUSH, OVERDRIVE and TEST PLACE (spawns, layout, enemy lanes) |
+| `src/maps.js` | Map pool: OUTPOST, RUSH, OVERDRIVE, FRONTLINE and TEST PLACE (spawns, layout, enemy lanes) |
+| `src/frontline.js` | FRONTLINE: height grid (trenches, craters), bunkers, nests, villages |
 | `src/effects.js` | Particles, smoke, tracers, bullet holes, muzzle flash |
 | `src/viewmodels.js` | Weapon models |
 | `src/scope-optic.js` | 3D sniper scope (tube, lenses, mil-dot reticle) |
@@ -72,6 +78,7 @@ The shooter reports the hit, the victim takes the damage and reports the kill; t
 | `src/deagle.js` | Deagle viewmodel (secondary weapon) |
 | `src/attachments.js` | Attachments: stat factors, saved choice, visible parts |
 | `src/figure.js` | Animated figure for players and dummies, hats, crown, colors |
+| `src/ragdoll.js` | Ragdolls: joint physics for fallen figures |
 | `src/rail-cannon.js` | Rail-cannon viewmodel and reload mechanism |
 | `src/explosion.js` | Shockwave, debris and fire at the impact |
 | `src/supernova.js` | Supernova viewmodel (gyro rings, black core, charge animation) |
@@ -81,6 +88,8 @@ The shooter reports the hit, the victim takes the damage and reports the kill; t
 | `src/gunship.js` | Gunship killstreak: circling flight, thermal view, three onboard guns |
 | `src/missile.js` | Missile killstreak: steer a rocket from high above in thermal view into the enemies |
 | `src/turret.js` | Heavy MG killstreak: placing, mounting, firing, sync |
+| `src/artillery.js` | Artillery guns of the map: aiming from above, shells, impact |
+| `src/nav.js`, `src/bots.js` | Path finding and bots |
 | `src/camera-rig.js` | Camera kick, shake, FOV punch |
 | `src/player.js` | Movement: slide, dash, double jump, slam, climbing, wallrun, collision, knockback |
 | `src/weapons.js` | Magazine, fire rate, reloading, weapon animation |
@@ -140,6 +149,8 @@ Pick the map on the start screen before choosing Solo, Create room or Join (in a
 **OUTPOST** – a point-symmetric low-poly desert outpost: roofed spawn shelters, four huts, roofed arcades on both flanks, a terraced hill in the middle with a tunnel through it, a few cover walls in the midfield, and a network of underground mine shafts: a back shaft behind each spawn, shafts along both flanks, a wide shaft under the hill and one through the middle, with 12 stair ramps up to the spawns, flanks and midfield. A few crates and a low wall give cover underground. No dummies or target boards: OUTPOST is for PvP. Every roof, the tunnel and the mines block the gunship.
 
 **OVERDRIVE** – 180 × 180 m, the same in all four directions, with levels at 0, 6, 12 and 18 m: wallrun canyons on the axes with sky bridges above, a ring road at 6 m, stacked corner platforms, big roofed halls and towers. **Updrafts** carry you up, **boost rings** speed you up in your direction of travel, launch pads connect the levels.
+
+**FRONTLINE** – 240 × 240 m: zigzag front trenches with fire steps and sandbags, a second line and communication trenches, no man's land with craters, wire and tank wrecks, a sunken road and a ruined village on each flank. Per side two fixed **MGs** (F, no time limit) and two **artillery guns** (F): seen from above, the mouse moves the target, left click fires, the shell lands 2.6 s later, 7 s reload, at least 45 m away. Walls, dugout roofs and other trenches protect from the blast. Teams start on fixed sides.
 
 ### TEST PLACE
 

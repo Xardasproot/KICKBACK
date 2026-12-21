@@ -1,0 +1,680 @@
+// Bots für den Einzelspieler. Jeder Bot ist ein Mitspieler ohne Netz: er schickt dieselben Pakete wie ein echter Gast
+// (net.receive) und bekommt Treffer über net.onSend. Dadurch gelten für ihn alle Modi, Waffen und Anzeigen.
+(() => {
+  const { rand, clamp } = FPS.util;
+  const NAMES = ['Rusty', 'Bolt', 'Pixel', 'Moss', 'Turbo', 'Nacho', 'Biscuit', 'Ziggy', 'Gizmo', 'Waffle', 'Tank', 'Pepper'];
+  // react: Sekunden bis zum ersten Schuss · turn: Drehtempo (rad/s) · error: Zielfehler (Radiant) · damage: Anteil am Schaden
+  const LEVELS = {
+    easy: { name: 'EASY', react: 0.75, turn: 3.2, error: 0.06, damage: 0.6 },
+    normal: { name: 'NORMAL', react: 0.42, turn: 6, error: 0.033, damage: 0.8 },
+    hard: { name: 'HARD', react: 0.2, turn: 11, error: 0.014, damage: 1 }
+  };
+  const SEND = 1 / 20;
+  const SAFE = 1.5;             // Sekunden unverwundbar nach dem Respawn
+  const GUNS = ['ar15', 'ar15', 'shotgun', 'sniper', 'deagle'];
+  const GUNS_REAL = ['ar15', 'ar15', 'sniper', 'ar15', 'shotgun'];
+  const quiet = new Proxy({}, { get: () => () => {} });          // Schritte und Sprünge der Bots bleiben stumm
+  const noRig = { dip: { kick() {} }, fovKick: 0 };
+  const pick = (list) => list[Math.floor(Math.random() * list.length)];
+  const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  const round = (v) => Math.round(v * 100) / 100;
+
+  class Bot {
+    constructor(id, name, world) {
+      this.id = id;
+      this.name = name;
+      this.hat = Math.floor(rand(0, FPS.HAT_IDS.length));
+      this.color = Math.floor(rand(0, FPS.PLAYER_COLORS.length));
+      this.player = new FPS.Player(world.colliders, quiet, noRig, world.pits);
+      this.input = { keys: new Set(), pressed: new Set(), walk: { forward: 0, strafe: 0 }, down(code) { return this.keys.has(code); } };
+      this.score = this.kills = this.deaths = this.best = this.run = 0;   // run = Kills ohne Tod
+      this.weapon = 'ar15';
+      this.send = rand(0, SEND);
+      this.reset();
+    }
+
+    /** Zustand eines frischen Lebens. */
+    reset() {
+      Object.assign(this, {
+        hp: 100, dead: 0, safe: SAFE, target: null, seen: 0, lost: null, alert: null, look: rand(0, 0.2), path: null, goal: null, wait: 0,
+        stuck: 0, stuckTime: 0, stuckAt: null, side: 1, strafe: 0, errX: 0, errY: 0, errTime: 0,
+        ammo: FPS.CONFIG.weapons[this.weapon].magSize, cooldown: 0, reload: 0, burst: 0, turret: null, headOnly: false
+      });
+    }
+
+    get eye() {
+      const p = this.player.position;
+      return new THREE.Vector3(p.x, p.y + this.player.eye, p.z);
+    }
+  }
+
+  class Bots {
+    /** ctx: { world, net, match, player, turrets, artillery, colliders } */
+    constructor(ctx) {
+      this.ctx = ctx;
+      this.list = [];
+      this.nav = null;
+      this.level = LEVELS.normal;
+      this.ray = new THREE.Raycaster();
+      this.ray.far = 250;
+      ctx.net.onSend = (msg) => this.receive(msg);
+    }
+
+    get local() {
+      return !!(this.ctx.net.session && this.ctx.net.session.local);
+    }
+
+    byId(id) {
+      return this.list.find((b) => b.id === id);
+    }
+
+    /** Anzahl und Stärke einstellen (Lobby). */
+    setup(count, level) {
+      const { net, world } = this.ctx;
+      this.level = LEVELS[level];
+      while (this.list.length > count) net.drop(this.list.pop().id);
+      while (this.list.length < count) {
+        const n = this.list.length;
+        this.list.push(new Bot(`bot${n}`, NAMES[n], world));
+      }
+      this.park();
+    }
+
+    /** Lobby: Bots stehen bei den Startpunkten herum. */
+    park() {
+      const { spawns } = FPS.MAPS[this.ctx.net.map];
+      this.list.forEach((bot, i) => {
+        const [x, z, yaw = 0] = spawns[i % spawns.length];
+        bot.player.spawn();
+        bot.player.position.set(x + rand(-2, 2), 0, z + rand(-2, 2));
+        bot.player.yaw = yaw;
+        this.state(bot);
+      });
+    }
+
+    clear() {
+      this.list = [];
+      this.nav = null;
+    }
+
+    /** Matchstart: Wegenetz der Map bauen, alle neu aufstellen. */
+    start() {
+      const { world, match, net } = this.ctx;
+      const map = FPS.MAPS[net.map];
+      if (!this.nav || this.nav.root !== world.root) {
+        this.nav = new FPS.Nav(world, map.spawns, map.low);
+        this.nav.root = world.root;
+      }
+      this.list.forEach((bot, i) => {
+        bot.score = bot.zoneTime = bot.kills = bot.deaths = bot.best = bot.run = 0;
+        bot.weapon = match.mode === 'gg' ? FPS.LADDER[0] : (match.real ? GUNS_REAL : GUNS)[i % 5];
+        this.spawn(bot);
+        bot.wait = rand(0, 1.5);
+      });
+    }
+
+    spawn(bot) {
+      const { match, net } = this.ctx;
+      const map = FPS.MAPS[net.map];
+      bot.player.spawn();
+      bot.reset();
+      let at;
+      if (map.sides && match.teams) {
+        const [x, z, yaw] = pick(map.spawns.filter((_, i) => i % 2 === match.teamOf(bot.id)));
+        at = this.nav.at(this.nav.near(x + rand(-4, 4), 0, z + rand(-3, 3)));
+        bot.player.yaw = yaw;
+      } else {
+        // weit weg von allen Gegnern: der beste aus ein paar zufälligen Punkten
+        const others = this.enemies(bot).map((e) => e.at);
+        let best = -1;
+        for (let i = 0; i < 12; i++) {
+          const spot = this.nav.at(this.nav.random());
+          const score = Math.min(45, ...others.map((p) => p.distanceTo(spot)));
+          if (score > best) { best = score; at = spot; }
+        }
+        bot.player.yaw = rand(-3, 3);
+      }
+      bot.player.position.copy(at);
+      this.state(bot);
+    }
+
+    /** Positionspaket, genau wie von einem echten Mitspieler. */
+    state(bot) {
+      const p = bot.player;
+      const pose = p.sliding ? 2 : p.crouchBlend > 0.5 ? 1 : !p.onGround && !bot.turret ? 3 : 0;
+      this.ctx.net.receive(bot.id, {
+        name: bot.name, p: [p.position.x, bot.dead > 0 ? -60 : p.position.y, p.position.z, p.yaw],
+        s: Math.max(0, bot.score), w: bot.weapon, c: pose, u: round(p.pitch), h: bot.hat, o: bot.color
+      });
+    }
+
+    tell(bot, msg) {
+      this.ctx.net.receive(bot.id, msg);
+    }
+
+    // ---------- Wer ist da, wer ist zu sehen ----------
+    friends(a, b) {
+      const { match } = this.ctx;
+      return match.teams && match.teamOf(a) === match.teamOf(b);
+    }
+
+    /** Lebende Gegner: { id, at, height, eye }. */
+    enemies(bot) {
+      const { match, player, net } = this.ctx;
+      const list = [];
+      if (!(match.dead > 0) && !this.friends(bot.id, net.peer.id)) list.push({ id: net.peer.id, at: player.position, height: player.height, eye: player.eye, me: true });
+      for (const other of this.list) {
+        if (other === bot || other.dead > 0 || this.friends(bot.id, other.id)) continue;
+        list.push({ id: other.id, at: other.player.position, height: other.player.height, eye: other.player.eye, bot: other });
+      }
+      return list;
+    }
+
+    canSee(bot, foe) {
+      const eye = bot.eye;
+      const { at } = foe;
+      return !this.nav.blocked(eye, { x: at.x, y: at.y + foe.eye, z: at.z }) || !this.nav.blocked(eye, { x: at.x, y: at.y + foe.height * 0.55, z: at.z });
+    }
+
+    /** Alle paar Zehntelsekunden: nächsten sichtbaren Gegner im Blickfeld suchen. */
+    observe(bot) {
+      const p = bot.player;
+      const range = this.ctx.match.real ? 120 : 95;
+      const foes = this.enemies(bot).map((foe) => ({ foe, d: foe.at.distanceTo(p.position) })).sort((a, b) => a.d - b.d);
+      let found = null;
+      for (const { foe, d } of foes) {
+        if (d > range) break;
+        const facing = Math.abs(wrap(Math.atan2(p.position.x - foe.at.x, p.position.z - foe.at.z) - p.yaw));
+        const known = (bot.alert && bot.alert.id === foe.id) || (bot.target && bot.target.id === foe.id);
+        if (facing > 1.05 && d > 7 && !known) continue;
+        if (!this.canSee(bot, foe)) continue;
+        found = foe;
+        break;
+      }
+      if (found) bot.headOnly = this.nav.blocked(bot.eye, { x: found.at.x, y: found.at.y + found.height * 0.62, z: found.at.z });
+      if (found && (!bot.target || bot.target.id !== found.id)) bot.seen = 0;
+      if (!found && bot.target) bot.lost = { at: bot.target.at.clone(), time: 6 };
+      bot.target = found;
+    }
+
+    // ---------- Schaden ----------
+    /** Eigene Nachrichten des Spielers: Treffer auf Bots, Kills, Bombe. */
+    receive(msg) {
+      if (!this.local) return;
+      const me = this.ctx.net.peer.id;
+      if (msg.e === 'hit') {
+        const bot = this.byId(msg.to);
+        if (!bot) return;
+        if (msg.k && !(bot.dead > 0)) this.ctx.match.knock(msg.k, bot.player);
+        if (msg.d > 0) this.hurt(bot, me, msg.d, msg.w, msg.n === 1);
+      }
+      if (msg.e === 'died' && msg.by) this.credit(this.byId(msg.by));
+      if (msg.e === 'end') for (const bot of this.list) this.tell(bot, { e: 'stats', a: [bot.kills, bot.deaths, 0, 0, bot.best] });
+      if (msg.e === 'boom') {
+        for (const bot of this.list) if (bot.id === msg.to) this.die(bot, null, 'bomb'); else bot.score++;
+      }
+    }
+
+    credit(bot) {
+      const { mode } = this.ctx.match;
+      if (!bot) return;
+      bot.kills++;
+      bot.best = Math.max(bot.best, ++bot.run);
+      if (mode === 'koth' || mode === 'bomb') return;
+      bot.score++;
+      if (mode === 'gg' && bot.score < FPS.LADDER.length) this.arm(bot, FPS.LADDER[bot.score]);
+    }
+
+    arm(bot, weapon) {
+      bot.weapon = weapon;
+      bot.ammo = FPS.CONFIG.weapons[weapon].magSize;
+      bot.reload = 0;
+      bot.cooldown = 0.6;
+    }
+
+    /** Schaden an einem Bot, vom Spieler oder von einem anderen Bot (from = ID). */
+    hurt(bot, from, damage, cause, head = false) {
+      const { match } = this.ctx;
+      if (bot.dead > 0 || bot.safe > 0 || !match.mode || match.ending > 0) return;
+      bot.hp -= damage * match.harm;
+      bot.alert = { id: from, time: 4 };
+      bot.look = Math.min(bot.look, 0.1);
+      if (bot.hp <= 0) this.die(bot, from, cause, head);
+    }
+
+    die(bot, from, cause, head = false) {
+      const { match, net } = this.ctx;
+      if (bot.dead > 0) return;
+      this.leaveTurret(bot);
+      const p = bot.player;
+      this.tell(bot, { e: 'died', by: from || undefined, w: cause, n: head ? 1 : undefined, k: match.fling(from, p, cause), a: [...p.position.toArray(), p.yaw].map(round) });
+      this.credit(this.byId(from));
+      bot.deaths++;
+      bot.run = 0;
+      bot.dead = match.deathTime;
+      p.knock.set(0, 0, 0);
+      this.state(bot);
+    }
+
+    /** Treffer eines Bots auf einen Gegner. */
+    strike(bot, foe, damage, head, k, cause) {
+      const { match, net } = this.ctx;
+      if (match.mode === 'bomb') return;
+      if (match.rules.includes('i')) damage = 250;
+      if (foe.me) this.tell(bot, { e: 'hit', to: net.peer.id, d: damage * this.level.damage, w: cause, k, n: head ? 1 : undefined });
+      else {
+        if (k) match.knock(k, foe.bot.player);
+        this.hurt(foe.bot, bot.id, damage, cause, head);
+      }
+    }
+
+    /** Explosion eines Bots (Rail-Cannon, Artillerie). cover: Wände schützen. */
+    blast(bot, point, cfg, damage, cause, cover = false) {
+      const { match } = this.ctx;
+      for (const foe of this.enemies(bot)) {
+        const center = foe.at.clone().setY(foe.at.y + 1);
+        const distance = center.distanceTo(point);
+        if (distance > cfg.radius || (cover && this.nav.blocked(point, center))) continue;
+        const f = 1 - 0.6 * distance / cfg.radius;
+        const dir = center.sub(point).setY(0).normalize();
+        this.strike(bot, foe, damage * f, false, match.soften([dir.x * cfg.launchSpeed * f, cfg.launchLift * f, dir.z * cfg.launchSpeed * f]), cause);
+      }
+    }
+
+    // ---------- Schießen ----------
+    /** Trifft der Strahl den Körper? Liefert { t, head } oder null. */
+    bodyHit(origin, dir, foe) {
+      const ray = this.ray.ray;
+      ray.origin.copy(origin);
+      ray.direction.copy(dir);
+      const { x, y, z } = foe.at;
+      const top = y + foe.height;
+      const point = new THREE.Vector3();
+      const scale = this.ctx.match.rules.includes('b') ? 2.2 : 1;
+      if (ray.intersectSphere(new THREE.Sphere(new THREE.Vector3(x, top - 0.18, z), 0.23 * scale), point)) return { t: point.distanceTo(origin), head: true };
+      const body = new THREE.Box3(new THREE.Vector3(x - 0.36, y, z - 0.36), new THREE.Vector3(x + 0.36, top - 0.36, z + 0.36));
+      return ray.intersectBox(body, point) ? { t: point.distanceTo(origin), head: false } : null;
+    }
+
+    aimDir(bot, spread) {
+      const { yaw, pitch } = bot.player;
+      const y = yaw + rand(-spread, spread), p = pitch + rand(-spread, spread);
+      return new THREE.Vector3(-Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p));
+    }
+
+    /** Ein Schuss (oder eine Schrotladung) in Blickrichtung. */
+    shoot(bot, cfg, cause) {
+      const { world, match } = this.ctx;
+      const origin = bot.eye;
+      const forward = this.aimDir(bot, 0);
+      this.ray.set(origin, forward);
+      const solids = bot.turret ? world.solids.filter((o) => o.userData.turret !== bot.turret) : world.solids;
+      const wall = this.ray.intersectObjects(solids, false)[0];
+      const reach = wall ? wall.distance : 120;
+      const foes = this.enemies(bot);
+      const rays = cfg.pellets ? 8 : 1;
+      const sums = new Map();
+      let end = reach;
+      for (let i = 0; i < rays; i++) {
+        const dir = this.aimDir(bot, cfg.pellets ? cfg.spread.ads : (cfg.spread.ads ?? cfg.spread) * 1.5);
+        let best = null;
+        for (const foe of foes) {
+          const hit = this.bodyHit(origin, dir, foe);
+          if (hit && hit.t < reach && (!best || hit.t < best.t)) best = { ...hit, foe };
+        }
+        if (!best) continue;
+        if (rays === 1) end = best.t;
+        const fall = cfg.falloff ? clamp(1 - (best.t - cfg.falloff[0]) / (cfg.falloff[1] - cfg.falloff[0]), 0.1, 1) : 1;
+        const sum = sums.get(best.foe) || { damage: 0, count: 0, head: false };
+        sum.damage += cfg.damage * fall * (cfg.pellets ? cfg.pellets / rays : 1) * (best.head ? cfg.headMultiplier : 1);
+        sum.count++;
+        sum.head = sum.head || best.head;
+        sums.set(best.foe, sum);
+      }
+      const right = new THREE.Vector3(Math.cos(bot.player.yaw), 0, -Math.sin(bot.player.yaw));
+      const start = origin.clone().addScaledVector(forward, 0.8).addScaledVector(right, 0.16).setY(origin.y - 0.2 + forward.y * 0.8);
+      const stop = origin.clone().addScaledVector(forward, end);
+      this.tell(bot, { e: 'shot', a: [...start.toArray(), ...stop.toArray()].map(round), w: cause });
+      if (cfg.explosion) return this.blast(bot, stop, cfg.explosion, 120, cause);
+      for (const [foe, sum] of sums) {
+        const share = sum.count / rays;
+        const k = cfg.push && share > 0.2 ? match.soften([forward.x * cfg.push.speed * share, cfg.push.lift * share, forward.z * cfg.push.speed * share]) : undefined;
+        this.strike(bot, foe, sum.damage, sum.head, k, cause);
+      }
+    }
+
+    /** Auf das Ziel drehen und feuern, sobald es passt. */
+    fight(bot, dt) {
+      const foe = bot.target;
+      const p = bot.player;
+      const { level } = this;
+      const turret = bot.turret;
+      const cfg = turret ? FPS.CONFIG.turret : FPS.CONFIG.weapons[bot.weapon];
+      const eye = bot.eye;
+      bot.seen += dt;
+      bot.errTime -= dt;
+      if (bot.errTime <= 0) {
+        bot.errTime = rand(0.25, 0.5);
+        const size = level.error * (1 - 0.45 * clamp(bot.seen / 2.5, 0, 1)) * (1 + Math.min(1, p.speed / 12));
+        bot.errX = (rand(-1, 1) + rand(-1, 1)) * size;
+        bot.errY = (rand(-1, 1) + rand(-1, 1)) * size * 0.7;
+      }
+      // Zielpunkt: Brust; ist nur der Kopf zu sehen, eben der Kopf
+      const chest = new THREE.Vector3(foe.at.x, foe.at.y + foe.height * 0.62, foe.at.z);
+      const aim = bot.headOnly ? chest.setY(foe.at.y + foe.eye) : chest;
+      const dx = aim.x - eye.x, dy = aim.y - eye.y, dz = aim.z - eye.z;
+      const yaw = Math.atan2(-dx, -dz) + bot.errX;
+      const pitch = Math.atan2(dy, Math.hypot(dx, dz)) + bot.errY;
+      const off = this.turn(bot, yaw, pitch, dt, level.turn);
+
+      if (turret) {
+        bot.burst -= dt;
+        if (bot.burst < -0.7) bot.burst = rand(0.6, 1.5);
+        if (bot.burst > 0 && bot.seen > level.react && off < 0.06 && bot.cooldown <= 0) {
+          bot.cooldown = cfg.fireInterval;
+          this.shoot(bot, cfg, 'mg');
+        }
+        return;
+      }
+      if (bot.reload > 0 || this.ctx.match.mode === 'bomb') return;
+      if (bot.ammo <= 0) { bot.reload = cfg.reloadTime; return; }
+      const distance = Math.hypot(dx, dz);
+      if (cfg.falloff && distance > cfg.falloff[1] * 0.8) return;
+      bot.burst -= dt;
+      if (cfg.auto && bot.burst < -rand(0.15, 0.5)) bot.burst = distance > 40 ? 0.25 : rand(0.4, 1);
+      const steady = level.react + (bot.weapon === 'sniper' ? 0.55 : 0);
+      if (bot.seen < steady || off > 0.07 || bot.cooldown > 0 || (cfg.auto && bot.burst <= 0)) return;
+      bot.ammo--;
+      bot.cooldown = cfg.fireInterval * (cfg.auto ? 1.15 : bot.weapon === 'deagle' ? rand(1.4, 2.6) : rand(1.05, 1.4));
+      this.shoot(bot, cfg, bot.weapon);
+      p.pitch += (cfg.recoil.pitch || 0) * rand(0.2, 0.5);
+    }
+
+    /** Dreht den Bot höchstens rate rad/s weit, liefert den Restwinkel. */
+    turn(bot, yaw, pitch, dt, rate) {
+      const p = bot.player;
+      const dy = wrap(yaw - p.yaw), dp = pitch - p.pitch;
+      const ease = 1 - Math.exp(-rate * 1.6 * dt);
+      p.yaw += clamp(dy * ease, -rate * dt, rate * dt);
+      p.pitch = clamp(p.pitch + clamp(dp * ease, -rate * dt, rate * dt), -1.4, 1.4);
+      return Math.max(Math.abs(wrap(yaw - p.yaw)), Math.abs(pitch - p.pitch));
+    }
+
+    // ---------- Ziele und Wege ----------
+    /** Wohin als Nächstes? Setzt bot.goal = { at: Knoten, … }. */
+    choose(bot) {
+      const { match, turrets, artillery, world, player, net } = this.ctx;
+      const { nav } = this;
+      const p = bot.player.position;
+      const node = (v) => nav.near(v.x, v.y, v.z);
+      const foes = this.enemies(bot);
+      const nearest = foes.sort((a, b) => a.at.distanceTo(p) - b.at.distanceTo(p))[0];
+      if (match.mode === 'bomb') {
+        const { bomb } = match;
+        if (bomb && bomb.to === bot.id && nearest) return { at: node(nearest.at), hurry: 0.6 };
+        return { at: nav.random() };
+      }
+      if (bot.hp < 55) {   // verletzt: nächstes Medipack
+        const packs = match.packs.filter((k) => !k.power && k.mesh.visible).map((k) => k.mesh.position).sort((a, b) => a.distanceTo(p) - b.distanceTo(p));
+        if (packs[0] && packs[0].distanceTo(p) < 60) return { at: node(packs[0]) };
+      }
+      if (match.mode === 'koth') {
+        const z = match.zone.position, r = match.zone.scale.x * 0.6;
+        return { at: nav.near(z.x + rand(-r, r), z.y, z.z + rand(-r, r)), wait: rand(2, 6) };
+      }
+      if (world.posts.length) {   // Karte mit Stellungen: halten, vorrücken, MG oder Geschütz besetzen
+        const team = match.teams ? match.teamOf(bot.id) : Math.floor(rand(0, 2));
+        const south = team === 0 ? 1 : -1;
+        const dice = Math.random();
+        const taken = (kind, thing) => this.list.some((b) => b !== bot && b.goal && b.goal[kind] === thing);
+        if (dice < 0.2) {
+          const free = [...turrets.map.values()].filter((t) => t.fixed && !t.user && t.at[2] * south > 0 && !taken('turret', t));
+          if (free.length) { const t = pick(free); return { at: nav.near(t.at[0] + Math.sin(t.at[3]) * 1, t.at[1], t.at[2] + Math.cos(t.at[3]) * 1), turret: t, wait: rand(12, 25) }; }
+        }
+        if (dice < 0.3 && match.teams) {
+          const gun = artillery.guns.find((g) => g.at[2] * south > 0 && !taken('gun', g));
+          if (gun) return { at: nav.near(gun.seat.x, 0, gun.seat.z), gun, wait: 24, shells: 3 };
+        }
+        if (dice < 0.8) {
+          const front = world.posts.filter((s) => (dice < 0.62 ? s[4] === team && Math.abs(s[1]) < 40 : s[4] === 2 || s[4] !== team));
+          const near = front.filter((s) => Math.abs(s[0] - p.x) < 55);
+          const s = pick(near.length ? near : front);
+          return { at: nav.near(s[0], s[2], s[1]), face: s[4] === 2 ? (south > 0 ? 0 : Math.PI) : s[4] === team ? s[3] : s[3] + Math.PI, wait: rand(6, 14) };
+        }
+      }
+      if (nearest && Math.random() < 0.7) return { at: node(nearest.at.clone().add(new THREE.Vector3(rand(-6, 6), 0, rand(-6, 6)))), hurry: 3 };
+      return { at: nav.random(), wait: rand(0, 1.5) };
+    }
+
+    leaveTurret(bot) {
+      if (!bot.turret) return;
+      this.tell(bot, { e: 'mgu', to: bot.turret.owner, n: 0 });
+      bot.turret = null;
+      bot.player.seatEye = null;
+    }
+
+    /** Am Ziel angekommen: MG besetzen, schießen lassen oder Ausschau halten. */
+    arrive(bot, dt) {
+      const { goal } = bot;
+      const { artillery } = this.ctx;
+      bot.wait -= dt;
+      if (goal.turret && !bot.turret && !goal.turret.user) {
+        bot.turret = goal.turret;
+        bot.player.halt();
+        this.tell(bot, { e: 'mgu', to: goal.turret.owner, n: 1 });
+      }
+      if (goal.gun && goal.shells > 0 && bot.wait < goal.wait - 2) {
+        const foes = this.enemies(bot).filter((e) => e.at.distanceTo(goal.gun.seat) > FPS.CONFIG.artillery.minRange);
+        goal.wait = bot.wait;
+        if (bot.wait > 0 && foes.length && goal.gun.cooldown <= 0) {
+          const foe = pick(foes);
+          artillery.fire(goal.gun, new THREE.Vector3(foe.at.x + rand(-9, 9), 0, foe.at.z + rand(-9, 9)), bot);
+          goal.shells--;
+        }
+      }
+      const base = goal.turret ? goal.turret.at[3] : goal.gun ? goal.gun.at[3] : goal.face;
+      if (!bot.target && base !== undefined) this.turn(bot, base + Math.sin(bot.wait * 0.7) * 0.6, 0, dt, 1.6);
+      if (bot.wait <= 0) {
+        this.leaveTurret(bot);
+        bot.goal = null;
+      }
+    }
+
+    /** Ein Frame Leben: sehen, entscheiden, laufen, schießen. */
+    live(bot, dt) {
+      const { match } = this.ctx;
+      const { input } = bot;
+      const p = bot.player;
+      const real = match.real;
+      input.keys.clear();
+      input.pressed.clear();
+      input.walk.forward = input.walk.strafe = 0;
+      bot.safe -= dt;
+      bot.cooldown -= dt;
+      bot.strafe -= dt;
+      if (bot.alert && (bot.alert.time -= dt) <= 0) bot.alert = null;
+      if (bot.reload > 0 && (bot.reload -= dt) <= 0) bot.ammo = FPS.CONFIG.weapons[bot.weapon].magSize;
+      if ((bot.look -= dt) <= 0) { bot.look = rand(0.15, 0.25); this.observe(bot); }
+      if (bot.target && ((bot.target.me && match.dead > 0) || (bot.target.bot && bot.target.bot.dead > 0))) bot.target = bot.lost = null;
+      if (bot.target) {   // Körperhaltung des Ziels kann sich seit dem letzten Blick geändert haben
+        const body = bot.target.me ? this.ctx.player : bot.target.bot.player;
+        bot.target.height = body.height;
+        bot.target.eye = body.eye;
+      }
+
+      // Vom MG gerissen oder MG weg
+      if (bot.turret && (bot.turret.user !== bot.id || Math.hypot(p.knock.x, p.knock.z) > FPS.CONFIG.turret.throwOff)) { this.leaveTurret(bot); bot.goal = null; }
+      if (bot.turret) {
+        const [x, y, z] = bot.turret.at;
+        p.position.set(x + Math.sin(p.yaw) * 0.95, y, z + Math.cos(p.yaw) * 0.95);
+        p.seatEye = 1.58;
+        p.velocity.set(0, 0, 0);
+        if (bot.target) this.fight(bot, dt);
+        this.arrive(bot, dt);
+        return;
+      }
+
+      // Neues Ziel suchen. Pro Frame rechnet höchstens ein Bot einen Weg aus.
+      if (bot.goal && bot.goal.hurry !== undefined && (bot.goal.hurry -= dt) <= 0 && !bot.climbing) bot.goal = null;
+      if (bot.lost && (bot.lost.time -= dt) <= 0) bot.lost = null;
+      if (!bot.goal && !this.busy && p.onGround) {
+        this.busy = true;
+        const lost = !bot.target && bot.lost && !real;
+        bot.goal = lost ? { at: this.nav.near(bot.lost.at.x, bot.lost.at.y, bot.lost.at.z) } : this.choose(bot);
+        if (lost) bot.lost = null;
+        bot.path = this.nav.path(this.nav.near(p.position.x, p.position.y, p.position.z), bot.goal.at);
+        bot.step = 1;
+        bot.wait = bot.goal.wait || 0;
+        if (!bot.path) {
+          bot.goal = null;
+          if (++bot.stuck > 5) return this.spawn(bot);   // sitzt irgendwo fest
+        }
+      }
+
+      const target = bot.target;
+      const arrived = bot.goal && bot.path && bot.step >= bot.path.length;
+      let dir = null;
+      let sprint = !target;
+      bot.climbing = false;
+      if (arrived) this.arrive(bot, dt);
+      else if (bot.path && bot.goal) dir = this.follow(bot, input);
+
+      if (target && !bot.climbing && match.mode !== 'bomb') {
+        const d = target.at.distanceTo(p.position);
+        const close = bot.weapon === 'shotgun';
+        if (real) {
+          // Realistic: stehen bleiben und schießen, zum Nachladen ducken; nur die Shotgun muss ran
+          if (!close || d < 14) dir = null;
+          if (bot.reload > 0 || (bot.hp < 50 && bot.cooldown > 0.3)) input.keys.add('KeyC');
+        } else if (d < 45 && match.mode !== 'koth') {
+          if (bot.strafe <= 0) { bot.strafe = rand(0.4, 1.3); bot.side = Math.random() < 0.5 ? -1 : 1; }
+          const to = target.at.clone().sub(p.position).setY(0).normalize();
+          const want = close ? 5 : bot.weapon === 'sniper' ? 32 : 14;
+          const push = d > want * 1.4 ? 0.9 : d < want * 0.6 ? -0.7 : 0;
+          const move = new THREE.Vector3(to.x * push - to.z * bot.side, 0, to.z * push + to.x * bot.side).normalize();
+          if (this.safeStep(p.position, move)) {
+            dir = move;
+            if (p.onGround && Math.random() < dt * 0.7) input.pressed.add('Space');
+            if (Math.random() < dt * 0.35) input.pressed.add('KeyQ');
+          } else bot.side *= -1;
+        }
+      }
+
+      if (target) this.fight(bot, dt);
+      else if (dir) this.turn(bot, Math.atan2(-dir.x, -dir.z), 0, dt, bot.climbing ? 14 : 7);
+      else if (bot.alert && !arrived) {   // getroffen, aber niemand zu sehen: umdrehen
+        const from = bot.alert.id === this.ctx.net.peer.id ? this.ctx.player.position : this.byId(bot.alert.id)?.player.position;
+        if (from) this.turn(bot, Math.atan2(p.position.x - from.x, p.position.z - from.z), 0, dt, 6);
+      }
+
+      if (dir) {
+        const sin = Math.sin(p.yaw), cos = Math.cos(p.yaw);
+        input.walk.forward = -(sin * dir.x + cos * dir.z);
+        input.walk.strafe = cos * dir.x - sin * dir.z;
+        if (sprint) input.keys.add('ShiftLeft');
+      }
+      this.unstick(bot, dt, !!dir, input);
+      const cfg = FPS.CONFIG.weapons[bot.weapon];
+      p.update(dt, input, !!target && real, (cfg.moveSpeedFactor || 1) * (match.bomb && match.bomb.to === bot.id ? 1.2 : 1) * 0.92);
+    }
+
+    /** Ist ein Schritt in diese Richtung sicher (Boden auf ähnlicher Höhe)? */
+    safeStep(at, dir) {
+      const { nav } = this;
+      const i = Math.floor(at.x + dir.x * 1.6 + nav.half), j = Math.floor(at.z + dir.z * 1.6 + nav.half);
+      return i >= 0 && j >= 0 && i < nav.size && j < nav.size && nav.level(j * nav.size + i, at.y, 1.2) >= 0;
+    }
+
+    /** Richtung zum nächsten Wegpunkt; springt und klettert, wo es hoch geht. */
+    follow(bot, input) {
+      const p = bot.player;
+      let point = bot.path[bot.step];
+      let dx = point.x - p.position.x, dz = point.z - p.position.z;
+      while (Math.hypot(dx, dz) < 0.5 && point.y - p.position.y < 0.5) {
+        if (++bot.step >= bot.path.length) return null;
+        point = bot.path[bot.step];
+        dx = point.x - p.position.x;
+        dz = point.z - p.position.z;
+      }
+      const d = Math.hypot(dx, dz) || 1;
+      if (point.y - p.position.y > 0.5) {
+        bot.climbing = true;
+        // erst zur Kante schauen, dann springen; hochziehen passiert mit W von selbst
+        const facing = Math.abs(wrap(Math.atan2(-dx, -dz) - p.yaw));
+        this.turn(bot, Math.atan2(-dx, -dz), 0, 1 / 60, 14);
+        if (facing < 0.5 && p.onGround && d < 1.4) input.pressed.add('Space');
+      }
+      return new THREE.Vector3(dx / d, 0, dz / d);
+    }
+
+    /** Kommt der Bot nicht voran: springen, neuer Weg, zuletzt neu aufstellen. */
+    unstick(bot, dt, moving, input) {
+      bot.stuckTime += dt;
+      if (bot.stuckTime < 1.2) return;
+      const p = bot.player.position;
+      const still = moving && bot.stuckAt && bot.stuckAt.distanceTo(p) < 0.5;
+      bot.stuckTime = 0;
+      bot.stuckAt = p.clone();
+      bot.stuck = still ? bot.stuck + 1 : 0;
+      if (!still) return;
+      input.pressed.add('Space');
+      bot.goal = null;
+      if (bot.stuck > 5) this.spawn(bot);
+    }
+
+    /** Medipacks, Zone und Bombe: alles, wofür man nur irgendwo stehen muss. */
+    touch(bot, dt) {
+      const { match, net, player } = this.ctx;
+      const p = bot.player.position;
+      if (bot.hp < 100) {
+        for (const pack of match.packs) {
+          const m = pack.mesh.position;
+          if (pack.power || pack.timer > 0 || Math.hypot(p.x - m.x, p.z - m.z) > 1.3 || Math.abs(p.y + 0.8 - m.y) > 1.5) continue;
+          match.usePack(pack);
+          bot.hp = Math.min(100, bot.hp + 50);
+        }
+      }
+      if (match.mode === 'koth') {
+        const z = match.zone.position;
+        if (Math.hypot(p.x - z.x, p.z - z.z) < match.zone.scale.x && p.y > z.y - 0.6) bot.zoneTime += dt;
+        bot.score = Math.floor(bot.zoneTime);
+      }
+      const { bomb } = match;
+      if (match.mode === 'bomb' && bomb && bomb.to === bot.id && bomb.held > 0.7) {
+        const foe = this.enemies(bot).find((e) => e.at.distanceTo(p) < 1.7);
+        if (foe) match.passBomb(bot.id, foe.id);
+      }
+    }
+
+    update(dt) {
+      if (!this.local) {
+        if (this.list.length) this.clear();
+        return;
+      }
+      const { match } = this.ctx;
+      this.busy = false;
+      const running = match.mode && !(match.ending > 0) && this.nav;
+      // reihum anfangen, damit nicht immer derselbe Bot zuerst einen Weg bekommt
+      this.turnOf = ((this.turnOf || 0) + 1) % Math.max(1, this.list.length);
+      this.list.forEach((_, i) => {
+        const bot = this.list[(i + this.turnOf) % this.list.length];
+        if (running) {
+          if (bot.dead > 0) {
+            if ((bot.dead -= dt) <= 0) this.spawn(bot);
+          } else {
+            this.live(bot, dt);
+            this.touch(bot, dt);
+          }
+        }
+        if ((bot.send -= dt) <= 0) {
+          bot.send = SEND;
+          this.state(bot);
+        }
+      });
+    }
+  }
+
+  FPS.BOT_LEVELS = LEVELS;
+  FPS.MAX_BOTS = NAMES.length;
+  FPS.Bots = Bots;
+})();

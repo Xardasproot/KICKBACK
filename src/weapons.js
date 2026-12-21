@@ -104,6 +104,7 @@
       value += w.bloom * (1 - this.ads * 0.5);
       value += s.move * clamp(player.speed / FPS.CONFIG.player.speed, 0, 1) * (1 - this.ads * 0.7);
       if (!player.onGround) value += s.air;
+      if (FPS.realistic) value += FPS.CONFIG.realism.hipSpread * (1 - this.ads);
       return value;
     }
 

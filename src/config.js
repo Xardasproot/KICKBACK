@@ -107,6 +107,31 @@ FPS.CONFIG = {
     }
   },
 
+  // Modus REALISTIC: diese Werte ersetzen im Match die gleichnamigen unter player. 0 / Infinity = abgeschaltet.
+  realistic: {
+    speed: 3.4,
+    jumpVelocity: 5.2,
+    wallrun: { maxTime: 0 },
+    move: {
+      sprint: 5.6,
+      bhopGrace: 0,
+      overspeedGrip: 10,
+      speedFov: 0,
+      airJumps: 0,
+      air: { cap: 0.4, accel: 10, grip: 1.5, turn: 0.2 },
+      slide: { minSpeed: Infinity },
+      dash: { charges: 0 },
+      slam: { minAirTime: Infinity },
+      hook: { range: 0 },
+      kick: { wallJump: 0 },       // der Tritt bleibt als Nahkampf
+      mantle: { time: 0.6, exitSpeed: 2 }
+    }
+  },
+  realism: { damage: 1.7, push: 0.15, hipSpread: 0.03, deathTime: 5 },   // mehr Schaden, kaum Wegschleudern, ungenau aus der Hüfte
+
+  // Geschütze auf der Map FRONTLINE (F): Ziel von oben wählen, Granate fliegt ein paar Sekunden.
+  artillery: { radius: 9, damage: 240, flight: 2.6, reload: 7, spread: 2.5, minRange: 45, reach: 3, launchSpeed: 20, launchLift: 16, shockwaveTime: 0.6, debris: 110 },
+
   camera: { fov: 78, viewFov: 58 },
 
   // Killstreak: nach so vielen Abschüssen lässt sich mit G das Gunship rufen.

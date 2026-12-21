@@ -23,6 +23,7 @@
     <div id="bomb-alert" class="hidden"></div>
     <div id="power" class="hidden"></div>
     <div id="mg" class="hidden"><span></span><div class="bar"><b></b></div></div>
+    <div id="arty" class="hidden"></div>
     <div id="scope"><div class="scope-blur"></div></div>
     <div id="crosshair">
       <i class="ch top"></i><i class="ch bottom"></i><i class="ch left"></i><i class="ch right"></i><i class="ch-dot"></i>
@@ -70,6 +71,7 @@
         <div class="field">MAP <small>(in a room, the host's map is used)</small><div id="maps" class="maps" role="radiogroup" aria-label="Map"></div><small id="map-info"></small></div>
         <div class="field">YOUR LOOK<div class="look"><select id="hat" aria-label="Hat"></select><div id="colors" role="radiogroup" aria-label="Color"></div></div></div>
         <button class="big" data-mode="solo">SOLO</button>
+        <button class="big" data-mode="bots">SOLO VS BOTS</button>
         <button class="big alt" data-mode="host">CREATE ROOM</button>
         <div class="join">
           <input id="room-code" maxlength="5" autocomplete="off" spellcheck="false" placeholder="CODE" aria-label="Room code">
@@ -85,12 +87,13 @@
       <p class="sub" id="lobby-info"></p>
       <div class="home-box">
         <div class="field">PLAYERS<ul id="lobby-players"></ul></div>
+        <div id="bot-field" class="field hidden">BOTS<div class="rules"><label>Number <input id="bot-count" type="range" min="1" value="5"> <b id="bot-number">5</b></label><label>Difficulty <select id="bot-level"></select></label></div></div>
         <div class="field">MAP <small>(the host picks)</small><div id="lobby-maps" class="maps" role="radiogroup" aria-label="Map"></div></div>
         <div class="field">MODE <small>(the host picks)</small><div id="modes" class="maps" role="radiogroup" aria-label="Game mode"></div><small id="mode-info"></small></div>
         <div class="field">PARTY RULES<div id="rules" class="rules"></div></div>
         <button id="lobby-start" class="big">START MATCH</button>
         <button id="lobby-free" class="big alt">FREE ROAM</button>
-        <button id="lobby-leave" class="link">← Leave room</button>
+        <button id="lobby-leave" class="link">← Leave</button>
       </div>
     </div>
 
@@ -166,7 +169,7 @@
       <p id="menu-hint"></p>
       <button id="back" class="link">← Back</button>
       <button class="link" data-open-settings>⚙ Settings</button>
-      <p class="keys"><b>WASD</b> Move · <b>Mouse</b> Aim · <b>Shift</b> Sprint · <b>Space</b> Jump, in the air double jump (on walls: wallrun) · <b>C</b> Slide / Crouch, in the air Slam · <b>Q</b> Dash · <b>E</b> Grappling hook · <b>V</b> Kick · <b>LMB</b> Fire (Supernova / Ragnarök: hold) · <b>RMB</b> Zoom · <b>R</b> Reload · <b>1/2/Wheel</b> Swap to the Deagle and back · <b>X</b> Missile (6 kills) · <b>B</b> Heavy MG (8 kills) · <b>F</b> Use an MG · <b>G</b> Gunship (10 kills) · <b>T</b> Honk · <b>Enter</b> Chat (multiplayer) · <b>TAB/ESC</b> Menu</p>
+      <p class="keys"><b>WASD</b> Move · <b>Mouse</b> Aim · <b>Shift</b> Sprint · <b>Space</b> Jump, in the air double jump (on walls: wallrun) · <b>C</b> Slide / Crouch, in the air Slam · <b>Q</b> Dash · <b>E</b> Grappling hook · <b>V</b> Kick · <b>LMB</b> Fire (Supernova / Ragnarök: hold) · <b>RMB</b> Zoom · <b>R</b> Reload · <b>1/2/Wheel</b> Swap to the Deagle and back · <b>X</b> Missile (6 kills) · <b>B</b> Heavy MG (8 kills) · <b>F</b> Use an MG / artillery · <b>G</b> Gunship (10 kills) · <b>T</b> Honk · <b>Enter</b> Chat (multiplayer) · <b>TAB/ESC</b> Menu</p>
     </div>
   </div>
 
@@ -179,8 +182,8 @@
     // Klassische Skripte statt ES-Module, damit ein Doppelklick auf index.html genügt.
     const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
     const FILES = [
-      'config', 'util', 'audio', 'input', 'glass', 'figure', 'world', 'maps', 'effects', 'viewmodels', 'scope-optic', 'shotgun', 'deagle', 'rail-cannon', 'supernova', 'ragnarok', 'attachments', 'explosion', 'singularity', 'orbital', 'gunship', 'missile', 'turret',
-      'camera-rig', 'player', 'weapons', 'targets', 'hud', 'net', 'match', 'gadgets', 'chat', 'menu', 'game'
+      'config', 'util', 'audio', 'input', 'glass', 'figure', 'ragdoll', 'world', 'frontline', 'maps', 'effects', 'viewmodels', 'scope-optic', 'shotgun', 'deagle', 'rail-cannon', 'supernova', 'ragnarok', 'attachments', 'explosion', 'singularity', 'orbital', 'gunship', 'missile', 'turret',
+      'camera-rig', 'player', 'weapons', 'targets', 'hud', 'net', 'match', 'gadgets', 'artillery', 'nav', 'bots', 'chat', 'menu', 'game'
     ];
 
     const showError = (message) => {

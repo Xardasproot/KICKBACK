@@ -425,6 +425,20 @@
       build: buildOverdrive,
       targets: {}
     },
+    frontline: {
+      name: 'FRONTLINE',
+      info: 'Made for REALISTIC: huge (240 × 240 m) battlefield with trenches, bunkers, craters, two ruined villages, fixed MGs and artillery.',
+      half: 120,
+      sky: 0xa7aeac,
+      fog: [45, 210],
+      sides: true,   // Teams starten auf festen Seiten: gerade Startpunkte = Rot (Süden), ungerade = Blau
+      low: 1.2,      // darunter liegt man im Graben: Bots gehen lieber dort entlang
+      spawns: [[0, 96, 0], [0, -96, Math.PI], [40, 96, 0], [-40, -96, Math.PI], [-40, 96, 0], [40, -96, Math.PI]],
+      zone: [0, 0, 0.4, 4],
+      packs: [[0, 63], [0, -63], [64, 0], [-64, 0], [92, 12, 1.6], [-92, -12, 1.6], [-61, 92], [61, -92]],
+      build: (w) => FPS.frontline.build(w),
+      targets: {}
+    },
     test: {
       name: 'TEST PLACE',
       info: 'Shooting range and movement course.',

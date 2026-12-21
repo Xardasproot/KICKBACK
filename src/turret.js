@@ -71,6 +71,12 @@
       this.bar = this.box.querySelector('b');
     }
 
+    /** Neue Map oder neues Match: alles weg, die festen MGs der Map kommen neu hin (bei allen dieselben). */
+    reset() {
+      this.clear();
+      this.ctx.world.mgs.forEach((at, i) => { this.put(`map${i}`, at, Infinity).fixed = true; });
+    }
+
     get me() {
       return this.ctx.net.peer ? this.ctx.net.peer.id : 'me';
     }
@@ -325,12 +331,18 @@
         t.time -= dt;
         t.since += dt;
         t.seen += dt;
-        if (t.time <= 0 || (!t.mine && t.seen > LOST)) {
+        if (t.time <= 0 || (!t.mine && !t.fixed && t.seen > LOST)) {
           this.ctx.dust(t.root.position.clone().setY(t.at[1] + 1));
           this.remove(t);
           continue;
         }
-        if (t.mine && (t.sync -= dt) <= 0) this.share(t);
+        if ((t.sync -= dt) <= 0) {
+          if (t.mine) this.share(t);
+          else if (t.fixed && this.mounted === t) {   // hat keinen Besitzer: wer dransteht, sagt es immer wieder
+            t.sync = SYNC;
+            net.event({ e: 'mgu', to: t.owner, n: 1 });
+          }
+        }
         const remote = t.user && t.user !== this.me ? net.remotes.get(t.user) : null;
         if (t.user && t.user !== this.me && !remote) t.user = null;   // Schütze hat den Raum verlassen
         if (remote) t.head.rotation.set(remote.pitch || 0, remote.group.rotation.y, 0);
@@ -349,7 +361,7 @@
     show() {
       const t = this.mounted;
       const near = !t && !this.placing && this.map.size ? this.near() : null;
-      const text = t ? `${t.jam > 0 ? 'OVERHEATED' : 'HEAVY MG'} · ${Math.ceil(t.time)}s · F LEAVE`
+      const text = t ? `${t.jam > 0 ? 'OVERHEATED' : 'HEAVY MG'} · ${t.fixed ? '' : `${Math.ceil(t.time)}s · `}F LEAVE`
         : this.placing ? 'LMB PLACE MG · RMB CANCEL'
         : near ? (near.user ? 'MG IN USE' : 'F USE MG') : '';
       if (text !== this.shown) {

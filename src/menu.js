@@ -36,7 +36,7 @@
   console.assert(loadSetting({ id: '__test', value: 7 }) === 7, 'loadSetting default');
 
   class Menu {
-    constructor({ net, sound, onSelect, onStart, onMap, onMatch, onFit }) {
+    constructor({ net, sound, onSelect, onStart, onMap, onMatch, onFit, onBots }) {
       this.net = net;
       net.onChange = () => this.info();
       this.root = document.getElementById('menu');
@@ -90,7 +90,11 @@
         button.setAttribute('role', 'radio');
         button.dataset.mode = id;
         button.textContent = mode.name;
-        button.addEventListener('click', () => { this.net.gameMode = id; this.info(); });
+        button.addEventListener('click', () => {
+          this.net.gameMode = id;
+          if (id === 'real' && !this.running) this.pickMap('frontline', false);   // dafür ist die Map gebaut, andere bleiben wählbar
+          this.info();
+        });
         document.getElementById('modes').appendChild(button);
         return button;
       });
@@ -107,6 +111,18 @@
         document.getElementById('rules').appendChild(label);
         return box;
       });
+      // Einzelspieler: Anzahl und Stärke der Bots
+      this.botField = document.getElementById('bot-field');
+      this.botCount = document.getElementById('bot-count');
+      this.botCount.max = FPS.MAX_BOTS;
+      this.botLevel = document.getElementById('bot-level');
+      for (const [id, level] of Object.entries(FPS.BOT_LEVELS)) this.botLevel.add(new Option(level.name, id, id === 'normal', id === 'normal'));
+      this.setBots = () => {
+        document.getElementById('bot-number').textContent = this.botCount.value;
+        onBots(Number(this.botCount.value), this.botLevel.value);
+      };
+      this.botCount.addEventListener('input', this.setBots);
+      for (const el of [this.botCount, this.botLevel]) el.addEventListener('change', () => { this.setBots(); el.blur(); });
       this.lobbyStart.addEventListener('click', () => onMatch(this.net.gameMode));
       document.getElementById('lobby-free').addEventListener('click', () => this.screen('loadout'));
       document.getElementById('lobby-leave').addEventListener('click', () => {
@@ -260,7 +276,8 @@
         }
       }
       this.session = { mode, name, room };
-      if (mode !== 'solo') {
+      if (mode === 'bots') this.net.startLocal(name);
+      else if (mode !== 'solo') {
         this.busy = true;
         this.homeHint.textContent = 'Connecting …';
         try {
@@ -274,6 +291,7 @@
         }
       }
       this.onMap(this.map);   // neu laden: Spawnpunkt hängt davon ab, ob man Host oder Gast ist
+      if (mode === 'bots') this.setBots();
       this.screen(mode === 'solo' ? 'loadout' : 'lobby');
       this.info();
     }
@@ -285,11 +303,16 @@
       const map = FPS.MAPS[this.map].name;
       this.sessionInfo.textContent = mode === 'solo'
         ? `${name} · SOLO · ${map} – pick your weapon.`
+        : mode === 'bots' ? `${name} · VS ${this.net.count - 1} BOTS · ${map} – pick your weapon.`
         : `${name} · ROOM ${room}${mode === 'host' ? ' (Host – share the code)' : ''} · ${map} · ${this.net.count} ${this.net.count === 1 ? 'player' : 'players'}${error}`;
       if (mode === 'solo') return void this.mapButtons.forEach((b) => { b.disabled = false; });
 
-      const host = mode === 'host';
-      this.lobbyInfo.textContent = `ROOM ${room}${host ? ' – share the code' : ''} · ${map}${error}`;
+      const local = mode === 'bots';
+      const host = mode === 'host' || local;
+      this.botField.classList.toggle('hidden', !local);
+      this.botCount.disabled = this.botLevel.disabled = !!this.running;
+      document.getElementById('lobby-free').classList.toggle('hidden', local);
+      this.lobbyInfo.textContent = local ? `SOLO VS BOTS · ${map}` : `ROOM ${room}${host ? ' – share the code' : ''} · ${map}${error}`;
       this.lobbyPlayers.replaceChildren(...[`${name} (you)`, ...[...this.net.remotes.values()].map((r) => r.name)].map((text) => {
         const li = document.createElement('li');
         li.textContent = text;
@@ -304,16 +327,16 @@
         box.checked = this.net.rules.includes(box.dataset.rule);
         box.disabled = !host;
       }
-      this.modeInfo.textContent =FPS.MODES[this.net.gameMode].info + (host ? '' : ' · Waiting for the host to start …');
+      this.modeInfo.textContent = FPS.MODES[this.net.gameMode].info + (host ? '' : ' · Waiting for the host to start …');
       this.lobbyStart.classList.toggle('hidden', !host);
     }
 
-    /** Match läuft (oder nicht mehr): Super-Waffen sperren, aus der Lobby direkt zur Waffenwahl. */
-    setMatch(running) {
+    /** Match läuft (oder nicht mehr): verbotene Waffen sperren (allowed), aus der Lobby direkt zur Waffenwahl. */
+    setMatch(running, allowed = () => true) {
       this.running = running;
       this.info();
-      for (const card of this.cards) card.disabled = running && !FPS.MATCH_WEAPONS.includes(card.dataset.weapon);
-      if (running && !FPS.MATCH_WEAPONS.includes(this.selected)) {
+      for (const card of this.cards) card.disabled = !allowed(card.dataset.weapon);
+      if (this.selected && !allowed(this.selected)) {
         this.selected = null;
         this.cards.forEach((c) => c.classList.remove('selected'));
         this.startButton.disabled = true;

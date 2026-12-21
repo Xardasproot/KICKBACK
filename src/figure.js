@@ -54,6 +54,7 @@
     /** color: Farbe (Hex). dummy: Übungsgegner ohne Waffe und Rucksack, mit Zielscheibe auf der Brust. */
     constructor(color, { dummy = false } = {}) {
       this.root = new THREE.Group();
+      this.dummy = dummy;
       this.tint = [];    // Teile in Spielerfarbe
       this.glow = [];    // leuchtende Teile (Visier, Düsen)
       this.phase = 0;
@@ -157,6 +158,7 @@
 
     setGun(id) {
       this.clear(this.gun);
+      this.gunId = id;
       this.gun = joint(this.aim, 0.16, -0.12, -0.34);
       for (const [w, h, l, x, y, z, color, lit] of GUNS[id]) add(this.gun, B(w, h, l), flat(color, lit ? { emissive: color, emissiveIntensity: 0.9 } : undefined), x, y, z);
       // beide Hände an die Waffe
@@ -168,6 +170,7 @@
 
     setHat(id) {
       this.clear(this.hat);
+      this.hatId = id;
       this.hat = joint(this.hatSlot, 0, 0, 0);
       for (const [geometry, color, x, y, z, rx = 0, ry = 0, rz = 0, emissive] of HATS[id].build()) add(this.hat, geometry, flat(color, emissive ? { emissive } : undefined), x, y, z, rx, ry, rz);
       this.hatSpin = HATS[id].spin || 0;

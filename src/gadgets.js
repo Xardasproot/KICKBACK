@@ -68,7 +68,7 @@
     control(dt, input) {
       const { player, net, sound } = this.ctx;
       if (input.pressed.has('KeyV') && this.kickCooldown <= 0) this.kick();
-      if (input.pressed.has('KeyE')) {
+      if (input.pressed.has('KeyE') && FPS.CONFIG.player.move.hook.range) {
         if (player.hook) player.hook = null;
         else if (this.hookCooldown <= 0) this.hook();
         else sound.empty();
@@ -120,7 +120,7 @@
       }
       // Kein Gegner: in der Luft von der Wand abstoßen
       const hit = this.cast(2.4, world.solids);
-      if (!hit || player.onGround) return;
+      if (!hit || player.onGround || !cfg.wallJump) return;
       const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
       if (Math.abs(n.y) > 0.7) return;
       const into = Math.min(0, player.velocity.x * n.x + player.velocity.z * n.z);

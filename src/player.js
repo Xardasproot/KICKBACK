@@ -274,6 +274,7 @@
 
     updateWall(dt, input, forwardKey, fx, fz) {
       const wr = FPS.CONFIG.player.wallrun;
+      if (!wr.maxTime) return;   // REALISTIC
       this.wallCooldown = Math.max(0, this.wallCooldown - dt);
       this.wallJumpTimer = Math.max(0, this.wallJumpTimer - dt);
       this.wallLock = Math.max(0, this.wallLock - dt);
@@ -428,8 +429,9 @@
     update(dt, input, aiming, speedFactor = 1) {
       const cfg = FPS.CONFIG.player;
       const mv = cfg.move;
-      const forward = (input.down('KeyW') ? 1 : 0) - (input.down('KeyS') ? 1 : 0);
-      const strafe = (input.down('KeyD') ? 1 : 0) - (input.down('KeyA') ? 1 : 0);
+      // Bots geben die Laufrichtung stufenlos vor (input.walk), Spieler über die Tasten
+      const forward = input.walk ? input.walk.forward : (input.down('KeyW') ? 1 : 0) - (input.down('KeyS') ? 1 : 0);
+      const strafe = input.walk ? input.walk.strafe : (input.down('KeyD') ? 1 : 0) - (input.down('KeyA') ? 1 : 0);
       const moving = forward !== 0 || strafe !== 0;
       const length = Math.hypot(forward, strafe) || 1;
       const crouchKey = input.down('KeyC');
