@@ -132,6 +132,28 @@ FPS.CONFIG = {
   // Geschütze auf der Map FRONTLINE (F): Ziel von oben wählen, Granate fliegt ein paar Sekunden.
   artillery: { radius: 9, damage: 240, flight: 2.6, reload: 7, spread: 2.5, minRange: 45, reach: 3, launchSpeed: 20, launchLift: 16, shockwaveTime: 0.6, debris: 110 },
 
+  // Modus CONQUEST. captureTime: Sekunden von neutral bis erobert (allein), bleedTime: Takt, in dem das schwächere Team Tickets verliert.
+  conquest: { tickets: 120, captureTime: 9, maxCrew: 3, bleedTime: 5 },
+  // Unterstützung in REALISTIC und CONQUEST: Kosten in Punkten (Kill 1, Flagge 2, Fahrzeug 2), dazu Granaten pro Leben. boing: Sekunden zwischen zwei Schleudergranaten.
+  support: { recon: 2, barrage: 4, strike: 6, max: 9, reconTime: 25, shells: 10, spotTime: 7, frags: 2, smokes: 1, boing: 5 },
+
+  // Geschosse mit Flugbahn. vehicle: Schaden an Fahrzeugen, cover: Wände schützen, soft: bricht keine Mauern, jump: Schub für den Schützen selbst (m/s)
+  projectiles: {
+    shell:  { speed: 120, gravity: 5, radius: 6, damage: 130, vehicle: 330, life: 5, launchSpeed: 20, launchLift: 11, shockwaveTime: 0.45, debris: 70, cover: true },
+    rocket: { speed: 58, gravity: 2.5, radius: 5.5, damage: 120, vehicle: 360, life: 6, trail: true, launchSpeed: 26, launchLift: 15, shockwaveTime: 0.45, debris: 60, jump: 27 },
+    frag:   { speed: 19, gravity: 15, radius: 7, damage: 130, vehicle: 60, fuse: 3, launchSpeed: 16, launchLift: 9, shockwaveTime: 0.4, debris: 45, cover: true, soft: true },
+    smoke:  { speed: 17, gravity: 15, radius: 0, damage: 0, fuse: 2 },
+    boing:  { speed: 22, gravity: 14, radius: 8, damage: 5, vehicle: 0, fuse: 1.1, launchSpeed: 42, launchLift: 26, soft: true, jump: 34 }
+  },
+
+  // Fahrzeuge (nur auf Maps, die welche aufstellen). turn: rad/s, climb: steilster Hang, turret: Drehtempo des Turms, repair: HP pro Sekunde ohne Beschuss
+  vehicles: {
+    abandon: 45,           // Sekunden, nach denen ein herrenloses Fahrzeug ersetzt wird
+    mg: { damage: 24, headMultiplier: 1.5, fireInterval: 0.09, spread: 0.007 },
+    tank: { name: 'TANK', hp: 1000, speed: 11, reverse: 6, accel: 7, brake: 16, turn: 0.95, pivot: true, climb: 0.85, width: 3.4, length: 6.2, height: 2.6, turret: 1.25, reload: 3.2, respawn: 25, repair: 12, crush: true, bullet: 0 },
+    jeep: { name: 'JEEP', hp: 320, speed: 23, reverse: 9, accel: 11, brake: 24, turn: 1.7, pivot: false, climb: 0.8, width: 1.9, length: 4.1, height: 1.7, turret: 3, respawn: 15, repair: 10, crush: false, bullet: 0.35 }
+  },
+
   camera: { fov: 78, viewFov: 58, shake: 1 },   // shake: Faktor aus dem Settings-Menü
 
   // Killstreak: nach so vielen Abschüssen lässt sich mit G das Gunship rufen.
@@ -210,6 +232,43 @@ FPS.CONFIG = {
       spread: { base: 0.014, ads: 0.0012, perShot: 0.035, max: 0.1, recover: 0.24, move: 0.015, air: 0.03 },
       recoil: { pitch: 0.085, yaw: 0.022, escalation: 0, maxHeat: 0, permanent: 0.15, recover: 7, shake: 0.55, fovKick: 7, roll: 0.035, knockback: 1.5 },
       viewKick: { back: 0.13, up: 0.03, rise: 0.5, roll: 0.12, side: 0.02 }
+    },
+
+    lmg: {
+      id: 'lmg',
+      name: 'LMG',
+      auto: true,
+      magSize: 100,
+      fireInterval: 0.082,
+      reloadTime: 4.4,
+      damage: 24,
+      headMultiplier: 1.7,
+      adsFov: 54,
+      adsTime: 0.34,
+      moveSpeedFactor: 0.84,
+      spread: { base: 0.026, ads: 0.0035, perShot: 0.006, max: 0.075, recover: 0.15, move: 0.03, air: 0.06 },
+      recoil: { pitch: 0.013, yaw: 0.013, escalation: 0.05, maxHeat: 18, permanent: 0.3, recover: 6, shake: 0.4, fovKick: 3.5, roll: 0.018, knockback: 0.5 },
+      viewKick: { back: 0.07, up: 0.012, rise: 0.1, roll: 0.06, side: 0.02 }
+    },
+
+    // Verschießt ein Geschoss (projectiles.rocket); damage ist nur der Vergleichswert im Menü.
+    rocket: {
+      id: 'rocket',
+      name: 'ROCKET LAUNCHER',
+      auto: false,
+      magSize: 1,
+      fireInterval: 0.3,
+      reloadTime: 2.5,
+      autoReloadDelay: 0.35,
+      projectile: 'rocket',
+      damage: 120,
+      headMultiplier: 1,
+      adsFov: 46,
+      adsTime: 0.3,
+      moveSpeedFactor: 0.88,
+      spread: { base: 0.012, ads: 0.0015, perShot: 0, max: 0.05, recover: 0.3, move: 0.02, air: 0.02 },
+      recoil: { pitch: 0.07, yaw: 0.02, escalation: 0, maxHeat: 0, permanent: 0.2, recover: 6, shake: 0.9, fovKick: 9, roll: 0.03, knockback: 2 },
+      viewKick: { back: 0.2, up: 0.03, rise: 0.4, roll: 0.1, side: 0.02 }
     },
 
     // Vier Läufe, zwei pro Schuss: vernichtend auf kurze Distanz, darüber fast wirkungslos.

@@ -225,11 +225,11 @@
       this.kickRoll.kick(rand(-kick.roll, kick.roll) * calm * grow, kick.roll * 2);
       this.kickSide.kick(rand(-kick.side, kick.side) * calm * grow, kick.side * 3);
 
-      const flashSize = { ar15: 1.1, deagle: 2, shotgun: 3, sniper: 2.1, rail: 4, nova: 8, ragnarok: 9 }[cfg.id];
+      const flashSize = { ar15: 1.1, lmg: 1.5, rocket: 3.2, deagle: 2, shotgun: 3, sniper: 2.1, rail: 4, nova: 8, ragnarok: 9 }[cfg.id];
       this.fx.flash.trigger(flashSize * (cfg.quiet ? 0.3 : 1), { rail: 0x6fe6ff, nova: 0xc9a8ff, ragnarok: 0xff4a2a }[cfg.id]);
       this.sound.shot(cfg.id, cfg.quiet);
 
-      if (cfg.id === 'ar15') this.eject(w, 0xf2b134, 0.018);
+      if (cfg.id === 'ar15' || cfg.id === 'lmg') this.eject(w, 0xf2b134, 0.018);
       if (cfg.id === 'deagle') this.eject(w, 0xf2b134, 0.026);
       if (cfg.id === 'sniper') w.cycling = { step: 0 };
     }

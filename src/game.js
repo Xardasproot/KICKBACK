@@ -162,6 +162,7 @@
   const mgReady = () => !mgUsed && streak >= FPS.CONFIG.turret.kills;
   /** Alle Killstreaks untereinander; läuft jeden Frame, weil sich der Wallhack-Stand auch beim Tod ändert. */
   function showStreak() {
+    if (match.real) return hud.setStreak(0, 1, tactics.text);
     const wallhack = !match.mode ? 'MULTIPLAYER'
       : match.xray > 0 ? `ON ${Math.ceil(match.xray)}s` : `${match.streak % 3} / 3`;
     const rocket = missileUsed ? 'USED' : missileReady() ? `READY – ${FPS.keys.name('KeyX')}` : `${streak} / ${FPS.Missile.KILLS}`;
@@ -180,6 +181,7 @@
   /** Gunship oder Rakete rufen und, solange sie fliegen, statt des Spielers steuern. Liefert true, wenn eins fliegt. */
   function gunshipFrame(dt, realDt) {
     showStreak();
+    if (match.real) return false;   // ernste Modi: G und X gehören den Granaten
     if (input.pressed.has('KeyG') && !missile.active) {
       if (gunship.active) {
         gunship.exit();
@@ -229,7 +231,9 @@
 
     rig.addShot(cfg.recoil, scale * (1 - weapons.ads * (cfg.id === 'ar15' ? 0.25 : 0.1)), heat);
 
-    if (cfg.orbital) {
+    if (cfg.projectile) {
+      projectiles.fire(cfg.projectile, origin.clone().addScaledVector(direction, 0.35), direction.clone().multiplyScalar(FPS.CONFIG.projectiles[cfg.projectile].speed), 'me');
+    } else if (cfg.orbital) {
       // RAGNARÖK: Uplink in den Himmel, die Lanze kommt am markierten Punkt herunter.
       orbital.fire(origin, aimPoint(), cfg.orbital, weapon.power);
     } else if (cfg.singularity) {
@@ -245,7 +249,7 @@
     }
 
     // Mitspieler sehen die Leuchtspur (Super-Waffen zeigen dort nur den Strahl).
-    net.event({ e: 'shot', a: [...start.toArray(), ...end.toArray()].map((v) => Math.round(v * 100) / 100), w: cfg.id, p: Math.round(weapon.power * 100) / 100 || 1, n: cfg.quiet ? 1 : undefined });
+    if (!cfg.projectile) net.event({ e: 'shot', a: [...start.toArray(), ...end.toArray()].map((v) => Math.round(v * 100) / 100), w: cfg.id, p: Math.round(weapon.power * 100) / 100 || 1, n: cfg.quiet ? 1 : undefined });
 
     if (match.real) { /* REALISTIC: der Rückstoß bleibt in der Kamera */ }
     else if (cfg.launch) player.launch(direction, cfg.launch);
@@ -346,8 +350,9 @@
   }
 
   function resolveHit(hit, direction, cfg) {
-    const { remote, head } = hit.object.userData;
+    const { remote, head, vehicle } = hit.object.userData;
     if (remote) return match.shoot(remote, cfg, !!head, direction);
+    if (vehicle) vehicles.hit(vehicle, cfg.damage * vehicle.cfg.bullet, vehicles.me, cfg.id);
     const target = hit.object.userData.target;
     if (target) {
       const result = target.hit({ damage: cfg.damage, point: hit.point, direction, mesh: hit.object, weapon: cfg });
@@ -390,6 +395,9 @@
   function loadMap(id) {
     turrets.clear();
     ragdolls.clear();
+    projectiles.clear();
+    vehicles.clear();
+    tactics.reset();
     const map = FPS.MAPS[id];
     const spawn = net.session && net.session.mode === 'join' ? 1 : 0;
     FPS.CONFIG.arena.spawn = map.spawns[Math.min(spawn, map.spawns.length - 1)];
@@ -399,6 +407,8 @@
     net.map = id;
     turrets.reset();
     artillery.load();
+    vehicles.load();
+    tacmap.half = undefined;   // Karte neu malen
     bots.park();
   }
   net.onMap = (id) => menu.pickMap(id, false);   // der Host gibt die Map vor
@@ -432,11 +442,16 @@
     if (msg.e === 'chat') return chat.receive(remote ? remote.name : 'Player', msg.n);
     if (msg.e === 'rope') return gadgets.remoteRope(id, msg.a, msg.d);
     if (msg.e === 'mg' || msg.e === 'mgu') return turrets.receive(id, msg);
+    if (msg.e === 'broke') return net.session.mode === 'join' && world.breakables.receive(msg.a);
     if (msg.e === 'kick') {
       if (remote) remote.kick = 1;
       return;
     }
     if (msg.e === 'shell') return artillery.receive(msg);
+    if (msg.e === 'proj' || msg.e === 'bang') return projectiles.receive(id, msg);
+    if (msg.e === 'seat' || msg.e === 'veh' || msg.e === 'gun' || msg.e === 'vhit' || msg.e === 'vh') return vehicles.receive(id, msg);
+    if (msg.e === 'spot' || msg.e === 'uav' || msg.e === 'plane') return tactics.receive(id, msg);
+    if (msg.e === 'flag') return conquest.active && conquest.receive(msg.a);
     if (msg.e === 'died' && remote) {
       // trust boundary: Lage und Schwung nur als endliche Zahlen
       const numbers = (v, n) => Array.isArray(v) && v.length === n && v.every(Number.isFinite);
@@ -512,6 +527,9 @@
     for (let i = 0; i < 3; i++) debris.spawn(end, vec(rand(-2, 2), rand(1, 4), rand(-2, 2)), rand(0.02, 0.06), 0x8a7a60, rand(0.3, 0.6));
   }
   match.onStart = () => {
+    projectiles.clear();
+    vehicles.reset();
+    tactics.reset();
     turrets.reset();
     artillery.reset();
     ragdolls.clear();
@@ -524,7 +542,10 @@
     menu.setMatch(true, (id) => match.allowed(id));
     if (net.session.local) bots.start();
   };
-  match.onRespawn = () => weapons.refill();
+  match.onRespawn = () => {
+    weapons.refill();
+    tactics.refill();
+  };
   match.onBoom = (at) => {   // Hot Potato: die Bombe geht hoch
     explosions.spawn(at, vec(0, 1, 0), { radius: 9, shockwaveTime: 0.7, debris: 140 });
     const distance = at.distanceTo(camera.position);
@@ -578,7 +599,29 @@
   });
 
   const artillery = new FPS.Artillery({ scene, world, player, net, match, bots: () => bots, explosions, smoke, sound, hud, rig, weapons, camera });
-  const bots = new FPS.Bots({ world, net, match, player, turrets, artillery });
+  const projectiles = new FPS.Projectiles({ scene, world, net, match, player, bots: () => bots, explosions, smoke, debris, sound, rig, camera, covered: (from, to) => world.space.blocked(from, to) });
+  const vehicles = match.vehicles = new FPS.Vehicles({
+    scene, world, net, match, player, bots: () => bots, projectiles, explosions, smoke, debris, sound, hud, rig, camera, weapons,
+    shootMg: (origin, start, direction, vehicle) => {
+      raycaster.set(origin, direction);
+      const hit = raycaster.intersectObjects(world.solids.filter((o) => o.userData.vehicle !== vehicle).concat(targets.hittables(), net.hittables()), false)[0];
+      const end = hit ? hit.point.clone() : origin.clone().addScaledVector(direction, 200);
+      tracers.spawn(start, end, 0.035, 0.07);
+      if (hit) resolveHit(hit, direction, { id: 'mg', ...FPS.CONFIG.vehicles.mg });
+      net.event({ e: 'shot', a: [...start.toArray(), ...end.toArray()].map((v) => Math.round(v * 100) / 100), w: 'mg' });
+      worldFlash.color.set(0xffb347);
+      worldFlash.position.copy(start);
+      worldFlash.intensity = 50;
+    }
+  });
+  const conquest = match.conquest = new FPS.Conquest({ scene, world, net, match, player, bots: () => bots, sound, hud });
+  const tactics = match.tactics = new FPS.Tactics({
+    scene, world, net, match, player, bots: () => bots, vehicles, artillery, projectiles, sound, hud, camera, aimPoint,
+    eye: eyePosition,
+    aim: () => new THREE.Vector3(0, 0, -1).applyQuaternion(rig.aimQuaternion(player, aim))
+  });
+  const tacmap = new FPS.TacMap({ world, net, match, player, vehicles, tactics, conquest, camera });
+  const bots = new FPS.Bots({ world, net, match, player, turrets, artillery, projectiles, vehicles, conquest, tactics, sound, camera });
 
   const menu = new FPS.Menu({
     sound, input, video,
@@ -650,6 +693,8 @@
       turrets.dismount();
       turrets.cancel();
       artillery.leave();
+      tactics.placing = null;
+      tacmap.big = false;
     }
     menu.show(!value);
     hud.show(value);
@@ -819,7 +864,9 @@
     if (!paused) {
       turrets.update(dt);
       artillery.update(dt);
+      projectiles.update(dt);
       ragdolls.update(dt);
+      world.breakables.update(dt, net.session && !net.session.local && net.session.mode === 'host' ? (ids) => net.event({ e: 'broke', a: ids }) : null);
     }
     chat.update();
     targets.update(dt, player.position);
@@ -827,7 +874,10 @@
     if (!paused) {
       bots.update(dt);
       net.update(dt);
+      vehicles.update(dt);
+      vehicles.place();
       match.update(dt);
+      tactics.update(dt);
     }
     singularities.update(dt);
     orbital.update(dt);
@@ -848,8 +898,11 @@
       // Das Gunship steuert die Kamera, der Spieler wartet am Boden.
     } else if (playing && match.dead > 0) {
       player.hook = null;
+      if (conquest.active) conquest.pick(input);
       match.deathView(camera);   // Todesbildschirm: keine Steuerung, Blick auf den Killer
       input.dx = input.dy = 0;
+    } else if (playing && vehicles.frame(dt, input, camera)) {
+      hud.update(realDt, { weapons, player, camera, rig });
     } else if (playing && turrets.frame(dt, input, camera)) {
       // Am aufgestellten MG: umsehen und feuern, kein Laufen.
       hud.update(realDt, { weapons, player, camera, rig });
@@ -860,6 +913,9 @@
       rig.look(player, input.dx, input.dy, FPS.CONFIG.player.sensitivity * adsSens * (camera.fov / FPS.CONFIG.camera.fov));
       const current = weapons.current;
       const slow = current.charging ? current.cfg.charge.slow : 1;
+      vehicles.control(input);
+      if (vehicles.list.length) vehicles.pushOut(player);
+      tactics.control(dt, input);
       player.update(dt, input, weapons.ads > 0.5, (current.cfg.moveSpeedFactor || 1) * slow * match.speedFactor);
       // Sprungpads
       for (const pad of world.pads) {
@@ -933,6 +989,9 @@
       camera.updateProjectionMatrix();
     }
 
+    if (playing) conquest.mark(camera);
+    tacmap.update(realDt, input, playing);
+
     // Schwerkraft für Partikel an der Waffe: Welt-Unten in Kamerakoordinaten.
     gravity.set(0, -1, 0).applyQuaternion(inverse.copy(camera.quaternion).invert());
     debris.update(dt);
@@ -984,7 +1043,7 @@
     renderer.clear();
     renderer.render(scene, camera);
     if (!playing) renderMirror();
-    if (playing && !gunship.active && !missile.active && !turrets.mounted && !artillery.active && !(match.dead > 0)) {
+    if (playing && !gunship.active && !missile.active && !turrets.mounted && !vehicles.mine && !artillery.active && !(match.dead > 0)) {
       prepareGlass();
       renderer.clearDepth();
       renderer.render(viewScene, viewCamera);
@@ -1022,6 +1081,7 @@
       gadgets,
       turrets,
       artillery,
+      projectiles, vehicles, conquest, tactics, tacmap,
       bots,
       ragdolls,
       chat,

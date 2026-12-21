@@ -2,7 +2,8 @@
 // (net.receive) und bekommt Treffer über net.onSend. Dadurch gelten für ihn alle Modi, Waffen und Anzeigen.
 (() => {
   const { rand, clamp } = FPS.util;
-  const NAMES = ['Rusty', 'Bolt', 'Pixel', 'Moss', 'Turbo', 'Nacho', 'Biscuit', 'Ziggy', 'Gizmo', 'Waffle', 'Tank', 'Pepper'];
+  const NAMES = ['Rusty', 'Bolt', 'Pixel', 'Moss', 'Turbo', 'Nacho', 'Biscuit', 'Ziggy', 'Gizmo', 'Waffle', 'Tank', 'Pepper',
+    'Echo', 'Tofu', 'Rocket', 'Mango', 'Sarge', 'Noodle', 'Comet', 'Pickle', 'Dozer', 'Kiwi', 'Static', 'Bagel', 'Vector'];
   // react: Sekunden bis zum ersten Schuss · turn: Drehtempo (rad/s) · error: Zielfehler (Radiant) · damage: Anteil am Schaden
   const LEVELS = {
     easy: { name: 'EASY', react: 0.75, turn: 3.2, error: 0.06, damage: 0.6 },
@@ -12,7 +13,8 @@
   const SEND = 1 / 20;
   const SAFE = 1.5;             // Sekunden unverwundbar nach dem Respawn
   const GUNS = ['ar15', 'ar15', 'shotgun', 'sniper', 'deagle'];
-  const GUNS_REAL = ['ar15', 'ar15', 'sniper', 'ar15', 'shotgun'];
+  const GUNS_REAL = ['ar15', 'lmg', 'sniper', 'ar15', 'shotgun'];
+  const GUNS_CONQUEST = ['ar15', 'rocket', 'lmg', 'ar15', 'sniper'];
   const quiet = new Proxy({}, { get: () => () => {} });          // Schritte und Sprünge der Bots bleiben stumm
   const noRig = { dip: { kick() {} }, fovKick: 0 };
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
@@ -38,7 +40,7 @@
       Object.assign(this, {
         hp: 100, dead: 0, safe: SAFE, target: null, seen: 0, lost: null, alert: null, look: rand(0, 0.2), path: null, goal: null, wait: 0,
         stuck: 0, stuckTime: 0, stuckAt: null, side: 1, strafe: 0, errX: 0, errY: 0, errTime: 0,
-        ammo: FPS.CONFIG.weapons[this.weapon].magSize, cooldown: 0, reload: 0, burst: 0, turret: null, headOnly: false
+        ammo: FPS.CONFIG.weapons[this.weapon].magSize, cooldown: 0, reload: 0, burst: 0, turret: null, headOnly: false, ride: null
       });
     }
 
@@ -49,8 +51,9 @@
   }
 
   class Bots {
-    /** ctx: { world, net, match, player, turrets, artillery, colliders } */
+    /** ctx: { world, net, match, player, turrets, artillery, projectiles, vehicles, conquest, tactics, sound, camera } */
     constructor(ctx) {
+      this.drivers = new FPS.BotDrivers(this);
       this.ctx = ctx;
       this.list = [];
       this.nav = null;
@@ -106,21 +109,29 @@
         this.nav = new FPS.Nav(world, map.spawns, map.low);
         this.nav.root = world.root;
       }
+      this.drivers.prepare();
       this.list.forEach((bot, i) => {
         bot.score = bot.zoneTime = bot.kills = bot.deaths = bot.best = bot.run = 0;
-        bot.weapon = match.mode === 'gg' ? FPS.LADDER[0] : (match.real ? GUNS_REAL : GUNS)[i % 5];
+        bot.weapon = match.mode === 'gg' ? FPS.LADDER[0] : (match.mode === 'conq' ? GUNS_CONQUEST : match.real ? GUNS_REAL : GUNS)[Math.floor(i / (match.teams ? 2 : 1)) % 5];
         this.spawn(bot);
         bot.wait = rand(0, 1.5);
       });
     }
 
     spawn(bot) {
-      const { match, net } = this.ctx;
+      const { match, net, conquest } = this.ctx;
       const map = FPS.MAPS[net.map];
       bot.player.spawn();
       bot.reset();
       let at;
-      if (map.sides && match.teams) {
+      // CONQUEST: meist an einer eigenen Flagge nahe der Front, sonst am Hauptquartier (dort stehen die Fahrzeuge)
+      const team = match.mode === 'conq' ? match.teamOf(bot.id) : 0;
+      const owned = match.mode === 'conq' ? conquest.options(team).slice(1) : [];
+      const deploy = owned.length && Math.random() < 0.75 && conquest.spot(pick(owned), team);
+      if (deploy) {
+        at = this.nav.at(this.nav.near(deploy[0], this.ground(deploy[0], deploy[1]), deploy[1]));
+        bot.player.yaw = deploy[2];
+      } else if (map.sides && match.teams) {
         const [x, z, yaw] = pick(map.spawns.filter((_, i) => i % 2 === match.teamOf(bot.id)));
         at = this.nav.at(this.nav.near(x + rand(-4, 4), this.ground(x, z), z + rand(-3, 3)));
         bot.player.yaw = yaw;
@@ -168,25 +179,36 @@
     enemies(bot) {
       const { match, player, net } = this.ctx;
       const list = [];
-      if (!(match.dead > 0) && !this.friends(bot.id, net.peer.id)) list.push({ id: net.peer.id, at: player.position, height: player.height, eye: player.eye, me: true });
+      const { vehicles } = this.ctx;   // wer im Panzer sitzt, ist kein Ziel – der Panzer schon
+      if (!(match.dead > 0) && !this.friends(bot.id, net.peer.id) && !vehicles.armored(net.peer.id)) list.push({ id: net.peer.id, at: player.position, height: player.height, eye: player.eye, me: true });
       for (const other of this.list) {
-        if (other === bot || other.dead > 0 || this.friends(bot.id, other.id)) continue;
+        if (other === bot || other.dead > 0 || this.friends(bot.id, other.id) || (other.ride && vehicles.armored(other.id))) continue;
         list.push({ id: other.id, at: other.player.position, height: other.player.height, eye: other.player.eye, bot: other });
       }
       return list;
     }
 
+    /** Steht etwas zwischen zwei Punkten? Wände, Hügel oder Rauch. */
+    blocked(a, b) {
+      return this.nav.blocked(a, b) || this.ctx.projectiles.hazy(a, b);
+    }
+
     canSee(bot, foe) {
       const eye = bot.eye;
       const { at } = foe;
-      return !this.nav.blocked(eye, { x: at.x, y: at.y + foe.eye, z: at.z }) || !this.nav.blocked(eye, { x: at.x, y: at.y + foe.height * 0.55, z: at.z });
+      return !this.blocked(eye, { x: at.x, y: at.y + foe.eye, z: at.z }) || !this.blocked(eye, { x: at.x, y: at.y + foe.height * 0.55, z: at.z });
     }
 
     /** Alle paar Zehntelsekunden: nächsten sichtbaren Gegner im Blickfeld suchen. */
     observe(bot) {
       const p = bot.player;
       const range = this.ctx.match.real ? 120 : 95;
-      const foes = this.enemies(bot).map((foe) => ({ foe, d: foe.at.distanceTo(p.position) })).sort((a, b) => a.d - b.d);
+      const foes = this.enemies(bot).map((foe) => ({ foe, d: foe.at.distanceTo(p.position) }));
+      if (bot.weapon === 'rocket') {   // Raketenschütze: Fahrzeuge gehen vor
+        const { vehicles } = this.ctx;
+        for (const v of vehicles.list) if (v.dead <= 0 && vehicles.hostile(v, bot.id)) foes.push({ foe: { id: `veh${v.n}`, at: v.position, height: 2, eye: 1.6, vehicle: v }, d: v.position.distanceTo(p.position) * 0.4 });
+      }
+      foes.sort((a, b) => a.d - b.d);
       let found = null;
       for (const { foe, d } of foes) {
         if (d > range) break;
@@ -199,6 +221,7 @@
       }
       if (found) bot.headOnly = this.nav.blocked(bot.eye, { x: found.at.x, y: found.at.y + found.height * 0.62, z: found.at.z });
       if (found && (!bot.target || bot.target.id !== found.id)) bot.seen = 0;
+      if (found && !found.vehicle && bot.seen > 0.6 && this.ctx.match.real && this.friends(bot.id, this.ctx.net.peer.id)) this.ctx.tactics.mark(found.id, 3);   // Kameraden melden, was sie sehen
       if (!found && bot.target) bot.lost = { at: bot.target.at.clone(), time: 6 };
       bot.target = found;
     }
@@ -242,6 +265,7 @@
     hurt(bot, from, damage, cause, head = false) {
       const { match } = this.ctx;
       if (bot.dead > 0 || bot.safe > 0 || !match.mode || match.ending > 0) return;
+      if (damage < 900 && bot.ride && this.ctx.vehicles.armored(bot.id)) return;
       bot.hp -= damage * match.harm;
       bot.alert = { id: from, time: 4 };
       bot.look = Math.min(bot.look, 0.1);
@@ -252,6 +276,7 @@
       const { match, net } = this.ctx;
       if (bot.dead > 0) return;
       this.leaveTurret(bot);
+      this.leaveVehicle(bot);
       const p = bot.player;
       this.tell(bot, { e: 'died', by: from || undefined, w: cause, n: head ? 1 : undefined, k: match.fling(from, p, cause), a: [...p.position.toArray(), p.yaw].map(round) });
       this.credit(this.byId(from));
@@ -274,9 +299,14 @@
       }
     }
 
-    /** Explosion eines Bots (Rail-Cannon, Artillerie). cover: Wände schützen. */
-    blast(bot, point, cfg, damage, cause, cover = false) {
-      const { match } = this.ctx;
+    leaveVehicle(bot) {
+      this.drivers.leave(bot);
+    }
+
+    /** Explosion eines Bots (Rail-Cannon, Artillerie, Geschosse). cover: Wände schützen, direct: getroffenes Fahrzeug. */
+    blast(bot, point, cfg, damage, cause, cover = false, direct = null) {
+      const { match, vehicles } = this.ctx;
+      vehicles.blast(point, cfg, damage, cause, bot.id, direct);
       for (const foe of this.enemies(bot)) {
         const center = foe.at.clone().setY(foe.at.y + 1);
         const distance = center.distanceTo(point);
@@ -309,12 +339,17 @@
     }
 
     /** Ein Schuss (oder eine Schrotladung) in Blickrichtung. */
-    shoot(bot, cfg, cause) {
-      const { world, match } = this.ctx;
-      const origin = bot.eye;
+    shoot(bot, cfg, cause, origin = bot.eye, vehicle = null) {
+      const { world, match, projectiles, sound, camera, vehicles } = this.ctx;
       const forward = this.aimDir(bot, 0);
+      if (cfg.projectile) {
+        const flight = FPS.CONFIG.projectiles[cfg.projectile];
+        projectiles.fire(cfg.projectile, origin.clone().addScaledVector(forward, 0.7), forward.clone().multiplyScalar(flight.speed), bot);
+        sound.launch(origin.distanceTo(camera.position));
+        return;
+      }
       this.ray.set(origin, forward);
-      const solids = bot.turret ? world.solids.filter((o) => o.userData.turret !== bot.turret) : world.solids;
+      const solids = bot.turret ? world.solids.filter((o) => o.userData.turret !== bot.turret) : vehicle ? world.solids.filter((o) => o.userData.vehicle !== vehicle) : world.solids;
       const wall = this.ray.intersectObjects(solids, false)[0];
       const reach = wall ? wall.distance : 120;
       const foes = this.enemies(bot);
@@ -342,6 +377,8 @@
       const stop = origin.clone().addScaledVector(forward, end);
       this.tell(bot, { e: 'shot', a: [...start.toArray(), ...stop.toArray()].map(round), w: cause });
       if (cfg.explosion) return this.blast(bot, stop, cfg.explosion, 120, cause);
+      const hull = !sums.size && wall && wall.object.userData.vehicle;
+      if (hull) vehicles.hit(hull, cfg.damage * hull.cfg.bullet, bot.id, cause);
       for (const [foe, sum] of sums) {
         const share = sum.count / rays;
         const k = cfg.push && share > 0.2 ? match.soften([forward.x * cfg.push.speed * share, cfg.push.lift * share, forward.z * cfg.push.speed * share]) : undefined;
@@ -370,7 +407,8 @@
       const aim = bot.headOnly ? chest.setY(foe.at.y + foe.eye) : chest;
       const dx = aim.x - eye.x, dy = aim.y - eye.y, dz = aim.z - eye.z;
       const yaw = Math.atan2(-dx, -dz) + bot.errX;
-      const pitch = Math.atan2(dy, Math.hypot(dx, dz)) + bot.errY;
+      const flight = cfg.projectile && FPS.CONFIG.projectiles[cfg.projectile];
+      const pitch = (flight ? FPS.lob(Math.hypot(dx, dz), dy - (foe.vehicle ? 0 : 0.6), flight.speed, flight.gravity) : Math.atan2(dy, Math.hypot(dx, dz))) + bot.errY;
       const off = this.turn(bot, yaw, pitch, dt, level.turn);
 
       if (turret) {
@@ -407,6 +445,23 @@
     }
 
     // ---------- Ziele und Wege ----------
+    /** CONQUEST: Flagge, um die sich dieser Bot kümmern soll. Nahe und nicht (sicher) eigene zuerst. */
+    objective(bot, vehicle = false) {
+      const { match, conquest } = this.ctx;
+      if (match.mode !== 'conq') return null;
+      const team = match.teamOf(bot.id);
+      const p = bot.player.position;
+      let best = null, least = Infinity;
+      for (const f of conquest.flags) {
+        const safe = f.owner === team && Math.abs(f.value) === 1 && !f.count[1 - team];
+        const helpers = this.list.filter((b) => b !== bot && match.teamOf(b.id) === team && b.flag === f.name).length;
+        const cost = Math.hypot(f.x - p.x, f.z - p.z) * (vehicle ? 0.5 : 1) + (safe ? 170 : 0) + helpers * 28 + rand(0, 60);
+        if (cost < least) { least = cost; best = f; }
+      }
+      bot.flag = best && best.name;
+      return best;
+    }
+
     /** Wohin als Nächstes? Setzt bot.goal = { at: Knoten, … }. */
     choose(bot) {
       const { match, turrets, artillery, world, player, net } = this.ctx;
@@ -428,6 +483,19 @@
         const z = match.zone.position, r = match.zone.scale.x * 0.6;
         return { at: nav.near(z.x + rand(-r, r), z.y, z.z + rand(-r, r)), wait: rand(2, 6) };
       }
+      if (match.mode === 'conq') {
+        const ride = this.drivers.nav && this.drivers.ride(bot);
+        if (ride && Math.random() < 0.8) {
+          const spot = this.ctx.vehicles.exitSpot(ride, { fits: () => true, position: new THREE.Vector3() });
+          return { at: nav.near(spot.x, spot.y, spot.z), ride };
+        }
+        const f = this.objective(bot);
+        if (f) {
+          const a = rand(0, Math.PI * 2), r = f.r * Math.sqrt(Math.random()) * 0.85;
+          const x = f.x + Math.cos(a) * r, z = f.z + Math.sin(a) * r;
+          return { at: nav.near(x, this.ground(x, z), z), flag: f, face: rand(-3, 3), wait: rand(5, 12) };
+        }
+      }
       if (world.posts.length) {   // Karte mit Stellungen: halten, vorrücken, MG oder Geschütz besetzen
         const team = match.teams ? match.teamOf(bot.id) : Math.floor(rand(0, 2));
         const south = team === 0 ? 1 : -1;
@@ -439,7 +507,7 @@
         }
         if (dice < 0.3 && match.teams) {
           const gun = artillery.guns.find((g) => g.at[2] * south > 0 && !taken('gun', g));
-          if (gun) return { at: nav.near(gun.seat.x, 0, gun.seat.z), gun, wait: 24, shells: 3 };
+          if (gun) return { at: nav.near(gun.seat.x, gun.seat.y, gun.seat.z), gun, wait: 24, shells: 3 };
         }
         if (dice < 0.8) {
           const front = world.posts.filter((s) => (dice < 0.62 ? s[4] === team && Math.abs(s[1]) < 40 : s[4] === 2 || s[4] !== team));
@@ -464,6 +532,12 @@
       const { goal } = bot;
       const { artillery } = this.ctx;
       bot.wait -= dt;
+      if (goal.ride) {
+        const v = goal.ride;
+        if (v.dead <= 0 && v.seats[0] === null && this.ctx.vehicles.gapTo(v, bot.player.position) < 5) return this.drivers.board(bot, v, 0);
+        bot.goal = null;
+        return;
+      }
       if (goal.turret && !bot.turret && !goal.turret.user) {
         bot.turret = goal.turret;
         bot.player.halt();
@@ -502,10 +576,22 @@
       if (bot.reload > 0 && (bot.reload -= dt) <= 0) bot.ammo = FPS.CONFIG.weapons[bot.weapon].magSize;
       if ((bot.look -= dt) <= 0) { bot.look = rand(0.15, 0.25); this.observe(bot); }
       if (bot.target && ((bot.target.me && match.dead > 0) || (bot.target.bot && bot.target.bot.dead > 0))) bot.target = bot.lost = null;
-      if (bot.target) {   // Körperhaltung des Ziels kann sich seit dem letzten Blick geändert haben
+      if (bot.target && bot.target.vehicle && bot.target.vehicle.dead > 0) bot.target = null;
+      if (bot.target && !bot.target.vehicle) {   // Körperhaltung des Ziels kann sich seit dem letzten Blick geändert haben
         const body = bot.target.me ? this.ctx.player : bot.target.bot.player;
         bot.target.height = body.height;
         bot.target.eye = body.eye;
+      }
+
+      if (bot.ride) {
+        bot.target = null;
+        this.drivers.pilot(bot, dt);
+        return;
+      }
+      if (this.drivers.nav && match.teams && (bot.hitch = (bot.hitch || 0) - dt) <= 0) {
+        bot.hitch = 1.5;
+        const v = this.drivers.hitch(bot);
+        if (v) return this.drivers.board(bot, v, 1);
       }
 
       // Vom MG gerissen oder MG weg
@@ -581,6 +667,7 @@
       }
       this.unstick(bot, dt, !!dir, input);
       const cfg = FPS.CONFIG.weapons[bot.weapon];
+      if (this.ctx.vehicles.list.length) this.ctx.vehicles.pushOut(p);
       p.update(dt, input, !!target && real, (cfg.moveSpeedFactor || 1) * (match.bomb && match.bomb.to === bot.id ? 1.2 : 1) * 0.92);
     }
 

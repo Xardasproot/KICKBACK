@@ -1,8 +1,8 @@
 // Aufsätze: verändern die Werte einer Waffe (Faktoren auf Pfade in config.js) und bauen sichtbare Teile ans Modell.
 (() => {
   const { box, tube } = FPS.viewmodelKit;
-  const LIGHT = ['ar15', 'sniper', 'deagle'];
-  const NORMAL = ['ar15', 'shotgun', 'sniper', 'deagle'];
+  const LIGHT = ['ar15', 'sniper', 'deagle', 'lmg'];
+  const NORMAL = ['ar15', 'shotgun', 'sniper', 'deagle', 'lmg', 'rocket'];
   const ALL = Object.keys(FPS.CONFIG.weapons);
 
   const SLOTS = { sight: 'SIGHT', muzzle: 'MUZZLE', mag: 'MAGAZINE', stock: 'STOCK' };
@@ -77,6 +77,8 @@
     ar15: { sight: [0, 0.122, -0.13, 0.06], mag: [0, -0.225, -0.155, 0.05, 0.075, -0.34], stock: [0, -0.03, 0.235, 0.066, 0.05, 0.1], side: [0.048, 0.004, -0.42] },
     sniper: { sight: [0, 0.115, -0.075, 0.05], mag: [0, -0.165, -0.1, 0.052, 0.087, 0], stock: [0, -0.06, 0.24, 0.074, 0.06, 0.1], side: [0.045, -0.02, -0.3] },
     deagle: { sight: [0, 0.112, -0.05, 0.043], mag: [0, -0.16, 0.012, 0.05, 0.076, 0.22], stock: [0, -0.115, 0.028, 0.052, 0.03, 0.076], side: [0, -0.034, -0.16] },
+    lmg: { sight: [0, 0.135, -0.1, 0.05], mag: [-0.035, -0.2, -0.1, 0.126, 0.156, 0], stock: [0, -0.02, 0.25, 0.068, 0.06, 0.12], side: [0.046, 0.0, -0.4] },
+    rocket: { sight: [0, 0.15, -0.22, 0.056], stock: [0, -0.055, 0.2, 0.108, 0.055, 0.12], mag: [0, 0.02, -0.5, 0.05, 0.05, 0] },
     shotgun: { sight: [0, 0.128, 0.03, 0.05], stock: [0, -0.05, 0.27, 0.07, 0.05, 0.1] }
   };
   const STEEL = 0x5b6472;

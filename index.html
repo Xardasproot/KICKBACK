@@ -25,6 +25,12 @@
     <div id="power" class="hidden"></div>
     <div id="mg" class="hidden"><span></span><div class="bar"><b></b></div></div>
     <div id="arty" class="hidden"></div>
+    <div id="vehicle" class="hidden"><span></span><div class="bar"><b></b></div></div>
+    <div id="gunmark" class="hidden"></div>
+    <div id="marks"></div>
+    <div id="conquest" class="hidden"></div>
+    <div id="deploy" class="hidden"></div>
+    <canvas id="tacmap" class="hidden" width="220" height="220" aria-label="Map"></canvas>
     <div id="scope"><div class="scope-blur"></div></div>
     <div id="crosshair">
       <i class="ch top"></i><i class="ch bottom"></i><i class="ch left"></i><i class="ch right"></i><i class="ch-dot"></i>
@@ -137,6 +143,22 @@
           <p>Bolt action. One shot, one hit – and a kick like a horse.</p>
           <ul><li>5 rounds</li><li>High damage</li><li>Scope</li></ul>
         </button>
+        <button class="card" data-weapon="lmg">
+          <svg viewBox="0 0 200 70" aria-hidden="true">
+            <path d="M6 24h34l10 4h10v-8h16v-6h30v8h34v4h44v-3h12v12h-12v-3h-44v5h-22l16 12-6 4-20-16H98v20H66V37h-6l-7 20-13-3 6-18H40L12 46H6z"/>
+          </svg>
+          <h2>LMG</h2>
+          <p>100 rounds on a belt. Slow to move and aim, never stops shooting.</p>
+          <ul><li>100 rounds</li><li>Suppression</li><li>Heavy</li></ul>
+        </button>
+        <button class="card" data-weapon="rocket">
+          <svg viewBox="0 0 200 70" aria-hidden="true">
+            <path d="M6 20l24 4h120v-4h12l28 13-28 13h-12v-4H112l-4 18H96l-4-18H76l4 18H68l-6-18H30L6 46z"/>
+          </svg>
+          <h2>ROCKET LAUNCHER</h2>
+          <p>Kills tanks, walls and groups. Shoot the floor to rocket jump (not in Realistic).</p>
+          <ul><li>1 rocket</li><li>Anti-tank</li><li>Rocket jump</li></ul>
+        </button>
         <button class="card special" data-weapon="rail">
           <svg viewBox="0 0 200 70" aria-hidden="true">
             <path d="M2 22h34v-6h14V6h44v10h10V8h8v12h10v-6h8v6h10v-6h8v6h10v-6h8v6h6v-8h22v40h-22v-8h-6v6h-8v-6h-10v6h-8v-6h-10v6h-8v-6H98l-4 6H82l4 14H72l-4-14H52l-8 18-14-4 6-18H2z"/>
@@ -187,8 +209,8 @@
     // Klassische Skripte statt ES-Module, damit ein Doppelklick auf index.html genügt.
     const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
     const FILES = [
-      'config', 'util', 'audio', 'input', 'glass', 'figure', 'ragdoll', 'space', 'terrain', 'breakables', 'world', 'frontline', 'valley', 'maps', 'effects', 'viewmodels', 'scope-optic', 'shotgun', 'deagle', 'rail-cannon', 'supernova', 'ragnarok', 'attachments', 'explosion', 'singularity', 'orbital', 'gunship', 'missile', 'turret',
-      'camera-rig', 'player', 'weapons', 'targets', 'hud', 'net', 'match', 'gadgets', 'artillery', 'nav', 'bots', 'chat', 'menu', 'game'
+      'config', 'util', 'audio', 'input', 'glass', 'figure', 'ragdoll', 'space', 'terrain', 'breakables', 'world', 'frontline', 'valley', 'maps', 'effects', 'viewmodels', 'scope-optic', 'shotgun', 'deagle', 'heavy-weapons', 'rail-cannon', 'supernova', 'ragnarok', 'attachments', 'explosion', 'singularity', 'orbital', 'gunship', 'missile', 'turret', 'projectiles', 'vehicles', 'conquest', 'tactics', 'tacmap',
+      'camera-rig', 'player', 'weapons', 'targets', 'hud', 'net', 'match', 'gadgets', 'artillery', 'nav', 'bot-drivers', 'bots', 'chat', 'menu', 'game'
     ];
     if (new URLSearchParams(location.search).has('debug')) FILES.splice(1, 0, 'selftest');
 

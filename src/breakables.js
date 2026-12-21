@@ -133,10 +133,10 @@
       }
     }
 
-    /** Fahrzeuge walzen Bäume und Zäune in diesem Umkreis nieder. */
-    crush(x, y, z, r) {
+    /** Fahrzeuge walzen nieder, was im Umkreis steht. power 0: nur Zäune, 1: auch Bäume, 2: auch Hauswände. */
+    crush(x, y, z, r, power) {
       for (const item of this.list) {
-        if (item.broken || (item.kind !== 'tree' && !item.soft)) continue;
+        if (item.broken || (!item.soft && (item.kind === 'tree' ? power < 1 : power < 2 || item.tough > 4))) continue;
         if (Math.hypot(item.at.x - x, item.at.z - z) < r + item.size && Math.abs(item.at.y - y) < 3) this.break(item, new THREE.Vector3(x, y, z));
       }
     }

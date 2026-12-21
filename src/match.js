@@ -5,12 +5,13 @@
   const MODES = {
     dm: { name: 'DEATHMATCH', info: 'Free for all. First to 10 kills wins.', limit: 10, unit: ' kills' },
     koth: { name: 'KING OF THE HILL', info: 'Stand in the glowing zone to score. First to 60 seconds wins. Kills don\'t count.', limit: 60, unit: 's' },
-    tdm: { name: 'TEAM DEATHMATCH', info: 'Red vs Blue, teams are shuffled by the host. First team to 15 kills wins. No friendly fire.', limit: 15, unit: ' kills' },
+    tdm: { name: 'TEAM DEATHMATCH', info: 'Red vs Blue, teams are shuffled by the host. First team to 15 kills wins. No friendly fire.', limit: 15, unit: ' kills', teams: true },
     gg: { name: 'GUN GAME', info: 'Every kill gives you the next weapon: AR-15 → Super Shotgun → Sniper → Rail-Cannon → Shotgun → Sniper. First through the ladder wins.', limit: LADDER.length, unit: ' kills' },
     bomb: { name: 'HOT POTATO', info: 'One player carries a ticking bomb. Kick (V) or touch someone to pass it on. When it blows, everyone else scores. First to 5. Guns only push.', limit: 5, unit: ' pts' },
-    real: { name: 'REALISTIC', info: 'Red vs Blue. Slow movement: no hook, dash, slide, double jump or wallrun. Few hits kill, no crosshair, no killstreaks. First team to 20 kills wins. Best on FRONTLINE.', limit: 20, unit: ' kills' }
+    conq: { name: 'CONQUEST', info: 'Red vs Blue on IRON VALLEY: capture flags, drive tanks and jeeps, call in air strikes. Every death costs a ticket, holding fewer flags bleeds them. Realistic movement and damage.', limit: 0, unit: ' pts', map: 'valley', real: true, teams: true },
+    real: { name: 'REALISTIC', info: 'Red vs Blue. Slow movement: no hook, dash, slide, double jump or wallrun. Few hits kill, no crosshair, no killstreaks. First team to 20 kills wins. Best on FRONTLINE.', limit: 20, unit: ' kills', map: 'frontline', real: true, teams: true }
   };
-  const REAL_WEAPONS = ['ar15', 'shotgun', 'sniper', 'deagle'];
+  const REAL_WEAPONS = ['ar15', 'lmg', 'shotgun', 'sniper', 'rocket', 'deagle'];
   // Party-Regeln, die der Host in der Lobby einschaltet (als Buchstaben-String übers Netz)
   const RULES = { b: 'Big heads', l: 'Low gravity', i: 'Instagib (one hit kills)', h: 'Short match (half the score limit)' };
   const MAX_HP = 100;
@@ -43,9 +44,9 @@
   const BOMB_PAUSE = 3;
 
   // Womit jemand getroffen wurde, für Killfeed und Todesbildschirm
-  const CAUSES = { kick: 'KICK', hook: 'HOOK', slam: 'SLAM', gunship: 'GUNSHIP', missile: 'MISSILE', mg: 'HEAVY MG', arty: 'ARTILLERY', bomb: 'BOMB' };
+  const CAUSES = { kick: 'KICK', hook: 'HOOK', slam: 'SLAM', gunship: 'GUNSHIP', missile: 'MISSILE', mg: 'HEAVY MG', arty: 'ARTILLERY', bomb: 'BOMB', shell: 'TANK SHELL', frag: 'GRENADE', boing: 'BOING', tank: 'TANK', jeep: 'JEEP', veh: 'WRECK', fall: 'GRAVITY', infect: 'INFECTED' };
   // Schwung des Ragdolls je nach Todesursache (m/s)
-  const PUNCH = { ar15: 4.5, deagle: 7, sniper: 12, mg: 8, shotgun: 6, kick: 3, hook: 3 };
+  const PUNCH = { ar15: 4.5, lmg: 5, deagle: 7, sniper: 12, mg: 8, shotgun: 6, kick: 3, hook: 3 };
   for (const [id, cfg] of Object.entries(FPS.CONFIG.weapons)) CAUSES[id] = cfg.name;
   const causeName = (w) => (Object.hasOwn(CAUSES, w) ? CAUSES[w] : '✖');
 
@@ -86,6 +87,7 @@
   FPS.suppression = 0;   // 0..1: wie stark man gerade unter Beschuss steht (nur REALISTIC)
 
   class Match {
+    /** Danach von game.js gesetzt: vehicles, conquest, tactics. */
     constructor({ net, player, hud, sound, scene }) {
       Object.assign(this, { net, player, hud, sound, scene });
       this.packs = [];        // { mesh, timer, power?, turn } – Medipacks und Power-ups der Map, nur während eines Matches
@@ -154,12 +156,12 @@
     }
 
     get real() {
-      return this.mode === 'real';
+      return !!this.mode && !!MODES[this.mode].real;
     }
 
     /** Zwei Teams (Rot gegen Blau)? */
     get teams() {
-      return this.mode === 'tdm' || this.real;
+      return !!this.mode && !!MODES[this.mode].teams;
     }
 
     /** Körperfarbe im Teammodus, sonst null (eigene Farbe). */
@@ -227,6 +229,7 @@
         if (msg.e === 'pass' && this.net.session.mode === 'host') this.passBomb(id, msg.to);
       }
       if (msg.e !== 'died' || !this.mode || this.ending) return;
+      this.conquest.death(id);
       if (!msg.by) return this.log(`${this.nameOf(id)} blew up`);
       this.log(`${msg.by === me ? 'You' : this.nameOf(msg.by)} [${causeName(msg.w)}] ${this.nameOf(id)}`);
       this.firstBlood();
@@ -243,6 +246,7 @@
       this.stats.kills++;
       if (cause === 'kick') this.stats.kicks++;
       if (shot && Object.hasOwn(FPS.CONFIG.weapons, cause)) this.stats.far = Math.max(this.stats.far, Math.round(shot.group.position.distanceTo(this.player.position)));
+      this.earn(1);
       if (this.hud.onKills) this.hud.onKills(2);   // Spieler-Kills zählen doppelt: 5 Kills → Gunship
       if (this.mode === 'gg' && this.net.score < LADDER.length && this.onWeapon) this.onWeapon(this.forced);
       this.streak++;
@@ -257,6 +261,24 @@
         this.xray = XRAY_TIME;
         if (!text) this.announce('WALLHACK');
       }
+    }
+
+    /** Punkte für Unterstützung (REALISTIC, CONQUEST). */
+    earn(n) {
+      if (this.real) this.tactics.earn(n);
+    }
+
+    /** Eigener Treffer hat ein Fahrzeug zerstört. */
+    wrecked(v) {
+      this.earn(2);
+      this.hud.registerHit({ points: 150, killed: true, head: false, kills: 0, label: ` ${v.cfg.name} DESTROYED` });
+      this.sound.kill(true);
+    }
+
+    /** Host: Match beenden. */
+    finish(winner) {
+      this.net.event({ e: 'end', w: winner });
+      this.end(winner);
     }
 
     firstBlood() {
@@ -334,6 +356,7 @@
         this.scene.add(mesh);
         this.packs.push({ mesh, timer: 0, power: true, turn: i });
       });
+      if (mode === 'conq') this.conquest.start(); else this.conquest.stop();
       this.respawn();
       if (this.forced && this.onWeapon) this.onWeapon(this.forced);
       if (this.onStart) this.onStart();
@@ -376,6 +399,7 @@
       this.clearPacks();
       this.board.textContent = this.lastBoard = '';   // leer = ausgeblendet (CSS :empty)
       this.mode = null;
+      this.conquest.stop();
       setRealistic(false);
       this.hud.root.classList.remove('real');
       this.power = this.bomb = null;
@@ -541,7 +565,7 @@
     respawn() {
       const map = FPS.MAPS[this.net.map];
       const spawns = map.sides && this.teams ? map.spawns.filter((_, i) => i % 2 === this.teamOf(this.net.peer.id)) : map.spawns;
-      FPS.CONFIG.arena.spawn = this.safest(spawns);
+      FPS.CONFIG.arena.spawn = (this.mode === 'conq' && this.conquest.spot(this.conquest.flags.find((f) => f.name === this.conquest.choice), this.teamOf(this.net.peer.id))) || this.safest(spawns);
       this.player.spawn();
       if (this.onRespawn) this.onRespawn();
       this.hp = MAX_HP;
@@ -553,6 +577,7 @@
     /** Treffer an einen Mitspieler schicken: Schaden nur im Match, Wegschleudern (k) immer. */
     send(id, d, head, k, cause) {
       if (this.teams && this.teamOf(id) === this.teamOf(this.net.peer.id)) return;   // kein Friendly Fire
+      if (this.vehicles.armored(id)) return;   // sitzt im Panzer: nur das Fahrzeug nimmt Schaden
       const live = this.mode && this.mode !== 'bomb' && !this.ending;   // Hot Potato: niemand verliert HP
       if (!live && !k) return;
       if (this.power && this.power.id === 'dmg') d *= 2;
@@ -585,8 +610,9 @@
       this.send(id, 10, false, [back.x * 30, 9, back.z * 30].map(round), 'hook');
     }
 
-    /** Eigene Explosion (Rail-Cannon, Slam): Schaden mit Abfall nach außen, alle im Radius fliegen weg. covered(Punkt) = hinter einer Wand sicher. */
-    blast(point, cfg, damage, cause, covered = null) {
+    /** Eigene Explosion (Rail-Cannon, Slam): Schaden mit Abfall nach außen, alle im Radius fliegen weg. covered(Punkt) = hinter einer Wand sicher, direct = getroffenes Fahrzeug. */
+    blast(point, cfg, damage, cause, covered = null, direct = null) {
+      this.vehicles.blast(point, cfg, damage, cause, this.net.peer ? this.net.peer.id : 'solo', direct);
       for (const [id, remote] of this.net.remotes) {
         const dir = remote.group.position.clone().setY(remote.group.position.y + 1).sub(point);
         const distance = dir.length();
@@ -612,7 +638,7 @@
     }
 
     hurt(from, d, cause, head = false) {
-      if (this.safe > 0 || this.dead > 0) return;
+      if (this.safe > 0 || this.dead > 0 || (d < 900 && this.vehicles.armored(this.net.peer.id))) return;
       this.hp -= d * this.harm;
       this.damage.style.opacity = 0.7;
       // Richtungsanzeige: Winkel zum Schützen relativ zur Blickrichtung (0 = vorne, im Uhrzeigersinn)
@@ -626,7 +652,7 @@
       }
       this.sound.hit(false);
       if (this.hp > 0) return;
-      this.log(`${this.nameOf(from)} [${causeName(cause)}] You`);
+      this.log(from ? `${this.nameOf(from)} [${causeName(cause)}] You` : `You [${causeName(cause)}] yourself`);
       this.firstBlood();
       this.nemesis = from;
       this.die(from, cause, head);
@@ -638,6 +664,7 @@
       const velocity = this.fling(from, this.player, cause);
       const at = [...this.player.position.toArray(), this.player.yaw].map((v) => Math.round(v * 100) / 100);
       this.net.event({ e: 'died', by: from || undefined, w: cause, k: velocity, a: at, n: head ? 1 : undefined });
+      this.conquest.death(this.net.peer.id);
       this.stats.deaths++;
       this.power = null;
       this.streak = 0;
@@ -721,6 +748,8 @@
       }
       this.updatePacks(dt);
       if (this.mode === 'bomb') this.updateBomb(dt);
+      this.conquest.update(dt);
+      if (!this.mode || this.ending > 0) return;
       if (this.power && (this.power.time -= dt) <= 0) this.power = null;
       this.powerText.classList.toggle('hidden', !this.power);
       if (this.power) {
@@ -752,10 +781,7 @@
       if (board !== this.lastBoard) this.board.textContent = this.lastBoard = board;   // vor der Siegprüfung: end() zeigt den Endstand
       // Erst nach einer Sekunde prüfen: alte Punktstände aus dem letzten Match sind dann überschrieben.
       const limit = Math.ceil(cfg.limit * (this.rules.includes('h') ? 0.5 : 1));
-      if (this.net.session.mode === 'host' && this.since > 1 && lead.score >= limit) {
-        this.net.event({ e: 'end', w: lead.name });
-        this.end(lead.name);
-      }
+      if (this.net.session.mode === 'host' && this.since > 1 && limit && lead.score >= limit) this.finish(lead.name);
       // Wer allein führt, trägt die Krone
       const first = Math.max(...all.map((p) => p.score));
       const crowned = !teams && first > 0 && all.filter((p) => p.score === first).length === 1;
@@ -764,8 +790,9 @@
       const extra = this.mode === 'koth' ? (inZone ? ' · IN THE ZONE' : ' · GET TO THE ZONE')
         : this.mode === 'gg' ? ` · ${FPS.CONFIG.weapons[this.forced].name}`
         : this.mode === 'bomb' && this.bomb ? ` · BOMB ${Math.max(0, Math.ceil(this.bomb.time))}s`
+        : this.mode === 'conq' ? ` · YOU ARE ${TEAMS[myTeam].name}`
         : teams ? ` · RED ${teamScore[0]} : ${teamScore[1]} BLUE · YOU ARE ${TEAMS[myTeam].name}` : '';
-      this.status.textContent = `${cfg.name} · YOU ${this.net.score}/${limit}${cfg.unit}${extra}${this.safe > 0 ? ' · SPAWN PROTECTION' : ''}${this.xray > 0 ? ` · WALLHACK ${Math.ceil(this.xray)}s` : ''}`;
+      this.status.textContent = `${cfg.name} · YOU ${this.net.score}${limit ? `/${limit}` : ''}${cfg.unit}${extra}${this.safe > 0 ? ' · SPAWN PROTECTION' : ''}${this.xray > 0 ? ` · WALLHACK ${Math.ceil(this.xray)}s` : ''}`;
       this.hpBar.style.width = `${Math.min(100, Math.max(0, this.hp))}%`;
       this.hpBar.style.background = this.hp > MAX_HP ? '#ffd32a' : teams ? `#${TEAM_MATS[myTeam].color.getHexString()}` : '';
     }

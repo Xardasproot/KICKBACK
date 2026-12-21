@@ -12,6 +12,43 @@
       if (this.master) this.master.gain.value = 0.55 * value;
     }
 
+    /** Motor des lautesten Fahrzeugs in der Nähe: läuft durch, level 0 = stumm. */
+    engine(level, pitch) {
+      if (!this.ctx) return;
+      if (!this.motor) {
+        const { ctx } = this;
+        const [a, b] = [ctx.createOscillator(), ctx.createOscillator()];
+        const filter = ctx.createBiquadFilter(), gain = ctx.createGain();
+        a.type = 'sawtooth'; b.type = 'square';
+        filter.type = 'lowpass'; filter.frequency.value = 260;
+        gain.gain.value = 0;
+        a.connect(filter); b.connect(filter); filter.connect(gain); gain.connect(this.master);
+        a.start(); b.start();
+        this.motor = { a, b, filter, gain };
+      }
+      const t = this.ctx.currentTime, { a, b, filter, gain } = this.motor;
+      gain.gain.setTargetAtTime(level * 0.3, t, 0.08);
+      if (level <= 0) return;
+      a.frequency.setTargetAtTime(pitch, t, 0.1);
+      b.frequency.setTargetAtTime(pitch * 0.503, t, 0.1);
+      filter.frequency.setTargetAtTime(140 + pitch * 4, t, 0.1);
+    }
+    cannon(distance) {
+      const g = Math.max(0.05, 1 - distance / 260);
+      this.noise({ duration: 0.5, gain: 1.1 * g, from: 500 + 2600 * g, to: 80, wet: 0.5 });
+      this.tone({ from: 120, to: 26, duration: 0.5, gain: 1.3 * g });
+    }
+    launch(distance) {
+      const g = Math.max(0, 1 - distance / 140);
+      if (g < 0.03) return;
+      this.noise({ duration: 0.7, gain: 0.8 * g, type: 'bandpass', from: 900, to: 2600, wet: 0.3 });
+      this.tone({ from: 160, to: 45, duration: 0.25, gain: 0.8 * g });
+    }
+    clink(distance) { const g = Math.max(0, 1 - distance / 40); if (g > 0.05) this.click(1900 + Math.random() * 500, 0, 0.4 * g); }
+    fizz(distance) { const g = Math.max(0, 1 - distance / 70); if (g > 0.03) this.noise({ duration: 2.2, gain: 0.35 * g, type: 'bandpass', from: 3200, to: 1500, attack: 0.1 }); }
+    boing(distance) { const g = Math.max(0, 1 - distance / 90); if (g > 0.03) { this.tone({ wave: 'triangle', from: 180, to: 760, duration: 0.28, gain: 0.8 * g }); this.tone({ wave: 'square', from: 90, to: 380, duration: 0.3, gain: 0.25 * g, delay: 0.03 }); } }
+    throwing() { this.click(2200, 0, 0.3); this.noise({ duration: 0.16, gain: 0.2, type: 'bandpass', from: 500, to: 1500, delay: 0.05 }); }
+
     /** Mauer bricht (wall) oder Baum fällt. */
     crumble(distance, wall) {
       const g = Math.max(0, 1 - distance / 120);
@@ -46,6 +83,8 @@
     }
     heartbeat() { for (const delay of [0, 0.17]) this.tone({ from: delay ? 62 : 74, to: 38, duration: 0.13, gain: delay ? 0.5 : 0.75, delay }); }
     /** Kugel zischt am Kopf vorbei. */
+    spotted() { this.tone({ wave: 'square', from: 1500, duration: 0.05, gain: 0.12 }); this.tone({ wave: 'square', from: 2000, duration: 0.07, gain: 0.12, delay: 0.07 }); }
+    flyby(distance) { const g = Math.max(0.25, 1 - distance / 400); this.noise({ duration: 3.6, gain: 0.9 * g, type: 'bandpass', from: 260, to: 900, attack: 1.8, wet: 0.4 }); this.tone({ wave: 'sawtooth', from: 74, to: 48, duration: 3.6, gain: 0.35 * g, attack: 1.6 }); }
     whizz(distance) {
       const g = Math.max(0.15, 1 - distance / 4);
       this.noise({ duration: 0.09, gain: 0.5 * g, type: 'bandpass', from: 5200, to: 1400 });
@@ -520,6 +559,13 @@
         this.noise({ duration: 0.05, gain: 0.9, type: 'highpass', from: 2400 });
         this.noise({ duration: 0.34, gain: 1.2, from: 4200, to: 160, wet: 0.5, drive: true });
         this.tone({ from: 170, to: 34, duration: 0.26, gain: 1.3 });
+      } else if (id === 'rocket') {
+        this.launch(0);
+        this.tone({ from: 200, to: 40, duration: 0.3, gain: 1.2 });
+      } else if (id === 'lmg') {
+        this.noise({ duration: 0.05, gain: 0.7, type: 'highpass', from: 1900 });
+        this.noise({ duration: 0.2, gain: 1, from: 3000, to: 200, wet: 0.35, drive: true });
+        this.tone({ from: 135, to: 42, duration: 0.13, gain: 1.05 });
       } else if (id === 'ragnarok') {
         this.ragnarokShot();
       } else if (id === 'nova') {

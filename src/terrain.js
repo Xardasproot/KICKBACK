@@ -25,6 +25,13 @@
       return a + (c - a) * fv + (d - c) * fu;
     }
 
+    /** Bodenfarbe an einer Stelle: [r, g, b] von 0 bis 1. */
+    tintAt(x, z) {
+      const c = (v) => Math.min(this.n - 1, Math.max(0, Math.floor((v + this.half) / this.cell)));
+      const k = (c(z) * this.n + c(x)) * 3;
+      return this.tint.subarray(k, k + 3);
+    }
+
     /** Steigung (Höhe pro Meter) um einen Punkt. */
     slope(x, z) {
       const r = this.cell;
@@ -37,6 +44,7 @@
       const color = new THREE.Color();
       const { n, cell, half, h } = this;
       const list = [];
+      this.tint = new Float32Array(n * n * 3);   // Farbe pro Feld, für die Karte
       for (let cj = 0; cj < n; cj += CHUNK) {
         for (let ci = 0; ci < n; ci += CHUNK) {
           const position = [], colors = [];
@@ -48,6 +56,7 @@
                 const cx = (tri[0][0] + tri[1][0] + tri[2][0]) / 3, cz = (tri[0][2] + tri[1][2] + tri[2][2]) / 3;
                 const ys = tri.map((v) => v[1]);
                 paint(cx, cz, (ys[0] + ys[1] + ys[2]) / 3, (Math.max(...ys) - Math.min(...ys)) / cell, color);
+                color.toArray(this.tint, (j * n + i) * 3);
                 for (const v of tri) { position.push(...v); colors.push(color.r, color.g, color.b); }
               }
             }

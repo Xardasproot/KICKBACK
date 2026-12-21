@@ -99,7 +99,7 @@
         button.textContent = mode.name;
         button.addEventListener('click', () => {
           this.net.gameMode = id;
-          if (id === 'real' && !this.running) this.pickMap('frontline', false);   // dafür ist die Map gebaut, andere bleiben wählbar
+          if (mode.map && !this.running) this.pickMap(mode.map, false);   // dafür ist die Map gebaut, andere bleiben wählbar
           this.info();
         });
         document.getElementById('modes').appendChild(button);

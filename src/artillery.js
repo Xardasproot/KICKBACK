@@ -129,7 +129,7 @@
 
     /** Boden oder Dach an dieser Stelle, von oben gesehen. */
     surface(x, z) {
-      this.ray.set(new THREE.Vector3(x, 60, z), new THREE.Vector3(0, -1, 0));
+      this.ray.set(new THREE.Vector3(x, 90, z), new THREE.Vector3(0, -1, 0));
       const hit = this.ray.intersectObjects(this.ctx.world.solids, false)[0];
       return hit ? hit.point : new THREE.Vector3(x, 0, z);
     }
@@ -166,8 +166,8 @@
       this.ring.scale.setScalar(CFG.radius);
       this.ring.material.color.set(!inRange ? 0x888888 : gun.cooldown > 0 ? 0xffa62b : 0xff3b3b);
       const zoom = input.aim ? 0.55 : 1;
-      camera.position.set(this.aim.x + sin * 26 * zoom, VIEW * zoom, this.aim.z + cos * 26 * zoom);
-      camera.lookAt(this.aim.x, 0, this.aim.z);
+      camera.position.set(this.aim.x + sin * 26 * zoom, this.aim.y + VIEW * zoom, this.aim.z + cos * 26 * zoom);
+      camera.lookAt(this.aim.x, this.aim.y, this.aim.z);
       camera.fov = 55;
       camera.updateProjectionMatrix();
       this.text = `${!inRange ? 'TOO CLOSE' : gun.cooldown > 0 ? `LOADING ${Math.ceil(gun.cooldown)}s` : 'READY · LMB FIRE'} · ${Math.round(away.length())} m · RMB ZOOM · ${FPS.keys.name('KeyF')} LEAVE`;
@@ -195,12 +195,12 @@
     /** Granate eines Mitspielers (Daten aus dem Netz: prüfen). */
     receive(msg) {
       if (!Array.isArray(msg.a) || msg.a.length !== 3 || !msg.a.every(Number.isFinite) || !Number.isFinite(msg.d)) return;
-      this.drop(new THREE.Vector3(...msg.a), clamp(msg.d, 0.5, 4), null);
+      this.drop(new THREE.Vector3(...msg.a), clamp(msg.d, 0.5, 10), null);
     }
 
     /** by: 'me', ein Bot oder null (nur ansehen). */
     drop(at, time, by) {
-      if (this.shells.length > 30) return;
+      if (this.shells.length > 60) return;
       this.shells.push({ at, time, by, whistle: false });
     }
 
