@@ -427,3 +427,18 @@ h1 span { color: #ff7a3d; }
 #cheats button { padding: 8px 12px; font: inherit; font-weight: 700; text-align: left; color: #fff; background: #1c2638; border: 2px solid #33445f; cursor: pointer; }
 #cheats button:is(:hover, :focus-visible) { border-color: #ffd32a; }
 #match-status { white-space: pre; line-height: 1.5; }
+
+/* ---------- Menüs passen aufs Laptop-Display ---------- */
+#start, #lobby-start, #settings-back { position: sticky; bottom: 12px; z-index: 1; }   /* immer erreichbar, auch wenn die Liste länger ist als das Fenster */
+#lobby-players { max-height: 172px; overflow: auto; }
+@media (min-width: 1150px) {
+  #lobby .home-box { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 24px; width: 700px; align-items: start; }
+  #lobby .field:has(#lobby-maps) { grid-area: 1 / 2; }
+  #lobby .field:has(#modes) { grid-area: 2 / 2 / span 2; }
+  #menu:not(.hidden) ~ #chat { width: clamp(180px, calc(50vw - 390px), 380px); }   /* links neben der Lobby */
+}
+/* Große Bildschirme: Anzeige und Menü mitwachsen lassen. Marken, Fadenkreuz und Vollbild-Effekte rechnen in Pixeln und bleiben. */
+@media (min-height: 1250px) and (min-width: 2000px) {
+  :is(#match, #match-banner, #announce, #death, #bomb-alert, #power, #mg, #arty, #vehicle, #conquest, #deploy, #tacmap, #charge, #uplink, #wallrun, #move, #reload, #score, #ammo, #help), .panel, #chat { zoom: 1.4; }
+  #tacmap.full { zoom: 1; }   /* rechnet schon in Fensterhöhe */
+}

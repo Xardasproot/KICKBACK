@@ -390,7 +390,17 @@
       if (this.onStart) this.onStart();
     }
 
+    /** Punktetafel oben rechts; end() zeigt sie als Endstand im Siegerbanner. */
+    drawBoard(all = this.scores()) {
+      const tag = (id) => (!this.teams ? '' : `[${this.mode === 'inf' ? (this.party.infected(id) ? '☣' : ' ') : TEAMS[this.teamOf(id)].name[0]}] `);
+      // N: alle Spieler mit Kills und Toden, sonst nur die ersten sechs
+      const board = (this.fullBoard ? 'PLAYER · SCORE · KILLS/DEATHS\n' : '') + all.slice(1).concat(all[0]).sort((a, b) => b.score - a.score).slice(0, this.fullBoard ? 32 : 6)
+        .map((p, i) => `${i + 1}. ${p === all[0] ? '▶ ' : ''}${tag(p.id)}${p.name}  ${p.score}${this.fullBoard ? `  ${(this.tally.get(p.id) || [0, 0]).join('/')}` : ''}`).join('\n');
+      if (board !== this.lastBoard) this.board.textContent = this.lastBoard = board;
+    }
+
     end(winner) {
+      this.drawBoard();   // der letzte Kill gehört dazu
       this.ending = BANNER_TIME;
       this.winner = winner;
       this.bomb = null;
@@ -813,11 +823,7 @@
         const best = teamScore[0] >= teamScore[1] ? 0 : 1;
         lead = { name: `${TEAMS[best].name} TEAM`, score: teamScore[best] };
       }
-      const tag = (id) => (!teams ? '' : `[${this.mode === 'inf' ? (this.party.infected(id) ? '☣' : ' ') : TEAMS[this.teamOf(id)].name[0]}] `);
-      // N: alle Spieler mit Kills und Toden, sonst nur die ersten sechs
-      const board = (this.fullBoard ? 'PLAYER · SCORE · KILLS/DEATHS\n' : '') + all.slice(1).concat(all[0]).sort((a, b) => b.score - a.score).slice(0, this.fullBoard ? 32 : 6)
-        .map((p, i) => `${i + 1}. ${p === all[0] ? '▶ ' : ''}${tag(p.id)}${p.name}  ${p.score}${this.fullBoard ? `  ${(this.tally.get(p.id) || [0, 0]).join('/')}` : ''}`).join('\n');
-      if (board !== this.lastBoard) this.board.textContent = this.lastBoard = board;   // vor der Siegprüfung: end() zeigt den Endstand
+      this.drawBoard(all);
       // Erst nach einer Sekunde prüfen: alte Punktstände aus dem letzten Match sind dann überschrieben.
       const limit = Math.ceil(cfg.limit * (this.rules.includes('h') ? 0.5 : 1));
       if (this.net.session.mode === 'host' && this.since > 1 && limit && lead.score >= limit) this.finish(lead.name);

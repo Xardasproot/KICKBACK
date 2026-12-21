@@ -21,8 +21,8 @@
     box(group, BLACK, 0.05, 0.13, 0.062, 0, -0.1, 0.08, 0.34);
     box(group, OLIVE, 0.06, 0.12, 0.2, 0, -0.02, 0.25);
     box(group, BLACK, 0.066, 0.14, 0.025, 0, -0.025, 0.36);
-    const handle = box(group, BLACK, 0.02, 0.05, 0.15, -0.03, 0.095, -0.2);
-    handle.rotation.z = 0.3;
+    const handle = box(group, BLACK, 0.02, 0.05, 0.15, -0.05, 0.062, -0.2);
+    handle.rotation.z = 1;   // umgeklappt, sonst steht er im Visier
 
     // Deckel klappt beim Nachladen auf
     const cover = new THREE.Group();
@@ -93,7 +93,7 @@
     group.add(magazine);
 
     const sightY = 0.15;
-    box(group, BLACK, 0.03, 0.07, 0.07, -0.0, 0.1, -0.2);
+    box(group, BLACK, 0.03, 0.05, 0.07, 0, 0.09, -0.2);
     for (const side of [-1, 1]) box(group, BLACK, 0.008, 0.07, 0.035, side * 0.043, sightY, -0.2);
     for (const k of [-1, 1]) box(group, BLACK, 0.094, 0.008, 0.035, 0, sightY + k * 0.034, -0.2);
     FPS.glass.pane(group, 0.078, 0.06, 0, sightY, -0.196, { color: 0xffb52e, style: 'ring' });
