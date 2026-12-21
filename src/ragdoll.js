@@ -104,14 +104,9 @@
   const UP = new THREE.Vector3(0, 1, 0);
 
   class Ragdolls {
-    constructor(scene, colliders, pits) {
-      Object.assign(this, { scene, colliders, pits });
+    constructor(scene, space) {
+      Object.assign(this, { scene, space });
       this.list = [];
-    }
-
-    floorAt(x, z) {
-      const pit = this.pits.find((r) => x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3]);
-      return pit ? -pit[4] : 0;
     }
 
     /** Nur die Boxen in der Nähe des Körpers (Rand für die Teilschritte eines Frames). */
@@ -121,7 +116,7 @@
         lo[a] = Math.min(...list.map((p) => p[a])) - 1.2;
         hi[a] = Math.max(...list.map((p) => p[a])) + 1.2;
       }
-      return this.colliders.filter((b) => AXES.every((a) => b.max[a] > lo[a] && b.min[a] < hi[a]));
+      return this.space.near(lo.x, lo.z, hi.x, hi.z).filter((b) => AXES.every((a) => b.max[a] > lo[a] && b.min[a] < hi[a]));
     }
 
     /**
@@ -164,7 +159,7 @@
         sticks.push(['gunBack', 'gunFront', 0.6]);
         root.add(figure.gun);
       }
-      const body = new Body(points, sticks, APART, (list) => this.near(list), (x, z) => this.floorAt(x, z));
+      const body = new Body(points, sticks, APART, (list) => this.near(list), (x, z) => this.space.floor(x, z));
       const feet = points.footL.y;
       for (const [name, p] of Object.entries(points)) {
         const lever = 0.65 + 0.35 * clamp(p.y - feet, 0, 1.6);    // oben mehr Schwung als unten: der Körper kippt

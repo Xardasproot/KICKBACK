@@ -25,7 +25,7 @@
       this.name = name;
       this.hat = Math.floor(rand(0, FPS.HAT_IDS.length));
       this.color = Math.floor(rand(0, FPS.PLAYER_COLORS.length));
-      this.player = new FPS.Player(world.colliders, quiet, noRig, world.pits);
+      this.player = new FPS.Player(world.space, quiet, noRig);
       this.input = { keys: new Set(), pressed: new Set(), walk: { forward: 0, strafe: 0 }, down(code) { return this.keys.has(code); } };
       this.score = this.kills = this.deaths = this.best = this.run = 0;   // run = Kills ohne Tod
       this.weapon = 'ar15';

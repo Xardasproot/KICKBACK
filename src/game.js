@@ -38,11 +38,11 @@
   const world = new FPS.World(scene);
   const input = new FPS.Input(canvas);
   const rig = new FPS.CameraRig(camera);
-  const player = new FPS.Player(world.colliders, sound, rig, world.pits);
+  const player = new FPS.Player(world.space, sound, rig);
   const hud = new FPS.Hud();
 
   const { Debris, Smoke, Tracers, Decals, MuzzleFlash } = FPS.fx;
-  const debris = new Debris(scene, 1800);
+  const debris = new Debris(scene, 1800, { ground: (at) => world.space.ground(at.x, at.y, at.z) });
   const smoke = new Smoke(scene, 320);
   const tracers = new Tracers(scene);
   const decals = new Decals(scene);
@@ -56,7 +56,7 @@
   scene.add(worldFlash);
   viewScene.add(viewFlash);
 
-  const ragdolls = new FPS.Ragdolls(scene, world.colliders, world.pits);
+  const ragdolls = new FPS.Ragdolls(scene, world.space);
   const targets = new FPS.Targets(scene, { debris, smoke, sound, colliders: world.colliders, ragdolls });
   const weapons = new FPS.WeaponSystem(viewScene, sound, { flash, casings, smoke: gunSmoke });
 

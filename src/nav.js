@@ -5,6 +5,7 @@
   const STEP = 0.45;        // so hoch läuft man ohne Sprung
   const CLIMB = 1.9;        // so hoch zieht man sich hoch
   const DROP = 6;
+  const HILL = 0.95;        // so steil (pro Meter) darf ein Geländehang sein
   const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
   class Nav {
@@ -12,7 +13,8 @@
     constructor(world, starts, low) {
       this.half = FPS.CONFIG.arena.half;
       this.size = Math.round(this.half * 2);
-      this.colliders = world.colliders;
+      this.space = world.space || new FPS.Space(world);
+      this.terrain = world.terrain;
       this.low = low;
       this.boxes = Array.from({ length: this.size * this.size }, () => []);   // Boxen, die ein Körper in der Feldmitte berührt
       for (const box of world.colliders) {
@@ -26,8 +28,7 @@
       for (let c = 0; c < this.boxes.length; c++) {
         this.first[c] = this.y.length;
         const x = this.x(c), z = this.z(c);
-        const pit = world.pits.find((r) => x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3]);
-        const tops = [pit ? -pit[4] : 0];
+        const tops = [this.space.floor(x, z)];
         for (const b of this.boxes[c]) if (x >= b.min.x && x <= b.max.x && z >= b.min.z && z <= b.max.z) tops.push(b.max.y);
         tops.sort((a, b) => a - b);
         tops.forEach((y, k) => {
@@ -103,14 +104,14 @@
         const next = b * this.size + a;
         for (let m = this.first[next]; m < this.first[next + 1]; m++) {
           const up = this.y[m] - y;
-          if (Math.abs(up) <= STEP) { walk[k] = m; list.push(m, 1); }
+          if (Math.abs(up) <= STEP || (this.terrain && Math.abs(up) <= HILL && n === this.first[c] && m === this.first[next])) { walk[k] = m; list.push(m, 1); }
           else if (up > 0 && up <= CLIMB && this.clear(c, this.y[m], this.y[m] + BODY) && this.clear(c, y, this.y[m] + BODY)) list.push(m, 5 + up);
           else if (up < 0 && up >= -DROP && this.clear(next, this.y[m], y + BODY)) list.push(m, 1.5 - up * 0.4);
         }
       });
       for (const [p, q] of [[0, 2], [0, 3], [1, 2], [1, 3]]) {   // schräg nur, wenn beide Seiten frei sind
         if (walk[p] < 0 || walk[q] < 0) continue;
-        const m = this.level(c + SIDES[p][0] + SIDES[q][1] * this.size, y);
+        const m = this.level(c + SIDES[p][0] + SIDES[q][1] * this.size, y, this.terrain ? 1.2 : STEP);
         if (m >= 0) list.push(m, 1.42);
       }
       return (this.links[n] = list);
@@ -186,19 +187,9 @@
       return null;
     }
 
-    /** Steht zwischen zwei Punkten eine Wand? (nur Kollisionsboxen, viel billiger als ein Raycast auf die Szene) */
+    /** Steht zwischen zwei Punkten eine Wand? */
     blocked(a, b) {
-      const dx = b.x - a.x || 1e-9, dy = b.y - a.y || 1e-9, dz = b.z - a.z || 1e-9;
-      for (const box of this.colliders) {
-        if (box.wire) continue;
-        const { min, max } = box;
-        const x0 = (min.x - a.x) / dx, x1 = (max.x - a.x) / dx;
-        const y0 = (min.y - a.y) / dy, y1 = (max.y - a.y) / dy;
-        const z0 = (min.z - a.z) / dz, z1 = (max.z - a.z) / dz;
-        const near = Math.max(0, Math.min(x0, x1), Math.min(y0, y1), Math.min(z0, z1));
-        if (near <= Math.min(1, Math.max(x0, x1), Math.max(y0, y1), Math.max(z0, z1))) return true;
-      }
-      return false;
+      return this.space.blocked(a, b);
     }
   }
 

@@ -1,11 +1,13 @@
 // Bewegung, Sprung, Kollision und Rückstoß-Knockback.
 (() => {
   const { damp } = FPS.util;
+  const MAX_SLOPE = 1.5;   // steilster begehbarer Hang (Höhe pro Meter)
 
   class Player {
-    constructor(colliders, sound, rig, pits = []) {
-      this.colliders = colliders;
-      this.pits = pits;   // Senken im Boden: [x0, z0, x1, z1, Tiefe]
+    /** space: Raum-Abfragen der Welt (world.space). */
+    constructor(space, sound, rig) {
+      this.space = space;
+      this.cover = null;  // Zwischenspeicher: Boxen in der Umgebung, bis man sie verlässt
       this.sound = sound;
       this.rig = rig;
       this.position = new THREE.Vector3();
@@ -69,6 +71,17 @@
       this.onGround = true;
     }
 
+    /** Boxen im Umkreis r. Gemerkt wird ein größeres Stück, damit nicht jeder Teilschritt neu sucht. */
+    near(x, z, r) {
+      this.space.refresh();
+      let c = this.cover;
+      if (!c || c.version !== this.space.version || x - r < c.x0 || x + r > c.x1 || z - r < c.z0 || z + r > c.z1) {
+        const m = r + 3;
+        c = this.cover = { x0: x - m, z0: z - m, x1: x + m, z1: z + m, boxes: this.space.near(x - m, z - m, x + m, z + m), version: this.space.version };
+      }
+      return c.boxes;
+    }
+
     emit(name, data) {
       if (this.onEvent) this.onEvent(name, data);
     }
@@ -94,7 +107,7 @@
     canStand() {
       const { radius, height } = FPS.CONFIG.player;
       const p = this.position;
-      return !this.colliders.some((box) =>
+      return !this.near(p.x, p.z, radius).some((box) =>
         p.x + radius > box.min.x && p.x - radius < box.max.x &&
         p.z + radius > box.min.z && p.z - radius < box.max.z &&
         p.y + height > box.min.y && p.y < box.max.y - 0.001);
@@ -104,8 +117,8 @@
     fits(x, y, z) {
       const { radius, height } = FPS.CONFIG.player;
       const half = FPS.CONFIG.arena.half;
-      if (Math.abs(x) > half - radius || Math.abs(z) > half - radius) return false;
-      return !this.colliders.some((box) =>
+      if (Math.abs(x) > half - radius || Math.abs(z) > half - radius || y < this.space.floor(x, z) - 0.05) return false;
+      return !this.near(x, z, radius).some((box) =>
         x + radius > box.min.x && x - radius < box.max.x &&
         z + radius > box.min.z && z - radius < box.max.z &&
         y + height > box.min.y && y < box.max.y - 0.001);
@@ -117,9 +130,9 @@
       const p = this.position;
       const px = p.x + fx * (radius + 0.35);
       const pz = p.z + fz * (radius + 0.35);
-      for (const box of this.colliders) {
-        if (px < box.min.x || px > box.max.x || pz < box.min.z || pz > box.max.z) continue;
-        const top = box.max.y;
+      const tops = [this.space.floor(px, pz)];   // auch steile Geländekanten (Graben)
+      for (const box of this.near(px, pz, 0.1)) if (px >= box.min.x && px <= box.max.x && pz >= box.min.z && pz <= box.max.z) tops.push(box.max.y);
+      for (const top of tops) {
         if (top <= p.y + 0.45 || top > p.y + move.mantle.reach) continue;
         const tx = p.x + fx * (radius + 0.55);
         const tz = p.z + fz * (radius + 0.55);
@@ -242,7 +255,7 @@
         const px = p.x + dx * reach;
         const pz = p.z + dz * reach;
         let found = null;
-        for (const box of this.colliders) {
+        for (const box of this.near(px, pz, 0.1)) {
           if (px > box.min.x && px < box.max.x && pz > box.min.z && pz < box.max.z &&
               box.min.y < p.y + 0.4 && box.max.y > p.y + 1.5) {
             found = box;
@@ -628,6 +641,7 @@
       }
 
       const wasGrounded = this.onGround;
+      const { terrain } = this.space.world;
       const fallSpeed = this.velocity.y;
       this.onGround = false;
 
@@ -640,6 +654,15 @@
         this.move('x', dx / steps);
         this.move('z', dz / steps);
         this.move('y', dy / steps);
+      }
+      // Bergab auf dem Gelände bleiben, statt bei jedem Schritt kurz abzuheben
+      if (terrain && wasGrounded && !this.onGround && this.velocity.y <= 0) {
+        const floor = this.space.floor(this.position.x, this.position.z);
+        if (this.position.y - floor < 0.4 && this.position.y - floor < hs * dt * 1.5 + 0.05) {
+          this.position.y = floor;
+          this.velocity.y = 0;
+          this.onGround = true;
+        }
       }
 
       this.knock.multiplyScalar(Math.exp(-(this.onGround ? 6 : this.launched ? 0.45 : 2.5) * dt));
@@ -721,15 +744,23 @@
         this.knock[axis] = 0;
       }
 
-      const pit = axis === 'y' && this.pits.find((r) => p.x >= r[0] && p.x <= r[2] && p.z >= r[1] && p.z <= r[3]);   // Ränder zählen mit, sonst Lücke zwischen zwei Stollenstücken
-      const floor = pit ? -pit[4] : 0;
-      if (axis === 'y' && p.y <= floor) {
-        p.y = floor;
-        this.velocity.y = 0;
-        this.onGround = true;
+      if (axis === 'y') {
+        const floor = this.space.floor(p.x, p.z);
+        if (p.y <= floor) {
+          p.y = floor;
+          this.velocity.y = 0;
+          this.onGround = true;
+        }
+      } else if (this.space.world.terrain) {
+        // Hang: flache gehen von selbst, zu steile (Grabenwand) halten auf wie eine Mauer
+        const rise = this.space.floor(p.x, p.z) - p.y;
+        if (rise > Math.abs(amount) * MAX_SLOPE + 0.02) {
+          p[axis] -= amount;
+          this.velocity[axis] = this.knock[axis] = 0;
+        } else if (rise > 0) p.y += rise;
       }
 
-      for (const box of this.colliders) {
+      for (const box of this.near(p.x, p.z, radius + 0.1)) {
         const overlaps =
           p.x + radius > box.min.x && p.x - radius < box.max.x &&
           p.y + height > box.min.y && p.y < box.max.y - 0.001 &&

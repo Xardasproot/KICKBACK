@@ -6,8 +6,10 @@
 
   /** Gepoolte Splitter als InstancedMesh (ein Draw Call). */
   class Debris {
-    constructor(scene, capacity, { bounce = true } = {}) {
+    /** ground(position): Höhe der Fläche unter einem neuen Splitter; ohne sie prallt er auf Höhe 0 ab. */
+    constructor(scene, capacity, { bounce = true, ground = () => 0 } = {}) {
       this.bounce = bounce;
+      this.ground = ground;
       this.next = 0;
       this.items = Array.from({ length: capacity }, () => ({
         life: 0, size: 0.1, gravity: 18,
@@ -36,6 +38,7 @@
       p.size = size;
       p.life = life;
       p.gravity = gravity;
+      p.floor = this.bounce ? this.ground(position) : 0;   // shortcut: Höhe am Startpunkt, reicht für die kurzen Flüge
       p.rotation.set(rand(0, 6), rand(0, 6), rand(0, 6));
       p.spin.set(rand(-12, 12), rand(-12, 12), rand(-12, 12));
       this.mesh.setColorAt(i, this.color.set(color));
@@ -53,8 +56,8 @@
         p.rotation.x += p.spin.x * dt;
         p.rotation.y += p.spin.y * dt;
         p.rotation.z += p.spin.z * dt;
-        if (this.bounce && p.position.y < p.size / 2) {
-          p.position.y = p.size / 2;
+        if (this.bounce && p.position.y < p.floor + p.size / 2) {
+          p.position.y = p.floor + p.size / 2;
           p.velocity.y *= -0.35;
           p.velocity.x *= 0.7;
           p.velocity.z *= 0.7;

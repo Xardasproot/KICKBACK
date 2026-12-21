@@ -18,7 +18,7 @@
       const sphere = new THREE.IcosahedronGeometry(1, 1);
       const core = new THREE.IcosahedronGeometry(1, 0);
       const ring = new THREE.TorusGeometry(1, 0.05, 4, 18);
-      this.waves = Array.from({ length: 3 }, () => {
+      this.waves = Array.from({ length: 8 }, () => {
         const group = new THREE.Group();
         group.visible = false;
         const parts = {

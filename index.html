@@ -182,9 +182,10 @@
     // Klassische Skripte statt ES-Module, damit ein Doppelklick auf index.html genügt.
     const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
     const FILES = [
-      'config', 'util', 'audio', 'input', 'glass', 'figure', 'ragdoll', 'world', 'frontline', 'maps', 'effects', 'viewmodels', 'scope-optic', 'shotgun', 'deagle', 'rail-cannon', 'supernova', 'ragnarok', 'attachments', 'explosion', 'singularity', 'orbital', 'gunship', 'missile', 'turret',
+      'config', 'util', 'audio', 'input', 'glass', 'figure', 'ragdoll', 'space', 'world', 'frontline', 'maps', 'effects', 'viewmodels', 'scope-optic', 'shotgun', 'deagle', 'rail-cannon', 'supernova', 'ragnarok', 'attachments', 'explosion', 'singularity', 'orbital', 'gunship', 'missile', 'turret',
       'camera-rig', 'player', 'weapons', 'targets', 'hud', 'net', 'match', 'gadgets', 'artillery', 'nav', 'bots', 'chat', 'menu', 'game'
     ];
+    if (new URLSearchParams(location.search).has('debug')) FILES.splice(1, 0, 'selftest');
 
     const showError = (message) => {
       const box = document.getElementById('error');

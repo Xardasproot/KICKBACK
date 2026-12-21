@@ -15,6 +15,8 @@
       this.posts = [];      // Schützenstände für Bots: [x, z, y, Blickrichtung, Seite 0/1/2 = beide]
       this.mgs = [];        // fest aufgestellte MGs: [x, y, z, Blickrichtung]
       this.guns = [];       // Geschütze: [x, y, z, Blickrichtung]
+      this.terrain = null;  // Höhenfeld der Map (oder null = ebener Boden)
+      this.space = new FPS.Space(this);
       this.time = 0;
       this.trimDrop = 0;    // > 0: Leuchtstreifen nur als Kante statt über die ganze Oberseite
       this.root = null;     // alles, was zur aktuellen Map gehört
@@ -31,6 +33,8 @@
         this.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
       }
       this.solids.length = this.colliders.length = this.clouds.length = this.pads.length = this.pits.length = this.gates.length = this.vents.length = this.posts.length = this.mgs.length = this.guns.length = 0;
+      this.terrain = null;
+      this.space.dirty();
       this.root = new THREE.Group();
       this.scene.add(this.root);
       this.mapId = id;
