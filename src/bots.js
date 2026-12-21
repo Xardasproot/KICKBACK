@@ -151,9 +151,10 @@
       this.state(bot);
     }
 
-    /** Bodenhöhe auf Gelände-Maps, sonst 0. */
+    /** Bodenhöhe für die Wegsuche. Ohne Gelände zählen niedrige Boxen mit: FRONTLINEs Boden liegt auf 1,6 m. */
     ground(x, z) {
-      return this.ctx.world.terrain ? this.ctx.world.space.floor(x, z) : 0;
+      const { terrain, space } = this.ctx.world;
+      return terrain ? space.floor(x, z) : space.ground(x, 2, z);
     }
 
     /** Positionspaket, genau wie von einem echten Mitspieler. */
@@ -205,9 +206,9 @@
       const p = bot.player;
       const range = this.ctx.match.real ? 120 : 95;
       const foes = this.enemies(bot).map((foe) => ({ foe, d: foe.at.distanceTo(p.position) }));
-      if (bot.weapon === 'rocket') {   // Raketenschütze: Fahrzeuge gehen vor
+      if (this.ctx.match.teams) {   // Raketenschütze: Fahrzeuge gehen vor. Auf Helikopter schießen alle.
         const { vehicles } = this.ctx;
-        for (const v of vehicles.list) if (v.dead <= 0 && vehicles.hostile(v, bot.id)) foes.push({ foe: { id: `veh${v.n}`, at: v.position, height: 2, eye: 1.6, vehicle: v }, d: v.position.distanceTo(p.position) * 0.4 });
+        for (const v of vehicles.list) if (v.dead <= 0 && (bot.weapon === 'rocket' || v.kind === 'heli') && vehicles.hostile(v, bot.id)) foes.push({ foe: { id: `veh${v.n}`, at: v.position, height: 2, eye: 1.6, vehicle: v }, d: v.position.distanceTo(p.position) * (bot.weapon === 'rocket' ? 0.4 : 1.3) });
       }
       foes.sort((a, b) => a.d - b.d);
       let found = null;
@@ -459,7 +460,7 @@
       for (const f of conquest.flags) {
         const safe = f.owner === team && Math.abs(f.value) === 1 && !f.count[1 - team];
         const helpers = this.list.filter((b) => b !== bot && match.teamOf(b.id) === team && b.flag === f.name).length;
-        const cost = Math.hypot(f.x - p.x, f.z - p.z) * (vehicle ? 0.5 : 1) + (safe ? 170 : 0) + helpers * 28 + rand(0, 60);
+        const cost = Math.hypot(f.x - p.x, f.z - p.z) * (vehicle ? 0.5 : 1) + (safe ? 170 : 0) + helpers * 45 + rand(0, 60);
         if (cost < least) { least = cost; best = f; }
       }
       bot.flag = best && best.name;
@@ -640,6 +641,7 @@
       bot.climbing = false;
       if (arrived) this.arrive(bot, dt);
       else if (bot.path && bot.goal) dir = this.follow(bot, input);
+      if (bot.ride) return;   // eben eingestiegen: ab hier lenkt bot-drivers.js
 
       const hunter = match.party.infected(bot.id);
       bot.claw = (bot.claw || 0) - dt;
@@ -659,7 +661,9 @@
         const close = bot.weapon === 'shotgun';
         if (real) {
           // Realistic: stehen bleiben und schießen, zum Nachladen ducken; nur die Shotgun muss ran
-          if (!close || d < 14) dir = null;
+          // Unterwegs zu einer Flagge: im Wechsel feuern und weiter vorrücken, sonst kommt nie jemand übers Feld
+          const rush = bot.goal && bot.goal.flag && d > 12 && bot.seen % 4.5 > 1.8 && !(bot.reload > 0);
+          if (!rush && (!close || d < 14)) dir = null;
           if (bot.reload > 0 || (bot.hp < 50 && bot.cooldown > 0.3)) input.keys.add('KeyC');
         } else if (d < 45 && match.mode !== 'koth') {
           if (bot.strafe <= 0) { bot.strafe = rand(0.4, 1.3); bot.side = Math.random() < 0.5 ? -1 : 1; }

@@ -100,6 +100,40 @@
     return { root, wheels, gun };
   }
 
+  function buildHeli(color) {
+    const root = new THREE.Group();
+    piece(root, B(1.7, 1.5, 3.4), color, 0, 1.5, -0.3);
+    piece(root, B(1.4, 0.9, 1.1), 0x8be9ff, 0, 1.5, -2.3, 0.35);
+    piece(root, B(1.45, 0.4, 1.3), color, 0, 0.95, -2.3);
+    piece(root, B(1.1, 0.5, 2), 0x2b2f34, 0, 2.45, -0.1);
+    piece(root, B(0.5, 0.55, 4.2), color, 0, 1.9, 3.4, 0.05);
+    piece(root, B(0.12, 1.5, 0.9), color, 0, 2.5, 5.3, -0.3);
+    piece(root, B(1.9, 0.1, 0.6), color, 0, 1.95, 4.8);
+    for (const k of [-1, 1]) {
+      piece(root, B(0.1, 0.1, 3.8), 0x24272b, k * 0.95, 0.06, -0.3);
+      for (const z of [-1.3, 0.8]) piece(root, B(0.08, 0.8, 0.08), 0x24272b, k * 0.85, 0.42, z, 0, 0, k * 0.25);
+      piece(root, B(1, 0.12, 0.6), color, k * 1.3, 1.35, -0.1);
+      piece(root, C(0.24, 0.24, 1.3, 8), 0x3a404b, k * 1.7, 1.2, -0.2, Math.PI / 2);
+      piece(root, C(0.2, 0.2, 0.06, 8), 0xff7a3d, k * 1.7, 1.2, -0.87, Math.PI / 2);
+    }
+    piece(root, C(0.09, 0.12, 0.5, 7), 0x2b2f34, 0, 2.9, -0.1);
+    const rotor = new THREE.Group();
+    rotor.position.set(0, 3.15, -0.1);
+    root.add(rotor);
+    piece(rotor, B(0.28, 0.05, 9), 0x1b1e24, 0, 0, 0);
+    piece(rotor, B(9, 0.05, 0.28), 0x1b1e24, 0, 0.02, 0);
+    const tail = new THREE.Group();
+    tail.position.set(0.2, 2.7, 5.4);
+    root.add(tail);
+    piece(tail, B(0.04, 1.7, 0.16), 0x1b1e24, 0, 0, 0);
+    piece(tail, B(0.04, 0.16, 1.7), 0x1b1e24, 0.02, 0, 0);
+    const gun = gunMount(root, 0, 0.5, -1.7);
+    return { root, wheels: [], rotor, tail, gun };
+  }
+  const BUILD = { tank: buildTank, jeep: buildJeep, heli: buildHeli };
+  /** Plätze, auf denen man unsichtbar und geschützt sitzt: [Fahrer, Schütze]. */
+  const CLOSED = { tank: [true, false], jeep: [false, false], heli: [true, true] };
+
   /** Teile, die sich nicht gegeneinander bewegen, je Farbe zu einem Mesh zusammenfassen. */
   function compact(group, wheels) {
     const byMaterial = new Map();
@@ -120,7 +154,8 @@
   class Vehicle {
     constructor(n, [kind, x, z, yaw, team]) {
       Object.assign(this, { n, kind, cfg: CFG[kind], team, home: [x, z, yaw] });
-      Object.assign(this, kind === 'tank' ? buildTank(TEAM[team]) : buildJeep(TEAM[team]));
+      Object.assign(this, BUILD[kind](TEAM[team]));
+      this.vel = new THREE.Vector3();   // nur der Helikopter: Geschwindigkeit in alle Richtungen
       compact(this.root, this.wheels);
       this.hull = [];
       this.root.traverse((o) => { if (o.isMesh) { o.userData.vehicle = this; this.hull.push(o); } });
@@ -137,6 +172,8 @@
       this.hp = this.cfg.hp;
       this.dead = 0;                 // > 0: zerstört, Sekunden bis zum Ersatz
       this.cooldown = this.mgCooldown = this.recoil = this.idle = 0;
+      this.vel.set(0, 0, 0);
+      this.rockets = this.cfg.rockets || 0;
       this.shot = null;              // Lage laut Fahrer am anderen Ende
       this.hurtBy = null;
       this.settled = false;
@@ -208,7 +245,7 @@
     /** Sitzt jemand unsichtbar und unverwundbar hinter Panzerstahl? */
     armored(id) {
       const s = this.seatOf(id);
-      return !!s && s.v.kind === 'tank' && s.seat === 0;
+      return !!s && CLOSED[s.v.kind][s.seat];
     }
 
     /** Team der Besatzung (null = leer). */
@@ -288,6 +325,7 @@
     exitSpot(v, body) {
       const { space } = this.ctx.world;
       const c = Math.cos(v.yaw), s = Math.sin(v.yaw);
+      if (this.airborne(v)) return body.position.set(v.position.x + c * 3.4, v.position.y, v.position.z - s * 3.4);   // Absprung
       const w = v.cfg.width / 2 + 0.7, l = v.cfg.length / 2 + 0.7;
       for (const [x, z] of [[-w, 0], [w, 0], [0, l], [0, -l], [-w, l], [w, l]]) {
         const px = v.position.x + x * c + z * s, pz = v.position.z - x * s + z * c;
@@ -383,6 +421,7 @@
       if (v.dead > 0) return;
       const { explosions, sound, camera, match, bots, smoke, rig, debris } = this.ctx;
       const crew = [...v.seats];
+      const killer = typeof by === 'string' && !crew.includes(by) ? by : null;   // selbst abgestürzt: niemand bekommt den Kill
       v.hp = 0;
       v.dead = v.cfg.respawn;
       const at = v.position.clone().setY(v.position.y + 1.2);
@@ -395,11 +434,11 @@
       if (this.mine && this.mine.v === v) {
         this.leave();
         match.safe = 0;
-        if (match.mode) match.hurt(typeof by === 'string' ? by : null, 999, cause);
+        if (match.mode) match.hurt(killer, 999, cause);
       }
       for (const id of crew) {
         const bot = id && bots().byId(id);
-        if (bot) { bot.safe = 0; bots().leaveVehicle(bot); bots().hurt(bot, typeof by === 'string' ? by : null, 999, cause); }
+        if (bot) { bot.safe = 0; bots().leaveVehicle(bot); bots().hurt(bot, killer, 999, cause); }
       }
       if (by === this.me && match.mode) match.wrecked(v);
       v.seats[0] = v.seats[1] = null;
@@ -440,6 +479,84 @@
       this.ram(v);
     }
 
+    airborne(v) {
+      return v.kind === 'heli' && v.position.y > this.ctx.world.space.floor(v.position.x, v.position.z) + 1;
+    }
+
+    /** Helikopter: ein Schritt Flug. ahead, side, up von -1 bis 1, yaw = gewünschte Richtung. */
+    fly(v, ahead, side, up, yaw, dt) {
+      const { cfg } = v;
+      const { space } = this.ctx.world;
+      v.yaw = wrap(v.yaw + clamp(wrap(yaw - v.yaw), -cfg.turn * dt, cfg.turn * dt));
+      const f = v.forward;
+      const ground = space.floor(v.position.x, v.position.z);
+      const landed = v.position.y - ground < 0.15;
+      if (landed && up <= 0) { ahead = side = 0; }
+      const want = new THREE.Vector3(f.x * ahead * cfg.speed - f.z * side * cfg.speed * 0.6, up * cfg.lift, f.z * ahead * cfg.speed + f.x * side * cfg.speed * 0.6);
+      if (v.position.y > ground + cfg.ceiling) want.y = Math.min(want.y, -3);
+      const k = 1 - Math.exp(-(landed ? 5 : 1.5) * dt);
+      v.vel.x += (want.x - v.vel.x) * k;
+      v.vel.z += (want.z - v.vel.z) * k;
+      v.vel.y += (want.y - v.vel.y) * (1 - Math.exp(-2.6 * dt));
+      v.position.addScaledVector(v.vel, dt);
+      const half = FPS.CONFIG.arena.half - 4;
+      v.position.x = clamp(v.position.x, -half, half);
+      v.position.z = clamp(v.position.z, -half, half);
+      this.touchdown(v);
+      // Häuser, Bäume, Masten: abprallen und Schaden nach Tempo
+      const p = v.position, r = 1.9;
+      for (const { min, max } of space.near(p.x - r, p.z - r, p.x + r, p.z + r)) {
+        if (max.y < p.y + 0.3 || min.y > p.y + 3) continue;
+        const dx = p.x - clamp(p.x, min.x, max.x), dz = p.z - clamp(p.z, min.z, max.z);
+        const d = Math.hypot(dx, dz);
+        if (d >= r) continue;
+        const crash = Math.hypot(v.vel.x, v.vel.z);
+        if (crash > 7) this.crash(v, crash * 9);
+        if (d < 0.01) p.y = max.y; else { p.x += dx / d * (r - d); p.z += dz / d * (r - d); }
+        v.vel.multiplyScalar(0.3);
+      }
+      v.speed = v.vel.x * f.x + v.vel.z * f.z;
+      this.tilt(v, dt);
+    }
+
+    /** Boden unter dem Helikopter: hart aufsetzen macht Schaden. */
+    touchdown(v) {
+      const ground = this.ctx.world.space.floor(v.position.x, v.position.z);
+      if (v.position.y > ground) return false;
+      v.position.y = ground;
+      if (v.vel.y < -11) this.crash(v, -v.vel.y * 45);
+      v.vel.y = Math.max(0, v.vel.y);
+      return true;
+    }
+
+    /** Schaden durch einen Aufprall (ohne Gegner). */
+    crash(v, amount) {
+      if (this.host) this.damage(v, amount, null, 'veh');
+      else this.ctx.net.event({ e: 'vhit', n: v.n, d: round(amount), w: 'veh' });
+    }
+
+    /** Nase runter beim Beschleunigen. */
+    tilt(v, dt) {
+      v.pitch = damp(v.pitch, clamp(-v.speed * 0.014, -0.4, 0.3), 5, dt);
+      const side = v.vel.x * -v.forward.z + v.vel.z * v.forward.x;
+      v.roll = damp(v.roll, clamp(-side * 0.02, -0.35, 0.35), 5, dt);
+      this.pose(v);
+    }
+
+    /** Bordraketen auf einen Punkt. by: 'me' oder ein Bot. */
+    salvo(v, target, by) {
+      const { projectiles, sound, camera } = this.ctx;
+      const { rocket } = FPS.CONFIG.projectiles;
+      v.rockets--;
+      v.cooldown = v.rockets > 0 ? v.cfg.salvo : v.cfg.reload;
+      const at = v.root.localToWorld(new THREE.Vector3(v.rockets % 2 ? 1.7 : -1.7, 1.2, -1.4));
+      const dx = target.x - at.x, dz = target.z - at.z;
+      const pitch = FPS.lob(Math.hypot(dx, dz), target.y - at.y, rocket.speed, rocket.gravity);
+      const yaw = v.yaw + clamp(wrap(Math.atan2(-dx, -dz) - v.yaw), -0.5, 0.5);
+      projectiles.fire('rocket', at, new THREE.Vector3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)).multiplyScalar(rocket.speed), by, v);
+      sound.launch(at.distanceTo(camera.position));
+    }
+
     /** Aus Wänden und anderen Fahrzeugen schieben; Zäune, Bäume und Hauswände gibt es danach nicht mehr. */
     collide(v) {
       const { world } = this.ctx;
@@ -466,7 +583,7 @@
         }
       }
       for (const o of this.list) {
-        if (o === v || o.dead > 0) continue;
+        if (o === v || o.dead > 0 || this.airborne(o)) continue;
         const dx = v.position.x - o.position.x, dz = v.position.z - o.position.z;
         const d = Math.hypot(dx, dz) || 1, least = (cfg.width + o.cfg.width) / 2 + 0.7;
         if (d >= least) continue;
@@ -478,6 +595,11 @@
 
     /** Auf den Boden stellen und an den Hang legen. */
     settle(v, dt) {
+      if (v.kind === 'heli') {
+        if (dt >= 1) { v.position.y = this.ctx.world.space.floor(v.position.x, v.position.z); v.pitch = v.roll = 0; }
+        this.tilt(v, dt);
+        return;
+      }
       const { space } = this.ctx.world;
       const { x, z } = v.position;
       const f = v.forward;
@@ -570,6 +692,7 @@
 
     /** Auge des MG-Schützen. */
     gunEye(v) {
+      if (v.kind === 'heli') return v.gun.yaw.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, -0.15, 0));   // unter dem Rumpf
       return v.gun.yaw.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(Math.sin(v.gunYaw) * 0.55, 0.72, Math.cos(v.gunYaw) * 0.55));
     }
 
@@ -584,7 +707,7 @@
         this.leave();
         return false;
       }
-      if (input.pressed.has('Space')) this.swap();
+      if (input.pressed.has('KeyF')) { input.pressed.delete('KeyF'); this.swap(); }
       const base = FPS.CONFIG.camera.fov;
       rig.look(player, input.dx, input.dy, FPS.CONFIG.player.sensitivity * (camera.fov / base));
       player.pitch = clamp(player.pitch, -1.1, 0.7);
@@ -595,14 +718,15 @@
       if (this.mine.seat === 0) {
         const throttle = (input.down('KeyW') ? 1 : 0) - (input.down('KeyS') ? 1 : 0);
         const steer = (input.down('KeyD') ? 1 : 0) - (input.down('KeyA') ? 1 : 0);
-        this.drive(v, throttle, steer, dt);
+        if (v.kind === 'heli') this.fly(v, throttle, steer, (input.down('Space') ? 1 : 0) - (input.down('KeyC') ? 1 : 0), player.yaw, dt);
+        else this.drive(v, throttle, steer, dt);
         const tank = v.kind === 'tank';
         const gunner = tank && this.zoom > 0.5;
-        const pivot = v.position.clone().setY(v.position.y + (tank ? 3.1 : 2.3));
+        const pivot = v.position.clone().setY(v.position.y + (tank ? 3.1 : v.kind === 'heli' ? 3.4 : 2.3));
         if (gunner) camera.position.copy(v.barrel.getWorldPosition(new THREE.Vector3())).add(new THREE.Vector3(0, 0.55, 0)).addScaledVector(look, 1.2);
         else {
           // Verfolgerkamera: nicht durch Wände oder unter die Erde
-          let back = tank ? 9 : 7;
+          let back = tank ? 9 : v.kind === 'heli' ? 13 : 7;
           this.ray.set(pivot, look.clone().negate());
           this.ray.far = back;
           const wall = this.ray.intersectObjects(this.ctx.world.solids.filter((o) => o.userData.vehicle !== v), false)[0];
@@ -616,9 +740,10 @@
         camera.updateProjectionMatrix();
         camera.updateMatrixWorld();
         if (tank) this.tankGun(v, input, look, camera, dt);
+        if (v.kind === 'heli') this.heliGun(v, input, look, camera);
       } else {
         v.gunYaw = player.yaw;
-        v.gunPitch = clamp(player.pitch, -0.4, 0.8);
+        v.gunPitch = v.kind === 'heli' ? clamp(player.pitch, -1.1, 0.3) : clamp(player.pitch, -0.4, 0.8);
         this.pose(v);
         camera.position.copy(this.gunEye(v));
         const shake = rig.trauma * rig.trauma * FPS.CONFIG.camera.shake * 0.03;
@@ -669,9 +794,26 @@
       this.mark.classList.toggle('ready', v.cooldown <= 0);
     }
 
+    /** Raketen auf den Punkt in der Bildmitte; die Marke zeigt ihn. */
+    heliGun(v, input, look, camera) {
+      this.ray.set(camera.position, look);
+      this.ray.far = 320;
+      const hit = this.ray.intersectObjects(this.ctx.world.solids.filter((o) => o.userData.vehicle !== v).concat(this.ctx.net.hittables()), false)[0];
+      const target = hit ? hit.point : camera.position.clone().addScaledVector(look, 220);
+      const at = target.clone().project(camera);
+      this.mark.classList.toggle('hidden', at.z > 1);
+      this.mark.style.transform = `translate(${((at.x + 1) / 2 * window.innerWidth).toFixed(1)}px, ${((1 - at.y) / 2 * window.innerHeight).toFixed(1)}px)`;
+      this.mark.classList.toggle('ready', v.cooldown <= 0 && v.rockets > 0);
+      if (input.fire && v.cooldown <= 0 && v.rockets > 0) { this.salvo(v, target, 'me'); this.ctx.rig.addShake(0.35); }
+      else if (input.firePressed && v.cooldown > 0) this.ctx.sound.empty();
+    }
+
     /** Spieler oder Bot auf seinen Platz setzen. */
     sit(v, body, seat) {
-      if (seat === 1) {
+      if (v.kind === 'heli') {
+        body.position.copy(v.position).setY(v.position.y + 0.3);
+        body.seatEye = 1.6;
+      } else if (seat === 1) {
         const at = v.gun.yaw.getWorldPosition(new THREE.Vector3());
         body.position.set(at.x + Math.sin(v.gunYaw) * 0.5, at.y - 0.95, at.z + Math.cos(v.gunYaw) * 0.5);
         body.seatEye = 1.62;
@@ -692,7 +834,7 @@
         v.seats.forEach((id, seat) => {
           const remote = id !== null && this.ctx.net.remotes.get(id);
           if (!remote) return;
-          const hidden = v.kind === 'tank' && seat === 0;
+          const hidden = CLOSED[v.kind][seat];
           const seated = { position: remote.group.position, velocity: new THREE.Vector3() };
           this.sit(v, seated, seat);
           remote.group.rotation.y = seat ? v.gunYaw : v.yaw;
@@ -752,15 +894,33 @@
           }
         }
         for (const w of v.wheels) w.rotation.x += v.speed * dt * -2.4;
+        if (v.kind === 'heli') {
+          if (v.rockets <= 0 && v.cooldown <= 0) v.rockets = v.cfg.rockets;
+          v.spin = damp(v.spin || 0, driver !== null || this.airborne(v) ? 1 : 0, 1.2, dt);
+          v.rotor.rotation.y += v.spin * dt * 26;
+          v.tail.rotation.x += v.spin * dt * 34;
+          // Ohne Pilot fällt er: der Host rechnet den Absturz
+          if (driver === null && this.host && (this.airborne(v) || v.vel.y < -1)) {   // auch der letzte Meter gehört zum Sturz
+            v.shot = null;
+            v.vel.y -= 11 * dt;
+            v.position.addScaledVector(v.vel, dt);
+            v.yaw = wrap(v.yaw + dt * 1.4);
+            this.touchdown(v);
+            this.tilt(v, dt);
+            v.settled = false;
+            if (online && (v.falling = (v.falling || 0) - dt) <= 0) { v.falling = 0.1; this.share(v); }
+            if (v.dead > 0) continue;
+          }
+        }
         // Verlassene Fahrzeuge fernab: nach einer Weile zurück zum Start, sonst fehlen sie
         v.idle = v.seats[0] === null && v.seats[1] === null && Math.hypot(v.position.x - v.home[0], v.position.z - v.home[1]) > 12 ? v.idle + dt : 0;
         if (this.host && v.idle > CFG.abandon) { this.damage(v, 9999, null, 'veh'); continue; }
         if (this.host && v.hp < v.cfg.hp && !v.hurtBy && v.seats[0] !== null) v.hp = Math.min(v.cfg.hp, v.hp + v.cfg.repair * dt);
         if (v.hp < v.cfg.hp * 0.45 && Math.random() < dt * 9) smoke.spawn(v.position.clone().setY(v.position.y + 1.7), new THREE.Vector3(rand(-0.4, 0.4), rand(1, 2), rand(-0.4, 0.4)), { size: rand(0.3, 0.7), life: rand(1, 2), color: v.hp < v.cfg.hp * 0.2 ? 0x1b1b1b : 0x5a5a5a, opacity: 0.6, rise: 1 });
-        if (Math.abs(v.speed) > 5 && Math.random() < dt * 22 && v.position.distanceTo(camera.position) < 90) smoke.spawn(v.position.clone().addScaledVector(v.forward, -v.cfg.length / 2 * Math.sign(v.speed)).add(new THREE.Vector3(rand(-1, 1), 0.2, rand(-1, 1))), new THREE.Vector3(rand(-0.6, 0.6), rand(0.3, 1), rand(-0.6, 0.6)), { size: rand(0.3, 0.7), life: rand(0.6, 1.3), color: 0xb9a983, opacity: 0.35, rise: 0.3 });
+        if (Math.abs(v.speed) > 5 && Math.random() < dt * 22 && !this.airborne(v) && v.position.distanceTo(camera.position) < 90) smoke.spawn(v.position.clone().addScaledVector(v.forward, -v.cfg.length / 2 * Math.sign(v.speed)).add(new THREE.Vector3(rand(-1, 1), 0.2, rand(-1, 1))), new THREE.Vector3(rand(-0.6, 0.6), rand(0.3, 1), rand(-0.6, 0.6)), { size: rand(0.3, 0.7), life: rand(0.6, 1.3), color: 0xb9a983, opacity: 0.35, rise: 0.3 });
         if (driver !== null) {
-          const g = (v.kind === 'tank' ? 1 : 0.6) * clamp(1 - v.position.distanceTo(camera.position) / 75, 0, 1);
-          if (g > loud) { loud = g; pitch = (v.kind === 'tank' ? 34 : 52) * (1 + Math.abs(v.speed) / v.cfg.speed * 1.1); }
+          const g = (v.kind === 'tank' ? 1 : v.kind === 'heli' ? 0.9 : 0.6) * clamp(1 - v.position.distanceTo(camera.position) / (v.kind === 'heli' ? 150 : 75), 0, 1);
+          if (g > loud) { loud = g; pitch = (v.kind === 'tank' ? 34 : v.kind === 'heli' ? 24 : 52) * (1 + Math.abs(v.speed) / v.cfg.speed * 1.1); }
         }
       }
       if (this.list.length || this.humming) sound.engine(loud, pitch);
@@ -789,8 +949,9 @@
       let text = '';
       if (mine) {
         const { v, seat } = mine;
-        const gun = seat === 1 ? 'LMB MG · RMB ZOOM' : v.kind === 'tank' ? (v.cooldown > 0 ? `LOADING ${Math.max(0, v.cooldown).toFixed(1)}` : 'LMB FIRE · RMB SIGHT') : 'DRIVER';
-        text = `${v.cfg.name} · ${Math.round(Math.abs(v.speed) * 3.6)} km/h · ${gun} · ${key('Space')} ${seat ? 'DRIVE' : 'MG'} · ${key('KeyE')} EXIT`;
+        const gun = seat === 1 ? 'LMB MG · RMB ZOOM' : v.kind === 'tank' ? (v.cooldown > 0 ? `LOADING ${Math.max(0, v.cooldown).toFixed(1)}` : 'LMB FIRE · RMB SIGHT')
+          : v.kind === 'heli' ? `${v.rockets > 0 ? `LMB ROCKETS ${v.rockets}` : `LOADING ${Math.max(0, v.cooldown).toFixed(1)}`} · ${key('Space')} UP · ${key('KeyC')} DOWN` : 'DRIVER';
+        text = `${v.cfg.name} · ${Math.round(Math.abs(v.speed) * 3.6)} km/h · ${gun} · ${key('KeyF')} ${seat ? 'DRIVE' : 'MG'} · ${key('KeyE')} EXIT`;
         this.bar.style.width = `${clamp(v.hp / v.cfg.hp, 0, 1) * 100}%`;
         this.bar.style.background = v.hp < v.cfg.hp * 0.35 ? '#ff4757' : '';
       } else if (foot) {

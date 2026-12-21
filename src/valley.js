@@ -291,7 +291,7 @@
       bags(34 * s, 173 * s, 5, true, 0.7);
       // Fahrzeuge: [Art, x, z, Blickrichtung, Team]
       const yaw = s > 0 ? 0 : Math.PI, side = s > 0 ? 0 : 1;
-      w.vehicles.push(['tank', -11 * s, 168 * s, yaw, side], ['tank', 11 * s, 168 * s, yaw, side], ['jeep', -19 * s, 171 * s, yaw, side], ['jeep', 19 * s, 171 * s, yaw, side]);
+      w.vehicles.push(['tank', -11 * s, 168 * s, yaw, side], ['tank', 11 * s, 168 * s, yaw, side], ['jeep', -19 * s, 171 * s, yaw, side], ['jeep', 19 * s, 171 * s, yaw, side], ['heli', 31 * s, 164 * s, yaw, side]);
     });
     w.vehicles.push(['jeep', 23, 14, Math.PI, 2], ['jeep', -23, -14, 0, 2]);
 

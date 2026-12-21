@@ -202,7 +202,7 @@
       return [null, ...this.flags.filter((f) => f.owner === team)];
     }
 
-    /** Startpunkt [x, z, Blickrichtung] an der gewählten Flagge (oder null = HQ). */
+    /** Startpunkt [x, z, Blickrichtung, Höhe] an der gewählten Flagge (oder null = HQ). */
     spot(flag, team) {
       if (!flag || flag.owner !== team) return null;
       const foes = this.bodies().filter(([, , t]) => t !== team).map(([, at]) => at);
@@ -211,10 +211,10 @@
       for (let i = 0; i < 14; i++) {
         const a = Math.random() * Math.PI * 2, r = flag.r * (0.6 + Math.random() * 0.8);
         const x = flag.x + Math.cos(a) * r, z = flag.z + Math.sin(a) * r;
-        const y = world.space.floor(x, z);
+        const y = world.terrain ? world.space.floor(x, z) : world.space.ground(x, 2, z);
         if (!this.ctx.player.fits(x, y + 0.05, z)) continue;
         const d = Math.min(50, ...foes.map((p) => Math.hypot(p.x - x, p.z - z)));
-        if (d > far) { far = d; best = [x, z, Math.atan2(x - flag.x, z - flag.z)]; }
+        if (d > far) { far = d; best = [x, z, Math.atan2(x - flag.x, z - flag.z), y]; }
       }
       return best;
     }

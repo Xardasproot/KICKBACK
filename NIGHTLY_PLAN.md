@@ -33,7 +33,7 @@ Haken = eingebaut **und** im Browser geprüft.
 - [x] Sprecher („Double Kill"), abschaltbar
 - [x] Wenig Leben: Herzschlag, dunkler Rand
 - [x] Vorbeizischende Kugeln, Unterdrückung im Realistic-Modus
-- [ ] Eigenes Kill-Geräusch, bessere Einschläge auf Erde/Holz/Metall
+- [x] Eigenes Kill-Geräusch, Einschläge in der Farbe des Materials, Funken an Metall
 
 ### C. Komfort
 - [x] Tasten frei belegen

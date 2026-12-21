@@ -389,7 +389,7 @@ h1 span { color: #ff7a3d; }
 #lowhp { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(120, 0, 0, .75) 100%); }
 
 /* ---------- Fahrzeuge, CONQUEST, Karte ---------- */
-#vehicle { position: absolute; left: 50%; bottom: 74px; transform: translateX(-50%); text-align: center; font-size: 15px; font-weight: 700; letter-spacing: 2px; white-space: nowrap; }
+#vehicle { position: absolute; left: 50%; bottom: 74px; transform: translateX(-50%); text-align: center; font-size: 15px; font-weight: 700; letter-spacing: 2px; width: max-content; max-width: calc(100vw - 2 * (min(200px, 26vmin) + 44px)); }
 #vehicle .bar { width: 260px; height: 8px; margin: 8px auto 0; background: rgba(0, 0, 0, .55); }
 #vehicle b { display: block; height: 100%; width: 100%; background: #3dff7a; }
 #gunmark { position: absolute; left: 0; top: 0; width: 26px; height: 26px; margin: -13px 0 0 -13px; border: 3px solid #ff5a3d; border-radius: 50%; opacity: .85; }

@@ -117,9 +117,10 @@
         if (crew !== null && !mine && !v.seats.some((id) => id !== null && this.visible(id))) continue;
         const [px, py] = place(v.position.x, v.position.z);
         pen.save(); pen.translate(px, py); pen.rotate((big ? 0 : yaw) - v.yaw);
-        const [w, h] = v.kind === 'tank' ? [4.5 * k, 7 * k] : [3 * k, 5 * k];
+        const [w, h] = v.kind === 'tank' ? [4.5 * k, 7 * k] : v.kind === 'heli' ? [2 * k, 8 * k] : [3 * k, 5 * k];
         pen.fillStyle = crew === null ? '#cfd3da' : mine ? FRIEND : FOE;
         pen.fillRect(-w, -h, w * 2, h * 2); pen.strokeStyle = '#000'; pen.lineWidth = 1; pen.strokeRect(-w, -h, w * 2, h * 2);
+        if (v.kind === 'heli') { pen.fillRect(-8 * k, -3 * k, 16 * k, 3 * k); }
         pen.fillStyle = '#000'; pen.fillRect(-1, -h - 3, 2, h);
         pen.restore();
       }

@@ -368,16 +368,28 @@
     impact(hit, cfg.id === 'sniper');
   }
 
+  /** Farbe des Materials, das getroffen wurde: Splitter und Staub sehen aus wie Erde, Holz oder Putz. */
+  const surface = new THREE.Color();
+  function surfaceColor(hit) {
+    const { material } = hit.object;
+    if (material.vertexColors && world.terrain) surface.fromArray(world.terrain.tintAt(hit.point.x, hit.point.z)).lerp(new THREE.Color(0x6b5236), 0.5);
+    else surface.copy(material.color);
+    return surface.getHex();
+  }
+
   /** Einschlag in Wand oder Boden: Loch, Splitter, Staub. */
   function impact(hit, big) {
     const normal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
-    if (!hit.object.userData.turret) decals.spawn(hit.point, normal, big ? 0.26 : 0.11);   // der MG-Schild dreht sich, Löcher blieben in der Luft stehen
+    const { turret, vehicle } = hit.object.userData;
+    if (!turret && !vehicle) decals.spawn(hit.point, normal, big ? 0.26 : 0.11);   // Schild und Fahrzeuge bewegen sich, Löcher blieben in der Luft stehen
+    const metal = !!(turret || vehicle);
+    const color = surfaceColor(hit);
     for (let i = 0; i < (big ? 24 : 7); i++) {
       const velocity = normal.clone().multiplyScalar(rand(1, big ? 7 : 4))
         .add(new THREE.Vector3(rand(-2, 2), rand(-1, 3), rand(-2, 2)));
-      debris.spawn(hit.point, velocity, rand(0.025, big ? 0.11 : 0.06), i % 3 ? 0x9aa7b8 : 0xffd32a, rand(0.3, 0.9));
+      debris.spawn(hit.point, velocity, rand(0.025, big ? 0.11 : 0.06), metal || i % 4 === 0 ? 0xffd32a : color, rand(0.3, 0.9));
     }
-    smoke.spawn(hit.point, normal.clone().multiplyScalar(1.5), { size: big ? 0.3 : 0.12, life: big ? 1 : 0.5 });
+    smoke.spawn(hit.point, normal.clone().multiplyScalar(1.5), { size: big ? 0.3 : 0.14, life: big ? 1 : 0.6, color });
   }
 
   function puffMuzzle(count, size) {
@@ -480,6 +492,10 @@
       return;
     }
     nearMiss(start, end);
+    if (end.distanceTo(camera.position) < 60) {   // Einschläge fremder Schüsse
+      for (let i = 0; i < 3; i++) debris.spawn(end, vec(rand(-2, 2), rand(1, 4), rand(-2, 2)), rand(0.03, 0.06), 0x9a8f7c, rand(0.3, 0.7));
+      smoke.spawn(end, vec(0, 1, 0), { size: 0.16, life: 0.6, color: 0xb9a98c });
+    }
     if (msg.w === 'mg') {
       turrets.fired(id);
       tracers.spawn(start, end, 0.05, 0.09, 0xff8a3d);

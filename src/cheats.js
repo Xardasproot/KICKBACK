@@ -41,6 +41,7 @@
       button('All killstreaks', () => { ctx.giveStreak(); ctx.tactics.points = FPS.CONFIG.support.max; });
       button('Spawn tank', () => this.vehicle('tank'));
       button('Spawn jeep', () => this.vehicle('jeep'));
+      button('Spawn helicopter', () => this.vehicle('heli'));
       button('Kill all bots', () => { for (const bot of ctx.bots.list) { bot.safe = 0; ctx.bots.hurt(bot, null, 9999, 'fall'); } });
       button('Next chaos rule', () => { ctx.match.party.time = 0; });
       button('Win the match', () => { if (ctx.match.mode && !(ctx.match.ending > 0)) ctx.match.finish(ctx.net.session.name); });
@@ -60,7 +61,7 @@
     vehicle(kind) {
       const { player, vehicles, match, net } = this.ctx;
       const p = player.position;
-      vehicles.add([kind, p.x - Math.sin(player.yaw) * 8, p.z - Math.cos(player.yaw) * 8, player.yaw, match.teams ? match.teamOf(net.peer.id) : 2]);
+      vehicles.add([kind, p.x - Math.sin(player.yaw) * 10, p.z - Math.cos(player.yaw) * 10, player.yaw, match.teams ? match.teamOf(net.peer.id) : 2]);
     }
 
     /** Liefert true, wenn der Spieler gerade fliegt (dann keine normale Bewegung). */

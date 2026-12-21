@@ -151,6 +151,8 @@ FPS.CONFIG = {
     abandon: 45,           // Sekunden, nach denen ein herrenloses Fahrzeug ersetzt wird
     mg: { damage: 24, headMultiplier: 1.5, fireInterval: 0.09, spread: 0.007 },
     tank: { name: 'TANK', hp: 1000, speed: 11, reverse: 6, accel: 7, brake: 16, turn: 0.95, pivot: true, climb: 0.85, width: 3.4, length: 6.2, height: 2.6, turret: 1.25, reload: 3.2, respawn: 25, repair: 12, crush: true, bullet: 0 },
+    // Helikopter: lift = Steigen (m/s), height = Flughöhe über Grund, rockets = Raketen pro Ladung
+    heli: { name: 'HELICOPTER', hp: 480, speed: 27, lift: 10, ceiling: 65, turn: 1.7, width: 3, length: 7, height: 3, rockets: 6, salvo: 0.28, reload: 7, respawn: 35, repair: 8, bullet: 0.2 },
     jeep: { name: 'JEEP', hp: 320, speed: 23, reverse: 9, accel: 11, brake: 24, turn: 1.7, pivot: false, climb: 0.8, width: 1.9, length: 4.1, height: 1.7, turret: 3, respawn: 15, repair: 10, crush: false, bullet: 0.35 }
   },
 

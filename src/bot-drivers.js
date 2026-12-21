@@ -88,7 +88,8 @@
       const free = vehicles.list.filter((v) => v.dead <= 0 && v.seats[0] === null && v.seats[1] === null && (v.team === team || v.team === 2) && v.position.distanceTo(at) < 45 && !this.bots.list.some((b) => b.goal && b.goal.ride === v));
       // Dem Spieler bleibt von jeder Sorte eins am Hauptquartier
       const allowed = free.filter((v) => !human || v.team === 2 || free.filter((o) => o.kind === v.kind).length > 1);
-      return allowed.sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'tank' ? -1 : 1))[0] || null;
+      const rank = { tank: 1, heli: Math.random() < 0.5 ? 0 : 2, jeep: 3 };
+      return allowed.sort((a, b) => rank[a.kind] - rank[b.kind])[0] || null;
     }
 
     /** Platz am MG eines Verbündeten, der gerade langsam vorbeifährt oder wartet. */
@@ -121,8 +122,8 @@
       const { vehicles } = this.ctx;
       const { bots } = this;
       const list = [];
-      if (bot.ride.v.kind === 'tank') for (const v of vehicles.list) {
-        if (v === bot.ride.v || v.dead > 0 || !vehicles.hostile(v, bot.id)) continue;
+      if (bot.ride.v.kind !== 'jeep') for (const v of vehicles.list) {
+        if (v === bot.ride.v || v.dead > 0 || !vehicles.hostile(v, bot.id) || (v.kind === 'heli' && bot.ride.v.kind === 'tank')) continue;   // so steil kommt das Rohr nicht hoch
         list.push({ v, at: v.position, height: 2, d: v.position.distanceTo(from) * 0.6 });
       }
       for (const foe of bots.enemies(bot)) list.push({ foe, at: foe.at, height: foe.height, d: foe.at.distanceTo(from) });
@@ -140,7 +141,7 @@
       const { v, seat } = ride;
       const p = bot.player;
       if (v.dead > 0 || v.seats[seat] !== bot.id) return this.leave(bot);
-      if (seat === 0) this.drive(bot, dt); else this.gun(bot, dt);
+      if (seat === 0) (v.kind === 'heli' ? this.fly : this.drive).call(this, bot, dt); else this.gun(bot, dt);
       if (!bot.ride) return;
       this.ctx.vehicles.sit(v, p, seat);
     }
@@ -169,6 +170,37 @@
         v.mgCooldown = FPS.CONFIG.vehicles.mg.fireInterval;
         this.bots.shoot(bot, FPS.CONFIG.vehicles.mg, 'mg', eye, v);
       }
+    }
+
+    /** Helikopter: über der umkämpften Flagge kreisen und Raketen auf alles schießen, was zu sehen ist. */
+    fly(bot, dt) {
+      const { ride } = bot;
+      const { v } = ride;
+      const { vehicles, world, match } = this.ctx;
+      const p = v.position;
+      if ((ride.look -= dt) <= 0) {
+        ride.look = 0.4;
+        ride.target = this.look(bot, p.clone().setY(p.y + 1), 130);
+        const miss = this.bots.level.error * 60;
+        ride.err = [rand(-1, 1) * miss, rand(-1, 1) * miss];
+      }
+      if ((ride.wait -= dt) <= 0) { ride.wait = rand(14, 25); ride.flag = this.bots.objective(bot, true) || { x: rand(-90, 90), z: rand(-90, 90) }; ride.turn = Math.random() < 0.5 ? -1 : 1; }
+      const t = ride.target && !(ride.target.v && ride.target.v.dead > 0) ? ride.target.at : null;
+      const goal = t || ride.flag;
+      const dx = goal.x - p.x, dz = goal.z - p.z, far = Math.hypot(dx, dz);
+      const f = v.forward;
+      // Höhe halten, auch über dem Hügel, der gleich kommt
+      const floor = Math.max(...[0, 14, 28].map((s) => world.space.floor(p.x + f.x * s, p.z + f.z * s)));
+      const up = clamp((floor + 27 - p.y) / 6, -0.8, 1);
+      const yaw = Math.atan2(-dx, -dz);
+      const ahead = p.y < floor + 10 ? 0 : far > 60 ? 1 : far < 35 ? -0.4 : 0.15;
+      vehicles.fly(v, ahead, far < 75 ? ride.turn * 0.7 : 0, up, yaw, dt);
+      if (v.dead > 0) return;
+      if (t && far < 120 && Math.abs(wrap(yaw - v.yaw)) < 0.25 && v.cooldown <= 0 && v.rockets > 0 && !(match.ending > 0)) {
+        vehicles.salvo(v, new THREE.Vector3(t.x + ride.err[0], t.y + 0.4, t.z + ride.err[1]), bot);
+        v.cooldown *= rand(1, 2);
+      }
+      bot.player.yaw = v.yaw;
     }
 
     drive(bot, dt) {
