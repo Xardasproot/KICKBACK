@@ -128,11 +128,14 @@
   let streak = 0;
   let missileUsed = false;   // eine Rakete pro Anlauf zum Gunship
   const missileReady = () => !missileUsed && streak >= FPS.Missile.KILLS;
+  /** Alle Killstreaks untereinander; läuft jeden Frame, weil sich der Wallhack-Stand auch beim Tod ändert. */
   function showStreak() {
-    hud.setStreak(streak, streakNeeded);
-    if (missileReady() && streak < streakNeeded) hud.streakText.textContent += ' · X: MISSILE';
+    const wallhack = !match.mode ? 'MULTIPLAYER'
+      : match.xray > 0 ? `ON ${Math.ceil(match.xray)}s` : `${match.streak % 3} / 3`;
+    const rocket = missileUsed ? 'USED' : missileReady() ? 'READY – X' : `${streak} / ${FPS.Missile.KILLS}`;
+    const ship = streak >= streakNeeded ? 'READY – G' : `${streak} / ${streakNeeded}`;
+    hud.setStreak(streak, streakNeeded, `WALLHACK  ${wallhack}\nMISSILE   ${rocket}\nGUNSHIP   ${ship}`);
   }
-  showStreak();
   hud.onKills = (kills) => {
     if (gunship.active || missile.active || streak >= streakNeeded) return;   // Abschüsse aus Gunship und Rakete zählen nicht
     const before = missileReady();
@@ -143,6 +146,7 @@
 
   /** Gunship oder Rakete rufen und, solange sie fliegen, statt des Spielers steuern. Liefert true, wenn eins fliegt. */
   function gunshipFrame(dt, realDt) {
+    showStreak();
     if (input.pressed.has('KeyG') && !missile.active) {
       if (gunship.active) {
         gunship.exit();

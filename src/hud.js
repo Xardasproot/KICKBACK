@@ -40,7 +40,9 @@
     }
 
     /** Killstreak-Anzeige unter dem Punktestand. */
-    setStreak(count, needed) {
+    setStreak(count, needed, text) {
+      if (this.streakKey === text) return;   // läuft jeden Frame: DOM nur bei Änderung anfassen
+      this.streakKey = text;
       if (!this.streakBox) {
         this.streakBox = $('streak');
         this.streakBar = this.streakBox.querySelector('b');
@@ -49,7 +51,7 @@
       const ready = count >= needed;
       this.streakBox.classList.toggle('ready', ready);
       this.streakBar.style.width = `${Math.min(1, count / needed) * 100}%`;
-      this.streakText.textContent = ready ? 'READY – PRESS G' : `${count} / ${needed}`;
+      this.streakText.textContent = text;
     }
 
     reset() {

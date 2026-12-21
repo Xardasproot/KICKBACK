@@ -260,7 +260,7 @@ h1 span { color: #ff7a3d; }
 #streak { margin-top: 10px; font-size: 11px; letter-spacing: 3px; opacity: .85; }
 #streak .bar { width: 130px; height: 5px; margin: 4px 0; background: rgba(0, 0, 0, .5); }
 #streak b { display: block; height: 100%; width: 0; background: #9aa7b8; }
-#streak em { font-style: normal; font-size: 12px; }
+#streak em { font-style: normal; font-size: 12px; white-space: pre; line-height: 1.5; }
 #streak.ready { opacity: 1; color: #ffd32a; animation: streakBlink .5s infinite alternate; }
 #streak.ready b { background: #ffd32a; }
 @keyframes streakBlink { from { opacity: 1; } to { opacity: .45; } }
