@@ -18,12 +18,22 @@
   const DEATH_TIME = 2;     // Sekunden Todesbildschirm
   const BASE_GRAVITY = FPS.CONFIG.player.gravity;
   const round = (v) => Math.round(v * 10) / 10;
+  /** Richtung (vx, vz) in Bildschirmwinkel: 0 = vorne, positiv = im Uhrzeigersinn. yaw 0 schaut nach -z. */
+  const screenAngle = (vx, vz, yaw) => Math.atan2(vx * Math.cos(yaw) - vz * Math.sin(yaw), -vx * Math.sin(yaw) - vz * Math.cos(yaw));
+  console.assert(Math.abs(screenAngle(0, -5, 0)) < 1e-9 && Math.abs(screenAngle(5, 0, 0) - Math.PI / 2) < 1e-9
+    && Math.abs(screenAngle(-5, 0, Math.PI / 2)) < 1e-9, 'match: screenAngle');
+
+  // Medipacks: heilen, verschwinden bei allen und kommen nach PACK_TIME Sekunden wieder
+  const PACK_HEAL = 50;
+  const PACK_TIME = 20;
+
   const TEAMS = [{ name: 'RED', color: 0xff4757 }, { name: 'BLUE', color: 0x1e90ff }];
   const TEAM_MATS = TEAMS.map((t) => FPS.util.flat(t.color));
 
   class Match {
     constructor({ net, player, hud, sound, scene }) {
-      Object.assign(this, { net, player, hud, sound });
+      Object.assign(this, { net, player, hud, sound, scene });
+      this.packs = [];        // { mesh, timer } – Medipacks der aktuellen Map, nur während eines Matches
       this.mode = null;       // null = kein Match (Solo oder freies Herumlaufen im Raum)
       this.rules = '';
       this.red = new Set();   // Team Deathmatch: IDs im roten Team
@@ -42,6 +52,7 @@
       this.announcer = document.getElementById('announce');
       this.board = document.getElementById('match-board');
       this.deathText = document.getElementById('death');
+      this.hitDir = document.getElementById('hit-dir');
       this.dead = 0;
       this.damage = document.getElementById('damage');
 
@@ -78,6 +89,7 @@
         if (this.mode && !this.ending && Number.isFinite(msg.d) && msg.d > 0) this.hurt(id, Math.min(msg.d, MAX_DAMAGE));
         return;
       }
+      if (msg.e === 'pack' && Number.isInteger(msg.n) && this.packs[msg.n]) this.packs[msg.n].timer = PACK_TIME;
       if (msg.e !== 'died' || !this.mode || this.ending) return;
       this.log(`${msg.by === me ? 'You' : this.nameOf(msg.by)} ✖ ${this.nameOf(id)}`);
       this.firstBlood();
@@ -142,7 +154,16 @@
       this.box.classList.remove('hidden');
       this.banner.classList.add('hidden');
       const rules = [...this.rules].map((r) => RULES[r].split(' (')[0].toUpperCase());
-      this.feed.textContent = `${MODES[mode].name}${rules.length ? ` + ${rules.join(' + ')}` : ''} – GO!`;
+      this.log(`${MODES[mode].name}${rules.length ? ` + ${rules.join(' + ')}` : ''} – GO!`, true);
+      this.clearPacks();
+      this.packs = (FPS.MAPS[this.net.map].packs || []).map(([x, z]) => {
+        const mesh = new THREE.Group();
+        mesh.add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), FPS.util.flat(0xffffff, { emissive: 0x335533 })));
+        for (const [w, h] of [[0.7, 0.18], [0.18, 0.7]]) mesh.add(new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.64), FPS.util.flat(0x2ed573, { emissive: 0x1a7a40 })));
+        mesh.position.set(x, 0.8, z);
+        this.scene.add(mesh);
+        return { mesh, timer: 0 };
+      });
       this.respawn();
       if (this.forced && this.onWeapon) this.onWeapon(this.forced);
       if (this.onStart) this.onStart();
@@ -157,6 +178,8 @@
 
     stop() {
       if (this.dead > 0) this.respawn();   // nicht unter der Map hängen bleiben
+      this.clearPacks();
+      this.board.textContent = this.lastBoard = '';   // leer = ausgeblendet (CSS :empty)
       this.mode = null;
       this.rules = '';
       this.net.score = 0;
@@ -164,6 +187,32 @@
       this.zone.visible = false;
       this.box.classList.add('hidden');
       this.banner.classList.add('hidden');
+    }
+
+    clearPacks() {
+      for (const { mesh } of this.packs) {
+        this.scene.remove(mesh);
+        mesh.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+      }
+      this.packs = [];
+    }
+
+    /** Medipacks drehen, wieder auftauchen lassen und einsammeln, wenn man verletzt drüberläuft. */
+    updatePacks(dt) {
+      const p = this.player.position;
+      this.packs.forEach((pack, n) => {
+        pack.timer -= dt;
+        pack.mesh.visible = pack.timer <= 0;
+        pack.mesh.rotation.y += dt * 2;
+        const m = pack.mesh.position;
+        if (!pack.mesh.visible || this.hp >= MAX_HP || this.dead > 0) return;
+        if (Math.hypot(p.x - m.x, p.z - m.z) > 1.2 || Math.abs(p.y + 0.8 - m.y) > 1.5) return;
+        this.hp = Math.min(MAX_HP, this.hp + PACK_HEAL);
+        pack.timer = PACK_TIME;
+        this.net.event({ e: 'pack', n });
+        this.sound.select();
+        this.hud.registerHit({ points: PACK_HEAL, killed: false, head: false, kills: 0, label: ' HP' });
+      });
     }
 
     respawn() {
@@ -224,6 +273,15 @@
       if (this.safe > 0 || this.dead > 0) return;
       this.hp -= d;
       this.damage.style.opacity = 0.7;
+      // Richtungsanzeige: Winkel zum Schützen relativ zur Blickrichtung (0 = vorne, im Uhrzeigersinn)
+      const shooter = this.net.remotes.get(from);
+      if (shooter) {
+        const p = this.player.position;
+        const vx = shooter.group.position.x - p.x;
+        const vz = shooter.group.position.z - p.z;
+        this.hitDir.style.transform = `translate(-50%, -50%) rotate(${screenAngle(vx, vz, this.player.yaw)}rad)`;
+        this.hitDir.style.opacity = 1;
+      }
       this.sound.hit(false);
       if (this.hp > 0) return;
       this.net.event({ e: 'died', by: from });
@@ -250,8 +308,9 @@
       camera.lookAt(look);
     }
 
-    log(text) {
-      this.feed.textContent = text;
+    log(text, reset = false) {
+      this.lines = reset ? [text] : [...(this.lines || []), text].slice(-4);   // Killfeed: die letzten 4 Meldungen
+      this.feed.textContent = this.lines.join('\n');
     }
 
     /** Alle Spieler mit Punkten, eigene zuerst. */
@@ -262,6 +321,7 @@
 
     update(dt) {
       this.damage.style.opacity = Math.max(0, (Number(this.damage.style.opacity) || 0) - dt * 1.5);
+      this.hitDir.style.opacity = Math.max(0, (Number(this.hitDir.style.opacity) || 0) - dt * 0.8);
       // Big Heads: Köpfe (und Visier) der Mitspieler aufblasen – größere Trefferfläche
       const head = this.mode && this.rules.includes('b') ? 2.4 : 1;
       for (const [id, remote] of this.net.remotes) {
@@ -289,6 +349,7 @@
         this.dead -= dt;
         if (this.dead <= 0) this.respawn();
       }
+      this.updatePacks(dt);
       const cfg = MODES[this.mode];
       let inZone = false;
       if (this.mode === 'koth' && this.zone.visible) {

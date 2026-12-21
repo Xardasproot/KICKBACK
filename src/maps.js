@@ -246,6 +246,7 @@
       info: 'Symmetric desert outpost: hill with a tunnel, a network of mine shafts under the whole map, roofs everywhere against the gunship.',
       spawns: [[0, 41, 0], [0, -41, Math.PI]],
       zone: [0, 0, 4.5, 3.6],   // King of the Hill: [x, z, Boden-y, Radius] – oben auf dem Hügel
+      packs: [[-14, 10], [14, -10], [24.5, 12], [-24.5, -12]],   // Medipacks [x, z], hinter den Deckungswänden
       build: buildOutpost,
       targets: {}   // keine Dummys und Zielscheiben: reine PvP-Map
     },
@@ -254,6 +255,7 @@
       info: 'Shooting range and movement course.',
       spawns: [[0, 30, 0]],
       zone: [0, 0, 0, 5],
+      packs: [[-10, 20], [10, 20]],
       build: (w) => w.buildTest(),
       targets: {
         enemies: [

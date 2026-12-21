@@ -201,8 +201,11 @@ h1 span { color: #ff7a3d; }
 #match { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); text-align: center; font-size: 14px; letter-spacing: 2px; white-space: nowrap; }
 #match .bar { width: 220px; height: 7px; margin: 6px auto; background: rgba(0, 0, 0, .5); }
 #match b { display: block; height: 100%; width: 100%; background: #3dff7a; }
-#match-feed { font-size: 13px; color: #ffd32a; }
-#match-board { position: fixed; right: 24px; top: 18px; margin: 0; padding: 8px 12px; font: 700 14px "Bahnschrift", "Segoe UI", sans-serif; letter-spacing: 1px; line-height: 1.5; text-align: left; background: rgba(0, 0, 0, .35); }
+#match-feed { font-size: 13px; color: #ffd32a; white-space: pre-line; line-height: 1.5; }
+#hit-dir { position: absolute; left: 50%; top: 50%; width: 0; height: 0; opacity: 0; pointer-events: none; }
+#hit-dir i { position: absolute; left: -26px; top: -150px; width: 52px; height: 22px; background: #ff3b3b; clip-path: polygon(50% 0, 100% 100%, 0 100%); filter: drop-shadow(0 0 6px rgba(255, 0, 0, .8)); }
+#match-board:empty { display: none; }
+#match-board { position: absolute; right: 24px; top: 18px; margin: 0; padding: 8px 12px; font: 700 14px "Bahnschrift", "Segoe UI", sans-serif; letter-spacing: 1px; line-height: 1.5; text-align: left; background: rgba(0, 0, 0, .35); }
 .rules { display: flex; flex-direction: column; gap: 6px; padding: 10px 14px; letter-spacing: 1px; font-size: 14px; background: rgba(20, 30, 48, .88); border: 3px solid #33445f; }
 .rules label { display: flex; gap: 10px; align-items: center; cursor: pointer; }
 .rules input { width: 18px; height: 18px; accent-color: #ffd32a; }
