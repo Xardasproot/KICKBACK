@@ -8,7 +8,7 @@ Locally: double-click `index.html`. No build, no install. Three.js (CDN) needs a
 
 ## Solo vs bots
 
-**SOLO VS BOTS** on the start screen plays every game mode against 1–12 bots (easy, normal, hard) without a connection. The lobby picks map, mode, rules, number and difficulty. The game pauses while the menu is open. Bots walk, climb, fetch medipacks, use the fixed MGs and the artillery on FRONTLINE. A bot is a fake guest: it sends the same packets as a real player (`src/bots.js`), and finds its way on a grid built from the map's collision boxes (`src/nav.js`), so it works on every map.
+**SOLO VS BOTS** on the start screen plays every game mode against 1–25 bots (easy, normal, hard) without a connection. The lobby picks map, mode, rules, number and difficulty. The game pauses while the menu is open. Bots walk, climb, fetch medipacks, use the fixed MGs and the artillery, and in Conquest they capture flags and drive tanks and jeeps. A bot is a fake guest: it sends the same packets as a real player (`src/bots.js`), and finds its way on a grid built from the map's collision boxes (`src/nav.js`), so it works on every map.
 
 ## Multiplayer
 
@@ -20,17 +20,31 @@ Game modes (100 HP; all weapons allowed – Supernova and Ragnarök blasts kill 
 - **Team Deathmatch** – Red vs Blue (the host shuffles the teams), first team to 15 kills wins, no friendly fire.
 - **Gun Game** – every kill gives you the next weapon (AR-15 → Super Shotgun → Sniper → Rail-Cannon → Super Shotgun → Sniper), first through the ladder wins.
 - **Hot Potato** – one player carries a bomb with a 15 s fuse. Kick or touch someone to pass it on; when it blows, everyone else scores. First to 5. Guns only push.
-- **Realistic** – Red vs Blue, slow movement: no hook, dash, slide, double jump, slam or wallrun, no recoil jumps. Damage × 1.7, 5 s respawn, no crosshair, inaccurate from the hip, no killstreaks or power-ups, enemy names hidden. Only AR-15, Super Shotgun, Sniper and Deagle. First team to 20 kills. Values: `realistic` and `realism` in `src/config.js`.
+- **Realistic** – Red vs Blue, slow movement: no hook, dash, slide, double jump, slam or wallrun, no recoil jumps. Damage × 1.7, 5 s respawn, no crosshair, inaccurate from the hip, no killstreaks or power-ups, enemy names hidden. Only AR-15, LMG, Super Shotgun, Sniper, Rocket Launcher and Deagle. Same grenades, spotting and support as Conquest. First team to 20 kills. Values: `realistic` and `realism` in `src/config.js`.
+- **Conquest** – Red vs Blue with the Realistic rules, made for IRON VALLEY: see below.
+- **Infected** – one player (one in six) starts infected: no gun, but claws (left click) and the hook. Whoever dies joins the hunt. Survive 2 minutes to win.
 
-Party rules (host ticks them in the lobby): **Big heads**, **Low gravity**, **Instagib**, **Short match** (half the score limit). At the end the winner, the final ranking and awards (MVP, On fire, Eagle eye, Kickboxer, Punching bag) are shown. Players who join while a match is running jump straight in.
+Party rules (host ticks them in the lobby): **Big heads**, **Low gravity**, **Instagib**, **Short match** (half the score limit, tickets and time) and **CHAOS**: every 35 seconds a new random rule (giants, tiny players, kicks only, bouncy bullets, exploding bodies …; not in the serious modes). At the end the winner, the final ranking and awards (MVP, On fire, Eagle eye, Kickboxer, Punching bag) are shown. Players who join while a match is running jump straight in.
 
 You see other players' tracers and hear their shots. Rail-Cannon explosions and the slam hurt other players and launch them through the air – the launching works in free roam too. An announcer calls FIRST BLOOD, DOUBLE/TRIPLE/MULTI KILL, RAMPAGE and UNSTOPPABLE. Killed players (and dummies) fall as ragdolls that explosions throw around, a scoreboard sits top right, and after a respawn you are protected for 2 seconds. Press **T** to honk: your figure spins and everyone hears it. Other players' figures show their weapon and crouch, and when you die the camera shows who killed you for 2 seconds. In a match, player kills count double towards the gunship (5 kills) – and its shells hit other players. A red arrow at the crosshair shows where hits come from, the kill feed keeps the last 4 kills, and medipacks (+50 HP, back after 20 s) wait behind cover walls. Every 3 kills without dying trigger **WALLHACK**: for 8 seconds enemies show up red through walls.
 
 **Power-ups** float on fixed spots during a match and rotate: double damage, speed (12 s each) and +100 shield. The sole leader wears a **crown**. Pick a **hat and color** on the start screen; they are saved in the browser. **Enter** opens the text chat.
 
-Maps: **OUTPOST** (desert, hill, mines), **OVERDRIVE** (huge speed map, see below), **RUSH** (big 130 × 130 m speed map: wallrun alleys and fins, launch pads that shoot you through the alleys, walkways at 6 m, corner halls, an underpass and a roofed plateau in the middle – cover against air strikes), **FRONTLINE** (trenches, made for Realistic, see below) and **TEST PLACE**.
+Maps: **OUTPOST** (desert, hill, mines), **OVERDRIVE** (huge speed map, see below), **RUSH** (big 130 × 130 m speed map: wallrun alleys and fins, launch pads that shoot you through the alleys, walkways at 6 m, corner halls, an underpass and a roofed plateau in the middle – cover against air strikes), **FRONTLINE** (trenches, made for Realistic, see below), **IRON VALLEY** (400 × 400 m of hills with vehicles, made for Conquest) and **TEST PLACE**.
 
 The shooter reports the hit, the victim takes the damage and reports the kill; the host decides the winner. Everyone then returns to the lobby. Code: `src/net.js`, `src/match.js`.
+
+## Conquest
+
+Five flags on IRON VALLEY (other maps get three). Stand in the ring to capture; more people are faster, both teams inside = contested. Every death costs a ticket, and the team with fewer flags bleeds tickets. The team that runs out first loses. While dead, the number keys pick where to deploy: HQ or a flag your team owns.
+
+- **Vehicles** – two tanks and two jeeps per side, two neutral jeeps in the village. **E** gets in and out, **Space** swaps between driver and MG. Tank: left click fires the cannon, right click looks through the sight; the ring on the screen shows where the barrel points (green = loaded). Bullets don't hurt a tank and barely a jeep: use the rocket launcher (best from behind), another tank, or an air strike. Tanks crush trees and house walls. A lost vehicle comes back at the HQ.
+- **Spotting (Q)** – marks the enemy you look at for the whole team, on the map too.
+- **Grenades** – two frags (G) and one smoke (X) per life. Bots can't see through smoke either.
+- **Support** – kills give 1 point, flags and vehicles 2. **3** recon (2 points, all enemies on the map for 25 s), **4** barrage (4), **5** air strike along your view (6).
+- House walls and trees break; everything is rebuilt for the next match.
+
+Values: `conquest`, `support`, `vehicles` and `projectiles` in `src/config.js`.
 
 ## Controls
 
@@ -39,8 +53,8 @@ The shooter reports the hit, the victim takes the damage and reports the kill; t
 | WASD | Move |
 | Shift (hold) | Sprint |
 | C | On the ground with speed: slide · slow: crouch · in the air: slam |
-| Q | Dash (2 charges) |
-| E | Grappling hook: pulls you to walls and roofs (Space = jump off, E = let go), yanks players towards you |
+| Q | Dash (2 charges) · Realistic/Conquest: spot an enemy |
+| E | Get into or out of a vehicle · otherwise grappling hook: pulls you to walls and roofs (Space = jump off, E = let go), yanks players towards you |
 | V | Kick: flings enemies away; in the air at a wall: push off |
 | Mouse | Aim |
 | Space | Jump, in the air double jump; on a wall: jump off the wallrun; hold = bunny hop |
@@ -48,16 +62,21 @@ The shooter reports the hit, the victim takes the damage and reports the kill; t
 | Right click (hold) | ADS / scope |
 | R | Reload |
 | 1 / 2 / mouse wheel | Main weapon / Deagle / swap (not in Gun Game) |
-| X | Remote-controlled missile (after 6 kills, once per run to the gunship) |
+| X | Remote-controlled missile (after 6 kills, once per run to the gunship) · Realistic/Conquest: smoke |
 | B | Place a heavy MG (after 8 kills, once per run to the gunship) |
 | F | Use or leave an MG or an artillery gun |
-| G | Call the gunship (after 10 kills) |
+| G | Call the gunship (after 10 kills) · Realistic/Conquest: grenade |
+| H | Boing grenade: launches everyone, including you (Realistic/Conquest: normal grenade) |
+| 3 / 4 / 5 | Recon, barrage, air strike (Realistic/Conquest) |
+| M / N (hold) | Big map / full scoreboard |
 | T / Enter | Honk / chat (multiplayer) |
 | Tab / ESC | Back to weapon select |
 
 ## Settings
 
-**⚙ Settings** in the main menu and on the weapon screen (also reachable in game via TAB/ESC): mouse sensitivity, aim (ADS) sensitivity, invert mouse Y, field of view, volume and crosshair color. Values are saved in the browser. To add one, add an entry to `SETTINGS` in `src/menu.js`.
+**⚙ Settings** in the main menu and on the weapon screen (also reachable in game via TAB/ESC): mouse sensitivity, aim (ADS) sensitivity, invert mouse Y, field of view, volume, announcer voice, toggle aim/crouch, resolution, shadows, FPS counter, camera shake and crosshair color. **All keys can be changed** there too. Values are saved in the browser. To add one, add an entry to `SETTINGS` in `src/menu.js`.
+
+**Test tools** on the same screen work alone and against bots: invincible, endless ammo, fly, freeze bots, slow motion, all killstreaks, spawn a tank or jeep, kill all bots, win the match.
 
 ## Structure
 
@@ -67,15 +86,19 @@ The shooter reports the hit, the victim takes the damage and reports the kill; t
 | `src/util.js` | Math helpers, spring, flat-shading material |
 | `src/audio.js` | Synthesized sounds (Web Audio) |
 | `src/input.js` | Keyboard, mouse, pointer lock |
+| `src/space.js` | Grid over all collision boxes: ground height, line of sight, what is near |
+| `src/terrain.js`, `src/breakables.js` | Hills (height field) · house walls and trees that break |
 | `src/world.js` | Building blocks (floor, walls, crates, huts, jump pads), lights, collision boxes, Test Place course |
-| `src/maps.js` | Map pool: OUTPOST, RUSH, OVERDRIVE, FRONTLINE and TEST PLACE (spawns, layout, enemy lanes) |
+| `src/maps.js` | Map pool: OUTPOST, RUSH, OVERDRIVE, FRONTLINE, IRON VALLEY and TEST PLACE (spawns, layout, enemy lanes) |
 | `src/frontline.js` | FRONTLINE: height grid (trenches, craters), bunkers, nests, villages |
+| `src/valley.js` | IRON VALLEY: hills, village, farms, forest, flags, HQs |
 | `src/effects.js` | Particles, smoke, tracers, bullet holes, muzzle flash |
 | `src/viewmodels.js` | Weapon models |
 | `src/scope-optic.js` | 3D sniper scope (tube, lenses, mil-dot reticle) |
 | `src/glass.js` | Sight glass: reflex sight pane and refracting scope lens (shaders) |
 | `src/shotgun.js` | Super Shotgun viewmodel and break-open reload |
 | `src/deagle.js` | Deagle viewmodel (secondary weapon) |
+| `src/heavy-weapons.js` | LMG and rocket launcher viewmodels |
 | `src/attachments.js` | Attachments: stat factors, saved choice, visible parts |
 | `src/figure.js` | Animated figure for players and dummies, hats, crown, colors |
 | `src/ragdoll.js` | Ragdolls: joint physics for fallen figures |
@@ -89,7 +112,13 @@ The shooter reports the hit, the victim takes the damage and reports the kill; t
 | `src/missile.js` | Missile killstreak: steer a rocket from high above in thermal view into the enemies |
 | `src/turret.js` | Heavy MG killstreak: placing, mounting, firing, sync |
 | `src/artillery.js` | Artillery guns of the map: aiming from above, shells, impact |
-| `src/nav.js`, `src/bots.js` | Path finding and bots |
+| `src/projectiles.js` | Shells, rockets, grenades, smoke |
+| `src/vehicles.js` | Tanks and jeeps: driving, seats, guns, damage |
+| `src/conquest.js` | Flags, tickets, deploying |
+| `src/tactics.js` | Spotting, grenades, recon, barrage, air strike |
+| `src/tacmap.js` | Minimap and big map |
+| `src/party.js` | CHAOS rules and Infected |
+| `src/nav.js`, `src/bots.js`, `src/bot-drivers.js` | Path finding, bots, bots in vehicles |
 | `src/camera-rig.js` | Camera kick, shake, FOV punch |
 | `src/player.js` | Movement: slide, dash, double jump, slam, climbing, wallrun, collision, knockback |
 | `src/weapons.js` | Magazine, fire rate, reloading, weapon animation |
@@ -99,6 +128,8 @@ The shooter reports the hit, the victim takes the damage and reports the kill; t
 | `src/gadgets.js` | Kick and grappling hook |
 | `src/chat.js` | Text chat |
 | `src/hud.js`, `src/menu.js` | User interface |
+| `src/cheats.js` | Test tools in the settings |
+| `src/selftest.js` | Only with `?debug`: runs matches against bots |
 | `src/game.js` | Wiring and game loop |
 
 The files are deliberately classic scripts (namespace `FPS`) instead of ES modules, because browsers don't load modules over `file://`.
@@ -109,7 +140,7 @@ In `src/config.js` under `weapons.*.recoil` (camera) and `viewKick` (weapon in h
 
 ## Test mode
 
-`index.html?debug` starts without pointer lock and exposes `FPS.debug` in the console.
+`index.html?debug` starts without pointer lock and exposes `FPS.debug` in the console. `await FPS.selftest.all()` plays every mode and map with bots in fast motion and lists errors; `await FPS.selftest.match('conq', 'valley', { bots: 16, seconds: 120 })` plays one.
 
 ## Rail-Cannon
 
@@ -151,6 +182,8 @@ Pick the map on the start screen before choosing Solo, Create room or Join (in a
 **OVERDRIVE** – 180 × 180 m, the same in all four directions, with levels at 0, 6, 12 and 18 m: wallrun canyons on the axes with sky bridges above, a ring road at 6 m, stacked corner platforms, big roofed halls and towers. **Updrafts** carry you up, **boost rings** speed you up in your direction of travel, launch pads connect the levels.
 
 **FRONTLINE** – 240 × 240 m: zigzag front trenches with fire steps and sandbags, a second line and communication trenches, no man's land with craters, wire and tank wrecks, a sunken road and a ruined village on each flank. Per side two fixed **MGs** (F, no time limit) and two **artillery guns** (F): seen from above, the mouse moves the target, left click fires, the shell lands 2.6 s later, 7 s reload, at least 45 m away. Walls, dugout roofs and other trenches protect from the blast. Teams start on fixed sides.
+
+**IRON VALLEY** – 400 × 400 m: two radio hills, a village with houses you can enter and blow up, two farms, forest, roads, and an HQ with vehicles and artillery on each end.
 
 ### TEST PLACE
 

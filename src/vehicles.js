@@ -395,7 +395,7 @@
       if (this.mine && this.mine.v === v) {
         this.leave();
         match.safe = 0;
-        match.hurt(typeof by === 'string' ? by : null, 999, cause);
+        if (match.mode) match.hurt(typeof by === 'string' ? by : null, 999, cause);
       }
       for (const id of crew) {
         const bot = id && bots().byId(id);

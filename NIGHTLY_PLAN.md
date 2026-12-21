@@ -25,41 +25,41 @@ Haken = eingebaut **und** im Browser geprüft.
 ## 2. Roadmap
 
 ### A. Stabilität & Umbau
-- [ ] Raster für Kollisionsboxen (Spieler, Bots, Ragdolls, Sichtlinien)
-- [ ] Höhenfeld-Gelände als Baustein der Welt
-- [ ] Fehler aus der Bestandsaufnahme beheben
+- [x] Raster für Kollisionsboxen (Spieler, Bots, Ragdolls, Sichtlinien)
+- [x] Höhenfeld-Gelände als Baustein der Welt
+- [x] Fehler aus der Bestandsaufnahme beheben
 
 ### B. Game Feel
-- [ ] Sprecher („Double Kill"), abschaltbar
-- [ ] Wenig Leben: Herzschlag, dunkler Rand
-- [ ] Vorbeizischende Kugeln, Unterdrückung im Realistic-Modus
+- [x] Sprecher („Double Kill"), abschaltbar
+- [x] Wenig Leben: Herzschlag, dunkler Rand
+- [x] Vorbeizischende Kugeln, Unterdrückung im Realistic-Modus
 - [ ] Eigenes Kill-Geräusch, bessere Einschläge auf Erde/Holz/Metall
 
 ### C. Komfort
-- [ ] Tasten frei belegen
-- [ ] Grafik: Auflösung, Schatten, Sichtweite, FPS-Anzeige
-- [ ] Minikarte und Kompass
-- [ ] Punktetabelle, Killfeed
-- [ ] Test-Menü mit Cheats (nur allein)
+- [x] Tasten frei belegen
+- [x] Grafik: Auflösung, Schatten, FPS-Anzeige
+- [x] Minikarte (dreht sich mit, Norden markiert) und große Karte
+- [x] Punktetabelle, Killfeed
+- [x] Test-Menü mit Cheats (nur allein)
 
 ### D. FRONTLINE als großes Projekt (Battlefield-Stil, ernst)
-- [ ] Neue Map (400 × 400 m) mit Hügeln, Dorf, Wald, Gräben, Straßen
-- [ ] Modus CONQUEST: Flaggen, Tickets, Einstieg an eigenen Flaggen
-- [ ] Fahrzeuge: Panzer und Jeep mit Bordkanone/MG, auch für Bots
-- [ ] Raketenwerfer gegen Fahrzeuge, LMG
-- [ ] Granaten und Rauchgranaten
-- [ ] Gegner markieren (Q) für das ganze Team
-- [ ] Unterstützung statt Killstreaks: Aufklärer, Sperrfeuer, Bombenteppich
-- [ ] Zerstörbare Hauswände und umfallende Bäume
+- [x] Neue Map (400 × 400 m) mit Hügeln, Dorf, Wald, Gräben, Straßen
+- [x] Modus CONQUEST: Flaggen, Tickets, Einstieg an eigenen Flaggen
+- [x] Fahrzeuge: Panzer und Jeep mit Bordkanone/MG, auch für Bots
+- [x] Raketenwerfer gegen Fahrzeuge, LMG
+- [x] Granaten und Rauchgranaten
+- [x] Gegner markieren (Q) für das ganze Team
+- [x] Unterstützung statt Killstreaks: Aufklärer, Sperrfeuer, Bombenteppich
+- [x] Zerstörbare Hauswände und umfallende Bäume
 
 ### E. Spaß-Inhalte (nicht in den ernsten Modi)
-- [ ] CHAOS-Regel: alle 40 Sekunden eine neue Zufallsregel
-- [ ] Modus INFECTED
-- [ ] Rocket-Jump mit dem Raketenwerfer, Schleuder-Granaten
+- [x] CHAOS-Regel: alle 35 Sekunden eine neue Zufallsregel
+- [x] Modus INFECTED
+- [x] Rocket-Jump mit dem Raketenwerfer, Schleuder-Granaten
 
 ### F. Zweiter Durchlauf
-- [ ] Alle Modi mit Bots auf allen Maps durchspielen
-- [ ] Host und Gast in zwei Tabs prüfen
-- [ ] Balance, Leistung, README
+- [x] Alle Modi mit Bots auf allen Maps durchspielen
+- [x] Host und Gast in zwei Tabs prüfen
+- [x] Balance, Leistung, README
 
 ## 3. Bewusst nicht gemacht
