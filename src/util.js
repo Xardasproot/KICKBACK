@@ -51,5 +51,30 @@
     }
   }
 
-  FPS.util = { clamp, lerp, damp, rand, smooth, segment, noise, flat, Spring };
+  /** Viele Meshes zu einer Geometrie zusammenfassen (ein Zeichenaufruf). matrixOf: Lage jedes Meshes. */
+  const merge = (meshes, matrixOf) => {
+    const position = [], normal = [], index = [];
+    const v = new THREE.Vector3();
+    const n = new THREE.Matrix3();
+    for (const mesh of meshes) {
+      const base = position.length / 3;
+      const g = mesh.geometry;
+      const matrix = matrixOf(mesh);
+      n.getNormalMatrix(matrix);
+      const { count } = g.attributes.position;
+      for (let i = 0; i < count; i++) {
+        position.push(...v.fromBufferAttribute(g.attributes.position, i).applyMatrix4(matrix).toArray());
+        normal.push(...v.fromBufferAttribute(g.attributes.normal, i).applyMatrix3(n).normalize().toArray());
+      }
+      if (g.index) for (const i of g.index.array) index.push(base + i);
+      else for (let i = 0; i < count; i++) index.push(base + i);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+    geometry.setIndex(index);
+    return geometry;
+  };
+
+  FPS.util = { clamp, lerp, damp, rand, smooth, segment, noise, flat, merge, Spring };
 })();

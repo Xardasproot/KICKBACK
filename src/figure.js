@@ -40,7 +40,8 @@
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set(x, y, z);
     mesh.rotation.set(rx, ry, rz);
-    mesh.castShadow = true;
+    geometry.computeBoundingSphere();
+    mesh.castShadow = geometry.boundingSphere.radius > 0.15;   // Kleinteile im Schatten sieht niemand, sie kosten nur Zeichenaufrufe
     parent.add(mesh);
     return mesh;
   };

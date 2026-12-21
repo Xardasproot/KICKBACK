@@ -516,7 +516,12 @@
         }
         if (dice < 0.8) {
           const front = world.posts.filter((s) => (dice < 0.62 ? s[4] === team && Math.abs(s[1]) < 40 : s[4] === 2 || s[4] !== team));
-          const near = front.filter((s) => Math.abs(s[0] - p.x) < 55);
+          let near = front.filter((s) => Math.abs(s[0] - p.x) < 55);
+          if (!front.length) {   // Karte ohne Seiten (IRON VALLEY): Stellungen auf halbem Weg zum nächsten Gegner
+            const mid = nearest ? nearest.at.clone().lerp(p, 0.4) : new THREE.Vector3();
+            const far = (s) => Math.hypot(s[0] - mid.x, s[1] - mid.z);
+            near = [...world.posts].sort((a, b) => far(a) - far(b)).slice(0, 10);
+          }
           const s = pick(near.length ? near : front);
           return { at: nav.near(s[0], s[2], s[1]), face: s[4] === 2 ? (south > 0 ? 0 : Math.PI) : s[4] === team ? s[3] : s[3] + Math.PI, wait: rand(6, 14) };
         }

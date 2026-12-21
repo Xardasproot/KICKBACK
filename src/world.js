@@ -90,34 +90,15 @@
         mesh.visible = false;
       }
       const solid = new Set(this.solids);
-      const v = new THREE.Vector3();
-      const n = new THREE.Matrix3();
       for (const [material, meshes] of groups) {
-        const position = [];
-        const normal = [];
-        const index = [];
-        for (const mesh of meshes) {
-          const base = position.length / 3;
-          const g = mesh.geometry;
-          n.getNormalMatrix(mesh.matrixWorld);
-          for (let i = 0; i < g.attributes.position.count; i++) {
-            position.push(...v.fromBufferAttribute(g.attributes.position, i).applyMatrix4(mesh.matrixWorld).toArray());
-            normal.push(...v.fromBufferAttribute(g.attributes.normal, i).applyMatrix3(n).normalize().toArray());
-          }
-          if (g.index) for (const i of g.index.array) index.push(base + i);
-          else for (let i = 0; i < g.attributes.position.count; i++) index.push(base + i);
-          mesh.matrixAutoUpdate = false;
-          if (!solid.has(mesh)) {
-            this.root.remove(mesh);
-            g.dispose();
-          }
-        }
-        const geometry = new THREE.BufferGeometry();
-        geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-        geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
-        geometry.setIndex(index);
-        const merged = new THREE.Mesh(geometry, material);
+        const merged = new THREE.Mesh(FPS.util.merge(meshes, (mesh) => mesh.matrixWorld), material);
         merged.castShadow = merged.receiveShadow = true;
+        for (const mesh of meshes) {
+          mesh.matrixAutoUpdate = false;
+          if (solid.has(mesh)) continue;
+          this.root.remove(mesh);
+          mesh.geometry.dispose();
+        }
         this.root.add(merged);
       }
     }
