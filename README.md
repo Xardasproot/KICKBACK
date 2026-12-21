@@ -22,14 +22,14 @@ Game modes (100 HP; all weapons allowed – Supernova and Ragnarök blasts kill 
 - **Hot Potato** – one player carries a bomb with a 15 s fuse. Kick or touch someone to pass it on; when it blows, everyone else scores. First to 5. Guns only push.
 - **Realistic** – Red vs Blue, slow movement: no hook, dash, slide, double jump, slam or wallrun, no recoil jumps. Damage × 1.7, 5 s respawn, no crosshair, inaccurate from the hip, no killstreaks or power-ups, enemy names hidden. Only AR-15, LMG, Super Shotgun, Sniper, Rocket Launcher and Deagle. Same grenades, spotting and support as Conquest. First team to 20 kills. Values: `realistic` and `realism` in `src/config.js`.
 - **Conquest** – Red vs Blue with the Realistic rules, made for IRON VALLEY: see below.
-- **Breakthrough** – the flags of Conquest, one sector after the other: Red attacks from the south, Blue defends. Taken flags stay taken and open the next sector. Red wins with the last flag, Blue wins when Red has no tickets left (55, plus 20 per flag; fewer on IRON VALLEY). Made for FRONTLINE, great on IRON VALLEY. Values: `breakthrough` in `src/config.js`.
+- **Breakthrough** – the flags of Conquest, one sector after the other: Red attacks from the south, Blue defends. Taken flags stay taken, and most of a sector's flags (2 of 3) open the next one. Red wins with the last flag, Blue wins when Red has no tickets left (70, plus 20 per flag; fewer on IRON VALLEY). Made for FRONTLINE, great on IRON VALLEY. Values: `breakthrough` in `src/config.js`.
 - **Infected** – one player (one in six) starts infected: no gun, but claws (left click) and the hook. Whoever dies joins the hunt. Survive 2 minutes to win.
 
 Party rules (host ticks them in the lobby): **Big heads**, **Low gravity**, **Instagib**, **Short match** (half the score limit, tickets and time) and **CHAOS**: every 35 seconds a new random rule (giants, tiny players, kicks only, bouncy bullets, exploding bodies …; not in the serious modes). At the end the winner, the final ranking and awards (MVP, On fire, Eagle eye, Kickboxer, Punching bag) are shown. Players who join while a match is running jump straight in.
 
 You see other players' tracers and hear their shots. Rail-Cannon explosions and the slam hurt other players and launch them through the air – the launching works in free roam too. An announcer calls FIRST BLOOD, DOUBLE/TRIPLE/MULTI KILL, RAMPAGE and UNSTOPPABLE. Killed players (and dummies) fall as ragdolls that explosions throw around, a scoreboard sits top right, and after a respawn you are protected for 2 seconds. Press **T** to honk: your figure spins and everyone hears it. Other players' figures show their weapon and crouch, and when you die the camera shows who killed you for 2 seconds. In a match, player kills count double towards the gunship (5 kills) – and its shells hit other players. A red arrow at the crosshair shows where hits come from, the kill feed keeps the last 4 kills, and medipacks (+50 HP, back after 20 s) wait behind cover walls. Every 3 kills without dying trigger **WALLHACK**: for 8 seconds enemies show up red through walls.
 
-**Power-ups** float on fixed spots during a match and rotate: double damage, speed (12 s each) and +100 shield. The sole leader wears a **crown**. Pick a **hat and color** on the start screen; they are saved in the browser. **Enter** opens the text chat.
+**Power-ups** float on fixed spots during a match and rotate: double damage, speed (12 s each) and +100 shield. The sole leader wears a **crown**. Pick a **hat and color** on the start screen; they are saved in the browser, and so is your career (kills, wins, level). **Enter** opens the text chat.
 
 Maps: **OUTPOST** (desert, hill, mines), **OVERDRIVE** (huge speed map, see below), **RUSH** (big 130 × 130 m speed map: wallrun alleys and fins, launch pads that shoot you through the alleys, walkways at 6 m, corner halls, an underpass and a roofed plateau in the middle – cover against air strikes), **FRONTLINE** (trenches, made for Realistic, see below), **IRON VALLEY** (400 × 400 m of hills with vehicles, made for Conquest) and **TEST PLACE**.
 
@@ -127,6 +127,7 @@ Values: `conquest`, `support`, `vehicles` and `projectiles` in `src/config.js`.
 | `src/net.js` | Multiplayer: rooms, connections, other players' figures |
 | `src/match.js` | Game modes: HP, hits on players, scores, King-of-the-Hill zone, bomb, power-ups, awards |
 | `src/gadgets.js` | Kick and grappling hook |
+| `src/career.js` | Saved career: kills, wins, level and rank |
 | `src/chat.js` | Text chat |
 | `src/hud.js`, `src/menu.js` | User interface |
 | `src/cheats.js` | Test tools in the settings |

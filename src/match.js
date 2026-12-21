@@ -9,7 +9,7 @@
     gg: { name: 'GUN GAME', info: 'Every kill gives you the next weapon: AR-15 → Super Shotgun → Sniper → Rail-Cannon → Shotgun → Sniper. First through the ladder wins.', limit: LADDER.length, unit: ' kills' },
     bomb: { name: 'HOT POTATO', info: 'One player carries a ticking bomb. Kick (V) or touch someone to pass it on. When it blows, everyone else scores. First to 5. Guns only push.', limit: 5, unit: ' pts' },
     conq: { name: 'CONQUEST', info: 'Red vs Blue on IRON VALLEY: capture flags, drive tanks and jeeps, call in air strikes. Every death costs a ticket, holding fewer flags bleeds them. Realistic movement and damage.', limit: 0, unit: ' pts', map: 'valley', real: true, teams: true },
-    brk: { name: 'BREAKTHROUGH', info: 'Red attacks, Blue defends. Take every flag of a sector to open the next one – taken flags stay taken. Red wins with the last flag, Blue wins when Red runs out of tickets. Great on FRONTLINE and IRON VALLEY.', limit: 0, unit: ' pts', map: 'frontline', real: true, teams: true },
+    brk: { name: 'BREAKTHROUGH', info: 'Red attacks, Blue defends. Take most flags of a sector to open the next one – taken flags stay taken. Red wins with the last flag, Blue wins when Red runs out of tickets. Great on FRONTLINE and IRON VALLEY.', limit: 0, unit: ' pts', map: 'frontline', real: true, teams: true },
     inf: { name: 'INFECTED', info: 'One player is infected and hunts with claws and hook. Whoever dies joins the hunt. Survive 2:00 to win.', limit: 0, unit: ' kills', teams: true },
     real: { name: 'REALISTIC', info: 'Red vs Blue. Slow movement: no hook, dash, slide, double jump or wallrun. Few hits kill, no crosshair, no killstreaks. First team to 20 kills wins. Best on FRONTLINE.', limit: 20, unit: ' kills', map: 'frontline', real: true, teams: true }
   };
@@ -400,6 +400,13 @@
       if (board !== this.lastBoard) this.board.textContent = this.lastBoard = board;
     }
 
+    /** Unter diesem Namen gewinnt man: Team oder eigener Name. */
+    get side() {
+      const me = this.net.peer && this.net.peer.id;
+      if (this.mode === 'inf') return this.party.infected(me) ? 'INFECTED TEAM' : 'SURVIVOR TEAM';
+      return this.teams ? `${TEAMS[this.teamOf(me)].name} TEAM` : this.scores()[0].name;
+    }
+
     end(winner) {
       this.drawBoard();   // der letzte Kill gehört dazu
       this.ending = BANNER_TIME;
@@ -408,6 +415,7 @@
       const s = this.stats;
       this.allStats.set('me', { name: (this.net.session && this.net.session.name) || 'You', ...s });
       this.net.event({ e: 'stats', a: [s.kills, s.deaths, s.kicks, s.far, s.best] });
+      this.progress = FPS.career.record(s, winner === this.side);
       this.showAwards();
       this.banner.classList.remove('hidden');
       this.sound.streakReady();
@@ -425,7 +433,7 @@
         ['deaths', 'PUNCHING BAG', (v) => `${v} deaths`]
       ].filter(([key, , , min = 1]) => top(key)[key] >= min).map(([key, title, text]) => `★ ${title}: ${top(key).name} (${text(top(key)[key])})`);
       this.banner.textContent = `${this.winner} WINS`;
-      for (const [text, name] of [[this.lastBoard || '', ''], [awards.join('\n'), 'awards']]) {
+      for (const [text, name] of [[this.lastBoard || '', ''], [awards.join('\n'), 'awards'], [this.progress, 'awards']]) {
         const block = document.createElement('small');
         block.className = name;
         block.textContent = text;

@@ -172,6 +172,9 @@ h1 span { color: #ff7a3d; }
 #home-hint { min-height: 20px; color: #ffd32a; font-size: 14px; }
 .link { margin-top: 10px; padding: 6px 12px; font: inherit; font-size: 14px; color: #cfd8e6; background: none; border: 0; cursor: pointer; opacity: .8; }
 .link:hover { opacity: 1; color: #ff7a3d; }
+#career { white-space: pre-line; line-height: 1.6; font-size: 13px; letter-spacing: 1px; opacity: .85; }
+#career::first-line { color: #ffd32a; font-weight: 700; }
+#career:empty { display: none; }
 #menu-hint { min-height: 20px; margin-top: 12px; color: #ffd32a; font-size: 14px; }
 .keys { margin-top: 6px; font-size: 12px; opacity: .7; }
 .options { display: grid; grid-template-columns: auto 260px 64px; gap: 16px 18px; align-items: center; width: max-content; max-width: 100%; margin: 10px auto 14px; padding: 22px 26px; text-align: left; font-size: 13px; letter-spacing: 2px; background: rgba(20, 30, 48, .88); border: 3px solid #33445f; }

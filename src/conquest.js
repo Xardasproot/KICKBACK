@@ -46,8 +46,9 @@
 
   /** Abschnitt einer Flagge beim Angriff von Rot (Süden, +z) nach Blau: 0, 1 oder 2. */
   const sectorOf = (z, half) => (z > half * PUSH.line ? 0 : z < -half * PUSH.line ? 2 : 1);
-  /** Umkämpfter Abschnitt: der erste, in dem noch nicht alles Rot gehört. Alles erobert: Infinity. */
-  const front = (flags) => Math.min(...flags.filter((f) => f.owner !== 0).map((f) => f.sector));
+  /** Umkämpfter Abschnitt: der erste, in dem Rot noch nicht die Mehrheit der Flaggen hat. Alles erobert: Infinity. */
+  const front = (flags) => Math.min(...flags.map((f) => f.sector).filter((s) => flags.reduce((n, f) => n + (f.sector !== s ? 0 : f.owner === 0 ? 1 : -1), 0) <= 0));
+  console.assert(front([0, 0, 1].map((owner) => ({ owner, sector: 1 })).concat({ owner: 1, sector: 2 })) === 2 && front([0, 1, 1].map((owner) => ({ owner, sector: 1 }))) === 1, 'conquest: two of three flags open the next sector');
   console.assert(sectorOf(90, 200) === 0 && sectorOf(-2, 200) === 1 && sectorOf(-90, 200) === 2, 'conquest: sectors run south to north');
   console.assert(front([{ owner: 0, sector: 0 }, { owner: 1, sector: 1 }, { owner: 1, sector: 2 }]) === 1 && front([{ owner: 0, sector: 2 }]) === Infinity, 'conquest: front moves on');
 
@@ -165,6 +166,7 @@
       const first = flag.last === undefined;
       const before = this.push && front(this.flags);
       flag.last = flag.owner = owner;
+      if (this.push && flag.sector < before) { flag.value = -1; return; }   // Rest eines gefallenen Abschnitts
       if (first || (owner !== 0 && owner !== 1)) return;
       const { match, player, net, bots, hud } = this.ctx;
       const mine = owner === this.myTeam;
@@ -191,6 +193,7 @@
       }
       if (net.session.mode === 'host' && !(match.ending > 0)) {
         for (const f of this.open) { advance(f, f.count, this.push ? dt * this.rate.pace : dt); const o = f.owner; f.owner = f.last ?? -1; this.own(f, o); }
+        if (this.push) for (const f of this.flags) if (f.owner !== 0 && f.sector < front(this.flags)) this.own(f, 0);
         // CONQUEST: Wer weniger Flaggen hält, verliert laufend Tickets
         const held = [0, 1].map((t) => this.flags.filter((f) => f.owner === t).length);
         this.bleed += dt;

@@ -135,7 +135,7 @@ FPS.CONFIG = {
   // Modus CONQUEST. captureTime: Sekunden von neutral bis erobert (allein), bleedTime: Takt, in dem das schwächere Team Tickets verliert.
   conquest: { tickets: 120, captureTime: 9, maxCrew: 3, bleedTime: 5 },
   // BREAKTHROUGH: Tickets der Angreifer, Nachschub pro eroberter Flagge; pace = so viel schneller als in CONQUEST wechselt eine Flagge; Maps überschreiben Werte mit push: {…}; line = Grenze des mittleren Abschnitts (Anteil der halben Map)
-  breakthrough: { tickets: 55, reward: 20, pace: 2.2, line: 0.1 },
+  breakthrough: { tickets: 70, reward: 20, pace: 2.2, line: 0.1 },
   // Unterstützung in REALISTIC und CONQUEST: Kosten in Punkten (Kill 1, Flagge 2, Fahrzeug 2), dazu Granaten pro Leben. boing: Sekunden zwischen zwei Schleudergranaten.
   support: { recon: 2, barrage: 4, strike: 6, max: 9, reconTime: 25, shells: 10, spotTime: 7, frags: 2, smokes: 1, boing: 5 },
 

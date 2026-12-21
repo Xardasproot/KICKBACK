@@ -160,6 +160,7 @@
       this.buildSettings({ sound, input, video });
       this.buildBinds();
 
+      this.screen('home');
       this.startButton.addEventListener('click', () => {
         if (!this.selected) return;
         this.startButton.blur();   // sonst löst die Leertaste den Knopf erneut aus
@@ -356,6 +357,7 @@
     screen(which) {
       if (which === 'settings') this.returnTo = ['home', 'lobby', 'loadout'].find((name) => !this[name].classList.contains('hidden')) || 'home';
       this.home.classList.toggle('hidden', which !== 'home');
+      if (which === 'home') document.getElementById('career').textContent = FPS.career.summary();
       this.lobby.classList.toggle('hidden', which !== 'lobby');
       this.loadout.classList.toggle('hidden', which !== 'loadout');
       this.settings.classList.toggle('hidden', which !== 'settings');
