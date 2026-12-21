@@ -173,6 +173,9 @@
       if (hit) resolveHit(hit, direction, cfg);
     }
 
+    // Mitspieler sehen die Leuchtspur (Super-Waffen zeigen dort nur den Strahl).
+    net.event({ e: 'shot', a: [...start.toArray(), ...end.toArray()].map((v) => Math.round(v * 100) / 100), w: cfg.id });
+
     if (cfg.launch) player.launch(direction, cfg.launch);
     else player.applyKnockback(direction, cfg.recoil.knockback);
 
@@ -212,6 +215,7 @@
       : direction.clone().negate();
     const direct = hit && hit.object.userData.target;
     const { count, points } = targets.blast(end, direction, blast, direct);
+    match.blast(end, blast, 120);
     explosions.spawn(end, normal, blast);
 
     if (count) {
@@ -276,7 +280,32 @@
   net.onMap = (id) => menu.pickMap(id, false);   // der Host gibt die Map vor
 
   const match = new FPS.Match({ net, player, hud, sound, scene });
+
+  // Schüsse der Mitspieler: Leuchtspur, beim Rail-Cannon Explosion, Knall nach Entfernung.
+  const matchEvent = net.onEvent;
+  net.onEvent = (id, msg) => {
+    if (msg.e !== 'shot') return matchEvent(id, msg);
+    const a = msg.a;   // trust boundary: 6 endliche Zahlen, Strahl nicht länger als die Map
+    if (!Array.isArray(a) || a.length !== 6 || !a.every(Number.isFinite)) return;
+    const start = vec(a[0], a[1], a[2]);
+    const end = vec(a[3], a[4], a[5]);
+    if (start.distanceTo(end) > 300) return;
+    const cfg = Object.hasOwn(FPS.CONFIG.weapons, msg.w) ? FPS.CONFIG.weapons[msg.w] : FPS.CONFIG.weapons.ar15;
+    if (cfg.explosion) {
+      tracers.spawn(start, end, 0.2, 0.4, 0x35e8ff);
+      explosions.spawn(end, vec(0, 1, 0), cfg.explosion);
+      sound.explosion(end.distanceTo(camera.position));
+    } else {
+      tracers.spawn(start, end, cfg.id === 'sniper' ? 0.05 : 0.03, cfg.id === 'sniper' ? 0.25 : 0.09, 0xff8a3d);
+      sound.distantShot(start.distanceTo(camera.position));
+    }
+  };
   match.onStart = () => menu.setMatch(true);
+  match.onWeapon = (id) => {   // Gun Game: nächste Waffe sofort in die Hand
+    weapons.select(id);
+    if (playing) hud.setWeapon(weapons.current.cfg);
+    sound.select();
+  };
   match.onEnd = () => {
     menu.setMatch(false);
     menu.screen('lobby');
@@ -298,7 +327,7 @@
     },
     onStart: async (id) => {
       sound.unlock();
-      weapons.select(id);
+      weapons.select(match.forced || id);   // im Gun Game bestimmt die Stufe die Waffe
       if (debug) {
         setPlaying(true);
         return;
@@ -369,6 +398,7 @@
       }
       decals.spawn(vec(p.x, p.y + 0.01, p.z), vec(0, 1, 0), 1.6);
       const { count, points } = targets.blast(vec(p.x, p.y + 0.5, p.z), vec(0, -1, 0), cfg, null);
+      match.blast(vec(p.x, p.y + 0.5, p.z), cfg, 45 * strength);
       if (count) {
         hud.registerHit({ points, killed: true, head: false, kills: count, label: ` ${count}× SLAM` });
         sound.hit(false);

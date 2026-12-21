@@ -1,29 +1,39 @@
 // Spielmodi im Raum: der Host startet ein Match, gespielt wird, bis einer das Ziel erreicht.
 // Jeder zählt seine eigenen Punkte und schickt sie mit der Position mit; der Host entscheidet, wer gewonnen hat.
 (() => {
+  const LADDER = ['ar15', 'sniper', 'rail', 'ar15', 'sniper'];   // Gun Game: Waffe pro Stufe
   const MODES = {
     dm: { name: 'DEATHMATCH', info: 'Free for all. First to 10 kills wins.', limit: 10, unit: ' kills' },
-    koth: { name: 'KING OF THE HILL', info: 'Stand in the glowing zone to score. First to 60 seconds wins. Kills don\'t count.', limit: 60, unit: 's' }
+    koth: { name: 'KING OF THE HILL', info: 'Stand in the glowing zone to score. First to 60 seconds wins. Kills don\'t count.', limit: 60, unit: 's' },
+    gg: { name: 'GUN GAME', info: 'Every kill gives you the next weapon: AR-15 → Sniper → Rail-Cannon → AR-15 → Sniper. First through the ladder wins.', limit: LADDER.length, unit: ' kills' }
   };
+  // Party-Regeln, die der Host in der Lobby einschaltet (als Buchstaben-String übers Netz)
+  const RULES = { b: 'Big heads', l: 'Low gravity', i: 'Instagib (one hit kills)' };
   const MAX_HP = 100;
   const MAX_DAMAGE = 250;   // trust boundary: Obergrenze pro Treffer; mehr als 100 HP braucht ohnehin keiner
+  const MAX_KNOCK = 60;     // trust boundary: Obergrenze fürs Wegschleudern (m/s)
   const BANNER_TIME = 4;    // Sekunden Siegesanzeige, danach zurück in die Lobby
+  const BASE_GRAVITY = FPS.CONFIG.player.gravity;
+  const round = (v) => Math.round(v * 10) / 10;
 
   class Match {
     constructor({ net, player, hud, sound, scene }) {
       Object.assign(this, { net, player, hud, sound });
       this.mode = null;       // null = kein Match (Solo oder freies Herumlaufen im Raum)
+      this.rules = '';
       this.hp = MAX_HP;
       this.held = 0;          // King of the Hill: Sekunden in der Zone
       this.since = 0;
       this.ending = 0;
       this.onStart = null;    // () => {} wenn ein Match beginnt
       this.onEnd = null;      // () => {} nach der Siegesanzeige
+      this.onWeapon = null;   // (id) => {} Gun Game gibt die Waffe vor
       this.box = document.getElementById('match');
       this.status = document.getElementById('match-status');
       this.hpBar = document.getElementById('match-hp');
       this.feed = document.getElementById('match-feed');
       this.banner = document.getElementById('match-banner');
+      this.announcer = document.getElementById('announce');
       this.damage = document.getElementById('damage');
 
       // Leuchtender Ring für King of the Hill
@@ -38,6 +48,11 @@
       net.onEvent = (id, msg) => this.event(id, msg);
     }
 
+    /** Gun Game: diese Waffe muss man gerade tragen (sonst null). */
+    get forced() {
+      return this.mode === 'gg' ? LADDER[Math.min(this.net.score, LADDER.length - 1)] : null;
+    }
+
     nameOf(id) {
       const remote = this.net.remotes.get(id);
       return remote ? remote.name : 'Someone';
@@ -46,23 +61,55 @@
     /** Nachrichten anderer Spieler. Start/Ende lässt das Netz nur vom Host durch. */
     event(id, msg) {
       const me = this.net.peer && this.net.peer.id;
-      if (msg.e === 'start' && Object.hasOwn(MODES, msg.g)) this.start(msg.g);
-      else if (msg.e === 'end' && this.mode && !this.ending) this.end(String(msg.w || '?').slice(0, 16));
-      else if (!this.mode || this.ending) return;
-      else if (msg.e === 'hit' && msg.to === me && Number.isFinite(msg.d) && msg.d > 0) this.hurt(id, Math.min(msg.d, MAX_DAMAGE));
-      else if (msg.e === 'died') {
-        this.log(`${msg.by === me ? 'You' : this.nameOf(msg.by)} ✖ ${this.nameOf(id)}`);
-        if (msg.by === me && this.mode === 'dm') {
-          this.net.score++;
-          this.hud.registerHit({ points: 100, killed: true, head: false, kills: 0, label: ` KILLED ${this.nameOf(id)}` });
-        }
+      if (msg.e === 'start' && Object.hasOwn(MODES, msg.g)) return this.start(msg.g);
+      if (msg.e === 'end' && this.mode && !this.ending) return this.end(String(msg.w || '?').slice(0, 16));
+      if (msg.e === 'hit' && msg.to === me) {
+        // Wegschleudern geht auch ohne Match – Freunde durch die Gegend schießen macht auch im Free Roam Spaß.
+        if (Array.isArray(msg.k) && msg.k.length === 3 && msg.k.every(Number.isFinite)) this.knock(msg.k);
+        if (this.mode && !this.ending && Number.isFinite(msg.d) && msg.d > 0) this.hurt(id, Math.min(msg.d, MAX_DAMAGE));
+        return;
       }
+      if (msg.e !== 'died' || !this.mode || this.ending) return;
+      this.log(`${msg.by === me ? 'You' : this.nameOf(msg.by)} ✖ ${this.nameOf(id)}`);
+      this.firstBlood();
+      if (msg.by === me) this.scored(id);
+    }
+
+    /** Eigener Kill: Punkte, Gun-Game-Stufe, Multi-Kill-Ansage. */
+    scored(victim) {
+      if (this.mode !== 'koth') this.net.score++;
+      this.hud.registerHit({ points: 100, killed: true, head: false, kills: 0, label: ` KILLED ${this.nameOf(victim)}` });
+      if (this.mode === 'gg' && this.net.score < LADDER.length && this.onWeapon) this.onWeapon(this.forced);
+      this.streak++;
+      this.multi = this.since - this.lastKill < 4 ? this.multi + 1 : 1;
+      this.lastKill = this.since;
+      const text = this.streak === 10 ? 'UNSTOPPABLE' : this.streak === 5 ? 'RAMPAGE'
+        : this.multi >= 4 ? 'MULTI KILL' : this.multi === 3 ? 'TRIPLE KILL' : this.multi === 2 ? 'DOUBLE KILL' : '';
+      if (text) this.announce(text);
+    }
+
+    firstBlood() {
+      if (this.blooded) return;
+      this.blooded = true;
+      this.announce('FIRST BLOOD');
+    }
+
+    announce(text) {
+      this.announcer.textContent = text;
+      this.announcer.classList.remove('show');
+      void this.announcer.offsetWidth;   // Animation neu starten
+      this.announcer.classList.add('show');
+      this.sound.streakReady();
     }
 
     start(mode) {
       this.mode = mode;
+      this.rules = this.net.rules;
       this.net.score = 0;
-      this.held = this.since = this.ending = 0;
+      this.held = this.since = this.ending = this.streak = this.multi = 0;
+      this.lastKill = -99;
+      this.blooded = false;
+      FPS.CONFIG.player.gravity = BASE_GRAVITY * (this.rules.includes('l') ? 0.4 : 1);
       const zone = FPS.MAPS[this.net.map].zone;   // [x, z, Boden-y, Radius]
       this.zone.visible = mode === 'koth';
       if (zone) {
@@ -71,8 +118,10 @@
       }
       this.box.classList.remove('hidden');
       this.banner.classList.add('hidden');
-      this.feed.textContent = `${MODES[mode].name} – GO!`;
+      const rules = [...this.rules].map((r) => RULES[r].split(' (')[0].toUpperCase());
+      this.feed.textContent = `${MODES[mode].name}${rules.length ? ` + ${rules.join(' + ')}` : ''} – GO!`;
       this.respawn();
+      if (this.forced && this.onWeapon) this.onWeapon(this.forced);
       if (this.onStart) this.onStart();
     }
 
@@ -85,7 +134,9 @@
 
     stop() {
       this.mode = null;
+      this.rules = '';
       this.net.score = 0;
+      FPS.CONFIG.player.gravity = BASE_GRAVITY;
       this.zone.visible = false;
       this.box.classList.add('hidden');
       this.banner.classList.add('hidden');
@@ -98,13 +149,47 @@
       this.hp = MAX_HP;
     }
 
-    /** Eigener Treffer auf einen Mitspieler. */
-    shoot(id, cfg, head) {
-      if (!this.mode || this.ending) return;
-      const d = cfg.damage * (head ? cfg.headMultiplier || 1 : 1);
-      this.net.event({ e: 'hit', to: id, d });
+    /** Treffer an einen Mitspieler schicken: Schaden nur im Match, Wegschleudern (k) immer. */
+    send(id, d, head, k) {
+      const live = this.mode && !this.ending;
+      if (!live && !k) return;
+      if (live && this.rules.includes('i')) d = MAX_DAMAGE;
+      this.net.event({ e: 'hit', to: id, d: live ? d : 0, k });
+      if (!live) return;
       this.hud.registerHit({ points: Math.round(Math.min(d, MAX_HP)), killed: false, head, kills: 0 });
       this.sound.hit(head);
+    }
+
+    /** Eigener Kugeltreffer auf einen Mitspieler. */
+    shoot(id, cfg, head) {
+      this.send(id, cfg.damage * (head ? cfg.headMultiplier || 1 : 1), head);
+    }
+
+    /** Eigene Explosion (Rail-Cannon, Slam): Schaden mit Abfall nach außen, alle im Radius fliegen weg. */
+    blast(point, cfg, damage) {
+      for (const [id, remote] of this.net.remotes) {
+        const dir = remote.group.position.clone().setY(remote.group.position.y + 1).sub(point);
+        const distance = dir.length();
+        if (distance > cfg.radius) continue;
+        const f = 1 - 0.6 * distance / cfg.radius;
+        dir.setY(0);
+        if (dir.lengthSq() < 1e-4) dir.set(0, 0, 1);
+        dir.normalize();
+        this.send(id, damage * f, false, [dir.x * cfg.launchSpeed * f, cfg.launchLift * f, dir.z * cfg.launchSpeed * f].map(round));
+      }
+    }
+
+    /** Von einer fremden Explosion weggeschleudert werden. */
+    knock([x, y, z]) {
+      const clamp = (v) => Math.max(-MAX_KNOCK, Math.min(MAX_KNOCK, v));
+      const p = this.player;
+      p.knock.x += clamp(x);
+      p.knock.z += clamp(z);
+      p.velocity.y = Math.max(p.velocity.y, clamp(y));
+      p.onGround = false;
+      p.launched = true;
+      p.airTime = 0;
+      p.wall = null;
     }
 
     hurt(from, d) {
@@ -114,6 +199,8 @@
       if (this.hp > 0) return;
       this.net.event({ e: 'died', by: from });
       this.log(`${this.nameOf(from)} ✖ You`);
+      this.firstBlood();
+      this.streak = 0;
       this.respawn();
     }
 
@@ -129,6 +216,14 @@
 
     update(dt) {
       this.damage.style.opacity = Math.max(0, (Number(this.damage.style.opacity) || 0) - dt * 1.5);
+      // Big Heads: Köpfe (und Visier) der Mitspieler aufblasen – größere Trefferfläche
+      const head = this.mode && this.rules.includes('b') ? 2.4 : 1;
+      for (const remote of this.net.remotes.values()) {
+        const [, skull, visor] = remote.group.children;
+        skull.scale.setScalar(head);
+        visor.scale.setScalar(head);
+        visor.position.z = -0.23 * head;
+      }
       if (!this.mode) return;
       if (!this.net.session) return this.stop();   // Raum verlassen
       if (this.ending > 0) {
@@ -158,13 +253,15 @@
         this.net.event({ e: 'end', w: lead.name });
         this.end(lead.name);
       }
-      const zoneText = this.mode === 'koth' ? (inZone ? ' · IN THE ZONE' : ' · GET TO THE ZONE') : '';
-      this.status.textContent = `${cfg.name} · YOU ${this.net.score}/${cfg.limit}${cfg.unit} · LEAD ${lead.name} ${lead.score}${zoneText}`;
+      const extra = this.mode === 'koth' ? (inZone ? ' · IN THE ZONE' : ' · GET TO THE ZONE')
+        : this.mode === 'gg' ? ` · ${FPS.CONFIG.weapons[this.forced].name}` : '';
+      this.status.textContent = `${cfg.name} · YOU ${this.net.score}/${cfg.limit}${cfg.unit} · LEAD ${lead.name} ${lead.score}${extra}`;
       this.hpBar.style.width = `${Math.max(0, this.hp)}%`;
     }
   }
 
   FPS.MODES = MODES;
-  FPS.MATCH_WEAPONS = ['ar15', 'sniper'];   // Super-Waffen treffen nur Ziele, keine Spieler – im Match gesperrt
+  FPS.RULES = RULES;
+  FPS.MATCH_WEAPONS = ['ar15', 'sniper', 'rail'];   // Supernova und Ragnarök sind zu groß fürs Match – gesperrt
   FPS.Match = Match;
 })();

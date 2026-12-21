@@ -202,6 +202,12 @@ h1 span { color: #ff7a3d; }
 #match .bar { width: 220px; height: 7px; margin: 6px auto; background: rgba(0, 0, 0, .5); }
 #match b { display: block; height: 100%; width: 100%; background: #3dff7a; }
 #match-feed { font-size: 13px; color: #ffd32a; }
+.rules { display: flex; flex-direction: column; gap: 6px; padding: 10px 14px; letter-spacing: 1px; font-size: 14px; background: rgba(20, 30, 48, .88); border: 3px solid #33445f; }
+.rules label { display: flex; gap: 10px; align-items: center; cursor: pointer; }
+.rules input { width: 18px; height: 18px; accent-color: #ffd32a; }
+#announce { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); font-size: clamp(28px, 5vmin, 54px); font-weight: 700; letter-spacing: 5px; color: #ff7a3d; text-shadow: 0 5px 0 rgba(0, 0, 0, .5); white-space: nowrap; opacity: 0; pointer-events: none; }
+#announce.show { animation: announce 1.8s ease-out; }
+@keyframes announce { 0% { opacity: 0; transform: translateX(-50%) scale(2.2); } 12% { opacity: 1; transform: translateX(-50%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateX(-50%) scale(1); } }
 #match-banner { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); font-size: clamp(36px, 7vmin, 72px); font-weight: 700; letter-spacing: 6px; color: #ffd32a; text-shadow: 0 6px 0 rgba(0, 0, 0, .5); white-space: nowrap; }
 
 /* ---------- Supernova ---------- */

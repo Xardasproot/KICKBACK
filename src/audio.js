@@ -479,6 +479,12 @@
       }
     }
 
+    /** Schuss eines Mitspielers: leiser und dumpfer, je weiter weg. */
+    distantShot(distance) {
+      const g = Math.max(0, 1 - distance / 90);
+      if (g > 0.03) this.noise({ duration: 0.25, gain: 0.8 * g, from: 400 + 2400 * g, to: 150, wet: 0.6 });
+    }
+
     click(freq, delay = 0, gain = 0.3) {
       this.noise({ duration: 0.035, gain, type: 'bandpass', from: freq, delay });
       this.tone({ wave: 'square', from: freq / 3, to: freq / 5, duration: 0.03, gain: gain * 0.35, delay });

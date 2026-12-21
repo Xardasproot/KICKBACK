@@ -93,6 +93,19 @@
         document.getElementById('modes').appendChild(button);
         return button;
       });
+      this.ruleBoxes = Object.entries(FPS.RULES).map(([key, text]) => {
+        const label = document.createElement('label');
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        box.dataset.rule = key;
+        box.addEventListener('change', () => {
+          this.net.rules = this.ruleBoxes.filter((b) => b.checked).map((b) => b.dataset.rule).join('');
+          box.blur();
+        });
+        label.append(box, text);
+        document.getElementById('rules').appendChild(label);
+        return box;
+      });
       this.lobbyStart.addEventListener('click', () => onMatch(this.net.gameMode));
       document.getElementById('lobby-free').addEventListener('click', () => this.screen('loadout'));
       document.getElementById('lobby-leave').addEventListener('click', () => {
@@ -193,7 +206,11 @@
         b.setAttribute('aria-checked', String(b.dataset.mode === this.net.gameMode));
         b.disabled = !host;
       }
-      this.modeInfo.textContent = FPS.MODES[this.net.gameMode].info + (host ? '' : ' · Waiting for the host to start …');
+      for (const box of this.ruleBoxes) {
+        box.checked = this.net.rules.includes(box.dataset.rule);
+        box.disabled = !host;
+      }
+      this.modeInfo.textContent =FPS.MODES[this.net.gameMode].info + (host ? '' : ' · Waiting for the host to start …');
       this.lobbyStart.classList.toggle('hidden', !host);
     }
 

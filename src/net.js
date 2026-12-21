@@ -72,6 +72,7 @@
       this.map = null;            // aktuelle Map-ID; der Host schickt sie mit, Gäste übernehmen sie
       this.onMap = null;          // (id) => {} wenn der Host eine andere Map spielt
       this.gameMode = 'dm';       // in der Lobby gewählter Spielmodus; der Host schickt ihn mit
+      this.rules = '';            // Party-Regeln als Buchstaben (FPS.RULES), ebenfalls vom Host
       this.score = 0;             // eigene Punkte im Match, gehen mit jedem Positionspaket raus
       this.onEvent = null;        // (id, msg) => {} für Match-Nachrichten (hit, died, start, end)
     }
@@ -132,7 +133,7 @@
     send() {
       const p = this.player.position;
       const host = this.session.mode === 'host';
-      this.broadcast({ id: this.peer.id, name: this.session.name, p: [p.x, p.y, p.z, this.player.yaw], s: this.score, m: host ? this.map : undefined, g: host ? this.gameMode : undefined });
+      this.broadcast({ id: this.peer.id, name: this.session.name, p: [p.x, p.y, p.z, this.player.yaw], s: this.score, m: host ? this.map : undefined, g: host ? this.gameMode : undefined, r: host ? this.rules : undefined });
     }
 
     attach(conn) {
@@ -162,13 +163,15 @@
         const hostOnly = msg.e === 'start' || msg.e === 'end';
         if (hostOnly && (isHost || id !== roomId(this.session.room))) return;
         if (this.onEvent) this.onEvent(id, msg);
-        if (isHost) this.broadcast({ id, e: msg.e, to: msg.to, d: msg.d, by: msg.by }, from);
+        if (isHost) this.broadcast({ id, e: msg.e, to: msg.to, d: msg.d, by: msg.by, k: msg.k, a: msg.a, w: msg.w }, from);
         return;
       }
       // Map und Modus nur vom Host übernehmen (Gäste reden nur mit dem Host, und der leitet kein m/g weiter).
       if (!isHost && typeof msg.m === 'string' && msg.m !== this.map && FPS.MAPS && Object.hasOwn(FPS.MAPS, msg.m) && this.onMap) this.onMap(msg.m);
-      if (!isHost && typeof msg.g === 'string' && msg.g !== this.gameMode && FPS.MODES && Object.hasOwn(FPS.MODES, msg.g)) {
-        this.gameMode = msg.g;
+      const rulesOk = typeof msg.r === 'string' && /^[bli]{0,3}$/.test(msg.r);
+      if (!isHost && ((typeof msg.g === 'string' && msg.g !== this.gameMode && FPS.MODES && Object.hasOwn(FPS.MODES, msg.g)) || (rulesOk && msg.r !== this.rules))) {
+        if (Object.hasOwn(FPS.MODES, msg.g)) this.gameMode = msg.g;
+        if (rulesOk) this.rules = msg.r;
         if (this.onChange) this.onChange();
       }
       if (msg.gone) {
@@ -179,7 +182,7 @@
         return;
       }
       if (isHost) {
-        const { m, g, ...rest } = msg;   // nur der Host selbst darf Map und Modus vorgeben
+        const { m, g, r, ...rest } = msg;   // nur der Host selbst darf Map, Modus und Regeln vorgeben
         this.broadcast({ ...rest, id }, from);
       }
     }

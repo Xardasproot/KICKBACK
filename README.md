@@ -10,9 +10,14 @@ Locally: double-click `index.html`. No build, no install. Three.js (CDN) needs a
 
 One player clicks **CREATE ROOM** and shares the 5-character code, the others enter it and click **JOIN**. Everyone lands in the **lobby**: player list, game mode (the host picks) and **START MATCH** (host only). **FREE ROAM** just runs around without a match. Browsers connect directly (WebRTC via PeerJS); the host relays everything.
 
-Game modes (100 HP, only AR-15 and Sniper; the super weapons are locked during a match):
+Game modes (100 HP; AR-15, Sniper and Rail-Cannon – Supernova and Ragnarök are locked during a match):
 - **Deathmatch** – free for all, first to 10 kills wins.
 - **King of the Hill** – stand in the glowing ring (OUTPOST: on top of the hill) to score, first to 60 seconds wins.
+- **Gun Game** – every kill gives you the next weapon (AR-15 → Sniper → Rail-Cannon → AR-15 → Sniper), first through the ladder wins.
+
+Party rules (host ticks them in the lobby): **Big heads**, **Low gravity**, **Instagib**.
+
+You see other players' tracers and hear their shots. Rail-Cannon explosions and the slam hurt other players and launch them through the air – the launching works in free roam too. An announcer calls FIRST BLOOD, DOUBLE/TRIPLE/MULTI KILL, RAMPAGE and UNSTOPPABLE.
 
 The shooter reports the hit, the victim takes the damage and reports the kill; the host decides the winner. Everyone then returns to the lobby. Code: `src/net.js`, `src/match.js`.
 
