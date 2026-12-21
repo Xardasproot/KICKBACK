@@ -34,7 +34,8 @@ One player clicks **CREATE ROOM** and shares the 5-character code, the others en
 | `src/util.js` | Math helpers, spring, flat-shading material |
 | `src/audio.js` | Synthesized sounds (Web Audio) |
 | `src/input.js` | Keyboard, mouse, pointer lock |
-| `src/world.js` | Arena, movement course, jump pads, lights, collision boxes |
+| `src/world.js` | Building blocks (floor, walls, crates, huts, jump pads), lights, collision boxes, Test Place course |
+| `src/maps.js` | Map pool: OUTPOST and TEST PLACE (spawns, layout, enemy lanes) |
 | `src/effects.js` | Particles, smoke, tracers, bullet holes, muzzle flash |
 | `src/viewmodels.js` | Weapon models |
 | `src/scope-optic.js` | 3D sniper scope (tube, lenses, mil-dot reticle) |
@@ -84,9 +85,15 @@ KICKBACK is a movement shooter. Speed is carried, not braked:
 
 Field of view, speed lines and speedometer react to speed. All values are in `src/config.js` under `player.move`.
 
-## The map
+## Maps
 
-The arena is 90 × 90 m. In the middle is the shooting range with the enemies, around it a circuit (yellow arrows on the ground):
+Pick the map on the start screen before choosing Solo, Create room or Join (in a room the host's map is used, guests spawn on the opposite side).
+
+**OUTPOST** – a point-symmetric low-poly desert outpost: roofed spawn shelters, four huts, roofed arcades on both flanks, a terraced hill in the middle with a tunnel through it, and an L-shaped mine shaft per team from its spawn to the enemy arcade (slide under the beams, hop the hurdles to keep your speed). Every roof, the tunnel and the mines block the gunship.
+
+### TEST PLACE
+
+The Test Place is 90 × 90 m. In the middle is the shooting range with the enemies, around it a circuit (yellow arrows on the ground):
 
 1. **Slide tunnel** (southwest): roof at 1.3 m – only passable sliding or crouched.
 2. **Climbing blocks** (west): four blocks, each 1.2 m higher, to jump and pull yourself up.

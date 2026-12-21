@@ -424,29 +424,20 @@
 
   class Targets {
     constructor(scene, ctx) {
-      const enemies = [
-        { from: [-8, -7], to: [8, -7], speed: 2.6, color: 0xff4757 },
-        { from: [-17, -13], to: [-5, -13], speed: 3.2, color: 0xffa502 },
-        { from: [4, -13], to: [10, -4], speed: 2.2, color: 0xa55eea },
-        { from: [17, -18], to: [17, -2], speed: 3.6, color: 0x2ed573 },
-        { from: [-24, -18], to: [-18, -5], speed: 2.4, color: 0x1e90ff },
-        { from: [3, 4], to: [18, 4], speed: 2.8, color: 0xff6b81 },
-        // Auf dem Parcours: Brücke, Laufsteg, Wallrun-Gasse, Slide-Bahn
-        { from: [-30, -38], to: [-12, -38], y: 4.8, speed: 2.4, color: 0xffd32a },
-        { from: [2, -38], to: [12, -38], y: 4.8, speed: 2, color: 0x2ed573 },
-        { from: [-37, -4], to: [-37, 4], y: 4.8, speed: 1.8, color: 0x1e90ff },
-        { from: [33, -24], to: [33, 24], speed: 3, color: 0xa55eea },
-        { from: [12, 32], to: [28, 32], speed: 2.6, color: 0xff4757 }
-      ];
-      const boards = [
-        ...[-20, -13, -6, 6, 13, 20].map((x) => ({ x, z: -26 })),
-        { x: 0, z: -28, height: 2.6 },
-        { x: -7, z: -20, travel: 6, speed: 4 },
-        { x: 7, z: -23, travel: 7, speed: 6 }
-      ];
+      this.scene = scene;
+      this.ctx = ctx;
+      this.root = null;
+      this.list = [];
+    }
+
+    /** Stellt die Gegner und Zielscheiben einer Map auf ({ enemies, boards } aus maps.js). */
+    load({ enemies = [], boards = [] }) {
+      if (this.root) this.scene.remove(this.root);
+      this.root = new THREE.Group();
+      this.scene.add(this.root);
       this.list = [
-        ...enemies.map((e) => new Enemy(scene, ctx, e)),
-        ...boards.map((b) => new Board(scene, ctx, b))
+        ...enemies.map((e) => new Enemy(this.root, this.ctx, e)),
+        ...boards.map((b) => new Board(this.root, this.ctx, b))
       ];
     }
 

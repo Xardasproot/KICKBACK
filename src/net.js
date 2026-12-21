@@ -69,6 +69,8 @@
       this.sender = 0;            // setInterval statt Spielschleife: läuft auch in Hintergrund-Tabs (ca. 1×/s) weiter
       this.onChange = null;       // () => {} wenn Spieler kommen/gehen oder die Verbindung abbricht
       this.lastError = '';
+      this.map = null;            // aktuelle Map-ID; der Host schickt sie mit, Gäste übernehmen sie
+      this.onMap = null;          // (id) => {} wenn der Host eine andere Map spielt
     }
 
     get count() { return this.remotes.size + 1; }
@@ -114,7 +116,8 @@
 
     send() {
       const p = this.player.position;
-      this.broadcast({ id: this.peer.id, name: this.session.name, p: [p.x, p.y, p.z, this.player.yaw] });
+      const m = this.session.mode === 'host' ? this.map : undefined;
+      this.broadcast({ id: this.peer.id, name: this.session.name, p: [p.x, p.y, p.z, this.player.yaw], m });
     }
 
     attach(conn) {
@@ -139,6 +142,8 @@
       // Der Host stempelt die Absender-ID selbst, damit niemand fremde Figuren steuert.
       const id = isHost ? from : String(msg.id || '');
       if (!id || id === this.peer.id) return;
+      // Map nur vom Host übernehmen (Gäste reden nur mit dem Host, und der leitet kein m weiter).
+      if (!isHost && typeof msg.m === 'string' && msg.m !== this.map && FPS.MAPS && Object.hasOwn(FPS.MAPS, msg.m) && this.onMap) this.onMap(msg.m);
       if (msg.gone) {
         this.drop(id);
       } else if (Array.isArray(msg.p) && msg.p.length === 4 && msg.p.every(Number.isFinite)) {
@@ -146,7 +151,10 @@
       } else {
         return;
       }
-      if (isHost) this.broadcast({ ...msg, id }, from);
+      if (isHost) {
+        const { m, ...rest } = msg;   // nur der Host selbst darf eine Map vorgeben
+        this.broadcast({ ...rest, id }, from);
+      }
     }
 
     place(id, name, [x, y, z, yaw]) {
@@ -227,6 +235,15 @@
     net.receive('d', 'broken');
     net.receive('e', { p: [1, 2, 3, 0.5], name: 'X'.repeat(50) });
     console.assert(net.remotes.size === 1 && net.remotes.has('e'), 'net: input validation');
+    net.clearRemotes();
+    // Gast übernimmt nur gültige Map-IDs vom Host.
+    const maps = [];
+    net.session = { mode: 'join' };
+    net.onMap = (id) => maps.push(id);
+    net.receive('h', { id: 'h', p: [0, 0, 0, 0], m: 'nope' });
+    net.receive('h', { id: 'h', p: [0, 0, 0, 0], m: 'toString' });
+    net.receive('h', { id: 'h', p: [0, 0, 0, 0], m: 'test' });
+    console.assert(maps.length === 1 && maps[0] === 'test', 'net: map validation');
     net.clearRemotes();
   }
 

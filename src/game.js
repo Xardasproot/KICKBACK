@@ -260,8 +260,22 @@
   // ---------- Menü und Spielzustand ----------
   const net = new FPS.Net(scene, player);
   window.addEventListener('beforeunload', () => net.leave());   // Mitspieler sehen sofort, dass man weg ist
+
+  /** Map wechseln: Welt, Ziele und Spieler neu aufstellen. Gäste starten am zweiten Spawn. */
+  function loadMap(id) {
+    const map = FPS.MAPS[id];
+    const spawn = net.session && net.session.mode === 'join' ? 1 : 0;
+    FPS.CONFIG.arena.spawn = map.spawns[Math.min(spawn, map.spawns.length - 1)];
+    world.load(id);
+    targets.load(map.targets);
+    player.spawn();
+    net.map = id;
+  }
+  net.onMap = (id) => menu.pickMap(id, false);   // der Host gibt die Map vor
+
   const menu = new FPS.Menu({
     net,
+    onMap: loadMap,
     onSelect: (id) => {
       sound.unlock();
       weapons.select(id);

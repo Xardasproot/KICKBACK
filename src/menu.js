@@ -7,7 +7,7 @@
   console.assert(cleanCode(' ab-1c2 ') === 'AB1C2' && cleanName('<b>Dan</b>') === 'bDanb' && randomCode().length === 5, 'menu helpers');
 
   class Menu {
-    constructor({ net, onSelect, onStart }) {
+    constructor({ net, onSelect, onStart, onMap }) {
       this.net = net;
       net.onChange = () => this.info();
       this.root = document.getElementById('menu');
@@ -22,6 +22,23 @@
 
       try { this.nameInput.value = localStorage.getItem('kickback.name') || ''; } catch (err) { /* kein Speicher verfügbar */ }
       this.codeInput.addEventListener('input', () => { this.codeInput.value = cleanCode(this.codeInput.value); });
+
+      // Map-Auswahl: ein Knopf pro Map aus dem Pool, die Welt hinter dem Menü wechselt sofort mit.
+      this.onMap = onMap;
+      this.mapInfo = document.getElementById('map-info');
+      this.mapButtons = Object.entries(FPS.MAPS).map(([id, map]) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('role', 'radio');
+        button.dataset.map = id;
+        button.textContent = map.name;
+        button.addEventListener('click', () => this.pickMap(id));
+        document.getElementById('maps').appendChild(button);
+        return button;
+      });
+      let savedMap = null;
+      try { savedMap = localStorage.getItem('kickback.map'); } catch (err) { /* kein Speicher verfügbar */ }
+      this.pickMap(FPS.MAPS[savedMap] ? savedMap : Object.keys(FPS.MAPS)[0], false);
       for (const button of this.home.querySelectorAll('[data-mode]')) {
         button.addEventListener('click', () => this.choose(button.dataset.mode));
       }
@@ -62,6 +79,18 @@
       });
     }
 
+    /** Markiert die Map im Menü und lädt sie (save = Auswahl im Browser merken). Wird auch aufgerufen, wenn der Host die Map vorgibt. */
+    pickMap(id, save = true) {
+      this.map = id;
+      for (const b of this.mapButtons) b.setAttribute('aria-checked', String(b.dataset.map === id));
+      this.mapInfo.textContent = FPS.MAPS[id].info;
+      if (save) {
+        try { localStorage.setItem('kickback.map', id); } catch (err) { /* kein Speicher verfügbar */ }
+      }
+      this.onMap(id);
+      this.info();
+    }
+
     async choose(mode) {
       if (this.busy) return;
       const name = cleanName(this.nameInput.value) || 'Player';
@@ -92,6 +121,7 @@
           this.busy = false;
         }
       }
+      this.onMap(this.map);   // neu laden: Spawnpunkt hängt davon ab, ob man Host oder Gast ist
       this.screen('loadout');
       this.info();
     }
@@ -100,9 +130,10 @@
       const { mode, name, room } = this.session || {};
       if (!mode) return;
       const error = this.net.lastError ? ` · ${this.net.lastError}` : '';
+      const map = FPS.MAPS[this.map].name;
       this.sessionInfo.textContent = mode === 'solo'
-        ? `${name} · SOLO – pick your weapon.`
-        : `${name} · ROOM ${room}${mode === 'host' ? ' (Host – share the code)' : ''} · ${this.net.count} ${this.net.count === 1 ? 'player' : 'players'}${error}`;
+        ? `${name} · SOLO · ${map} – pick your weapon.`
+        : `${name} · ROOM ${room}${mode === 'host' ? ' (Host – share the code)' : ''} · ${map} · ${this.net.count} ${this.net.count === 1 ? 'player' : 'players'}${error}`;
     }
 
     screen(which) {

@@ -1,4 +1,4 @@
-// Die Test-Arena: Licht, Boden, Wände, Deckungen und Kulisse.
+// Welt: Licht und Bausteine (Boden, Wände, Deckungen, Kulisse). Welche Map daraus gebaut wird, steht in maps.js.
 (() => {
   const { flat, rand } = FPS.util;
   const HALF = FPS.CONFIG.arena.half;
@@ -11,13 +11,25 @@
       this.clouds = [];
       this.pads = [];       // Sprungpads: { x, y, z, radius, power, push, ring }
       this.time = 0;
+      this.root = null;     // alles, was zur aktuellen Map gehört
+      this.mapId = null;
 
       this.addLights();
-      this.addFloor();
-      this.addWalls();
-      this.addCover();
-      this.addCourse();
-      this.addScenery();
+    }
+
+    /** Baut die Map neu. Die Arrays bleiben dieselben Objekte, weil Spieler und Ziele sie direkt halten. */
+    load(id) {
+      if (!FPS.MAPS[id]) id = 'test';
+      if (this.root) {
+        this.scene.remove(this.root);
+        this.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+      }
+      this.solids.length = this.colliders.length = this.clouds.length = this.pads.length = 0;
+      this.root = new THREE.Group();
+      this.scene.add(this.root);
+      this.mapId = id;
+      FPS.MAPS[id].build(this);
+      return FPS.MAPS[id];
     }
 
     addLights() {
@@ -42,7 +54,7 @@
     }
 
     /** Box mit Unterkante bei y. */
-    box(x, y, z, w, h, d, color, { collide = true, solid = true, parent = this.scene } = {}) {
+    box(x, y, z, w, h, d, color, { collide = true, solid = true, parent = this.root } = {}) {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), flat(color));
       mesh.position.set(x, y + h / 2, z);
       mesh.castShadow = true;
@@ -58,7 +70,7 @@
       return mesh;
     }
 
-    addFloor() {
+    addFloor(colorA = 0x7d8fa1, colorB = 0x6b7c8f, grass = 0x6fae5c) {
       const tiles = 30;
       const size = (HALF * 2) / tiles;
       const positions = [];
@@ -72,7 +84,7 @@
           const z1 = z0 + size;
           const triangles = [[x0, z0, x0, z1, x1, z1], [x0, z0, x1, z1, x1, z0]];
           for (const t of triangles) {
-            color.set((i + j) % 2 ? 0x7d8fa1 : 0x6b7c8f).multiplyScalar(rand(0.92, 1.08));
+            color.set((i + j) % 2 ? colorA : colorB).multiplyScalar(rand(0.92, 1.08));
             for (let k = 0; k < 6; k += 2) {
               positions.push(t[k], 0, t[k + 1]);
               colors.push(color.r, color.g, color.b);
@@ -86,22 +98,31 @@
       geometry.computeVertexNormals();
       const floor = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95 }));
       floor.receiveShadow = true;
-      this.scene.add(floor);
+      this.root.add(floor);
       this.solids.push(floor);
 
-      const ground = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), flat(0x6fae5c));
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), flat(grass));
       ground.rotation.x = -Math.PI / 2;
       ground.position.y = -0.08;
-      this.scene.add(ground);
+      this.root.add(ground);
 
+    }
+
+    /** Die ursprüngliche Test-Arena mit Schießbahn und Movement-Parcours. */
+    buildTest() {
+      this.addFloor();
       // Markierungen: Startfeld und Schusslinie.
       const [sx, sz] = FPS.CONFIG.arena.spawn;
       this.box(sx, 0, sz, 4, 0.02, 4, 0xffd32a, { collide: false, solid: false });
       this.box(sx, 0.005, sz, 3.5, 0.02, 3.5, 0x6b7c8f, { collide: false, solid: false });
       this.box(0, 0, -16, 44, 0.02, 0.25, 0xff7a3d, { collide: false, solid: false });
+      this.addWalls();
+      this.addCover();
+      this.addCourse();
+      this.addScenery();
     }
 
-    addWalls() {
+    addWalls(wall = 0x3d5170, trim = 0xff7a3d, pillar = 0x2c3b55) {
       const h = 7;
       const len = HALF * 2 + 2;
       const walls = [
@@ -109,16 +130,16 @@
         [-HALF - 0.5, 0, 1, HALF * 2], [HALF + 0.5, 0, 1, HALF * 2]
       ];
       for (const [x, z, w, d] of walls) {
-        this.box(x, 0, z, w, h, d, 0x3d5170);
-        this.box(x, h, z, w + 0.2, 0.35, d + 0.2, 0xff7a3d, { collide: false });
+        this.box(x, 0, z, w, h, d, wall);
+        this.box(x, h, z, w + 0.2, 0.35, d + 0.2, trim, { collide: false });
       }
       // Pfeiler an der Innenseite lockern die Wandflächen auf. Ohne Kollision, damit man daran entlang wallrunnen kann.
       const pillarOpts = { collide: false };
       for (let p = -40; p <= 40; p += 8) {
-        this.box(p, 0, -HALF + 0.15, 0.8, h, 0.3, 0x2c3b55, pillarOpts);
-        this.box(p, 0, HALF - 0.15, 0.8, h, 0.3, 0x2c3b55, pillarOpts);
-        this.box(-HALF + 0.15, 0, p, 0.3, h, 0.8, 0x2c3b55, pillarOpts);
-        this.box(HALF - 0.15, 0, p, 0.3, h, 0.8, 0x2c3b55, pillarOpts);
+        this.box(p, 0, -HALF + 0.15, 0.8, h, 0.3, pillar, pillarOpts);
+        this.box(p, 0, HALF - 0.15, 0.8, h, 0.3, pillar, pillarOpts);
+        this.box(-HALF + 0.15, 0, p, 0.3, h, 0.8, pillar, pillarOpts);
+        this.box(HALF - 0.15, 0, p, 0.3, h, 0.8, pillar, pillarOpts);
       }
     }
 
@@ -138,7 +159,7 @@
       const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.85, 4.4, 6), flat(0xe8e3d5));
       shaft.position.set(x, 2.2, z);
       shaft.castShadow = shaft.receiveShadow = true;
-      this.scene.add(shaft);
+      this.root.add(shaft);
       this.solids.push(shaft);
       this.colliders.push(new THREE.Box3(new THREE.Vector3(x - 0.75, 0, z - 0.75), new THREE.Vector3(x + 0.75, 4.4, z + 0.75)));
       this.box(x, 0, z, 2, 0.35, 2, 0xff4d5e);
@@ -226,14 +247,14 @@
       const base = new THREE.Mesh(new THREE.CylinderGeometry(radius + 0.25, radius + 0.4, 0.22, 8), flat(0x2c3b55));
       base.position.set(x, 0.11, z);
       base.receiveShadow = base.castShadow = true;
-      this.scene.add(base);
+      this.root.add(base);
       const top = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 0.06, 8), flat(0x35e8ff, { emissive: 0x1a8fa8 }));
       top.position.set(x, 0.24, z);
-      this.scene.add(top);
+      this.root.add(top);
       const ring = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.7, 0.07, 4, 8), flat(0xffffff, { emissive: 0x35e8ff }));
       ring.rotation.x = Math.PI / 2;
       ring.position.set(x, 0.3, z);
-      this.scene.add(ring);
+      this.root.add(ring);
       this.pads.push({ x, z, y: 0.22, radius, power, push, ring });
       this.colliders.push(new THREE.Box3(new THREE.Vector3(x - radius, 0, z - radius), new THREE.Vector3(x + radius, 0.22, z + radius)));
     }
@@ -247,7 +268,7 @@
       const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), flat(0xffd32a));
       mesh.rotation.set(-Math.PI / 2, 0, angle);
       mesh.position.set(x, 0.02, z);
-      this.scene.add(mesh);
+      this.root.add(mesh);
     }
 
     /**
@@ -312,11 +333,11 @@
       this.pad(-20, -30, 19, [0, -6]);      // zurück auf die Brücke
     }
 
-    addScenery() {
+    addScenery(mountain = [0x6d6aa8, 0x57609a]) {
       const deco = (geometry, color, x, y, z) => {
         const mesh = new THREE.Mesh(geometry, flat(color));
         mesh.position.set(x, y, z);
-        this.scene.add(mesh);
+        this.root.add(mesh);
         return mesh;
       };
 
@@ -327,7 +348,7 @@
         const radius = rand(14, 24);
         const x = Math.cos(a) * r;
         const z = Math.sin(a) * r;
-        deco(new THREE.ConeGeometry(radius, h, 5), i % 2 ? 0x6d6aa8 : 0x57609a, x, h / 2 - 1, z);
+        deco(new THREE.ConeGeometry(radius, h, 5), mountain[i % 2], x, h / 2 - 1, z);
         deco(new THREE.ConeGeometry(radius * 0.32, h * 0.32, 5), 0xf5f6fa, x, h * 0.84 - 0.9, z);
       }
 
@@ -336,6 +357,7 @@
         const r = rand(46, 72);
         const x = Math.cos(a) * r;
         const z = Math.sin(a) * r;
+        if (Math.abs(x) < HALF + 3 && Math.abs(z) < HALF + 3) continue;   // nicht in den Ecken der Arena
         const s = rand(0.8, 1.8);
         deco(new THREE.CylinderGeometry(0.3 * s, 0.4 * s, 2 * s, 5), 0x7a4b2a, x, s, z);
         deco(new THREE.ConeGeometry(1.8 * s, 4.5 * s, 6), i % 3 ? 0x2e8b57 : 0x3aa76d, x, 4 * s, z);
@@ -350,7 +372,7 @@
           cloud.add(puff);
         }
         cloud.position.set(rand(-90, 90), rand(32, 48), rand(-90, 90));
-        this.scene.add(cloud);
+        this.root.add(cloud);
         this.clouds.push(cloud);
       }
     }

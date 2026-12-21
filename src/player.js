@@ -18,7 +18,7 @@
       this.position.set(FPS.CONFIG.arena.spawn[0], 0, FPS.CONFIG.arena.spawn[1]);
       this.velocity.set(0, 0, 0);
       this.knock.set(0, 0, 0);
-      this.yaw = 0;
+      this.yaw = FPS.CONFIG.arena.spawn[2] || 0;   // optionale Blickrichtung des Startpunkts
       this.pitch = 0;
       this.onGround = true;
       this.bobPhase = 0;

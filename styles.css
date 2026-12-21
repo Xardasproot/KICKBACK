@@ -162,6 +162,10 @@ h1 span { color: #ff7a3d; }
 .big:active { transform: translateY(4px); box-shadow: 0 2px 0 #a87f00; }
 .big.alt { color: #fff; background: #33445f; box-shadow: 0 6px 0 #1c2638; }
 .big.alt:active { box-shadow: 0 2px 0 #1c2638; }
+.maps { display: flex; gap: 10px; }
+.maps button { flex: 1; padding: 10px; font: 700 15px "Bahnschrift", "Segoe UI", sans-serif; letter-spacing: 2px; color: #cfd8e6; background: rgba(20, 30, 48, .88); border: 3px solid #33445f; cursor: pointer; }
+.maps button[aria-checked="true"] { color: #101722; background: #ffd32a; border-color: #ffd32a; }
+#map-info { letter-spacing: 0; text-transform: none; min-height: 16px; }
 .join { display: flex; gap: 10px; }
 .join input { width: 120px; text-align: center; text-transform: uppercase; }
 .join .big { flex: 1; }

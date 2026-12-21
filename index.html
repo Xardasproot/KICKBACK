@@ -57,6 +57,7 @@
       <p class="sub">A low-poly FPS with way too much recoil.</p>
       <div class="home-box">
         <label class="field">PLAYER NAME<input id="player-name" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Player"></label>
+        <div class="field">MAP <small>(in a room, the host's map is used)</small><div id="maps" class="maps" role="radiogroup" aria-label="Map"></div><small id="map-info"></small></div>
         <button class="big" data-mode="solo">SOLO</button>
         <button class="big alt" data-mode="host">CREATE ROOM</button>
         <div class="join">
@@ -133,7 +134,7 @@
     // Klassische Skripte statt ES-Module, damit ein Doppelklick auf index.html genügt.
     const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
     const FILES = [
-      'config', 'util', 'audio', 'input', 'world', 'effects', 'viewmodels', 'scope-optic', 'rail-cannon', 'supernova', 'ragnarok', 'explosion', 'singularity', 'orbital', 'gunship',
+      'config', 'util', 'audio', 'input', 'world', 'maps', 'effects', 'viewmodels', 'scope-optic', 'rail-cannon', 'supernova', 'ragnarok', 'explosion', 'singularity', 'orbital', 'gunship',
       'camera-rig', 'player', 'weapons', 'targets', 'hud', 'net', 'menu', 'game'
     ];
 
