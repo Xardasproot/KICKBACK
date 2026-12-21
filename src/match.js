@@ -14,6 +14,7 @@
   const MAX_KNOCK = 60;     // trust boundary: Obergrenze fürs Wegschleudern (m/s)
   const BANNER_TIME = 4;    // Sekunden Siegesanzeige, danach zurück in die Lobby
   const SPAWN_SAFE = 2;     // Sekunden unverwundbar nach dem Respawn (gegen Spawn-Camper)
+  const DEATH_TIME = 2;     // Sekunden Todesbildschirm
   const BASE_GRAVITY = FPS.CONFIG.player.gravity;
   const round = (v) => Math.round(v * 10) / 10;
 
@@ -36,6 +37,8 @@
       this.banner = document.getElementById('match-banner');
       this.announcer = document.getElementById('announce');
       this.board = document.getElementById('match-board');
+      this.deathText = document.getElementById('death');
+      this.dead = 0;
       this.damage = document.getElementById('damage');
 
       // Leuchtender Ring für King of the Hill
@@ -135,6 +138,7 @@
     }
 
     stop() {
+      if (this.dead > 0) this.respawn();   // nicht unter der Map hängen bleiben
       this.mode = null;
       this.rules = '';
       this.net.score = 0;
@@ -150,6 +154,8 @@
       this.player.spawn();
       this.hp = MAX_HP;
       this.safe = SPAWN_SAFE;
+      this.dead = 0;
+      this.deathText.classList.add('hidden');
     }
 
     /** Treffer an einen Mitspieler schicken: Schaden nur im Match, Wegschleudern (k) immer. */
@@ -196,7 +202,7 @@
     }
 
     hurt(from, d) {
-      if (this.safe > 0) return;
+      if (this.safe > 0 || this.dead > 0) return;
       this.hp -= d;
       this.damage.style.opacity = 0.7;
       this.sound.hit(false);
@@ -205,7 +211,24 @@
       this.log(`${this.nameOf(from)} ✖ You`);
       this.firstBlood();
       this.streak = 0;
-      this.respawn();
+      // Todesbildschirm: kurz auf den Killer schauen, dann Respawn. Die eigene Figur verschwindet so lange unter der Map.
+      this.dead = DEATH_TIME;
+      this.killer = from;
+      this.deathAt = this.player.position.clone();
+      this.player.position.y = -60;
+      this.player.velocity.set(0, 0, 0);
+      this.deathText.textContent = `KILLED BY ${this.nameOf(from)}`;
+      this.deathText.classList.remove('hidden');
+    }
+
+    /** Kamera während des Todesbildschirms: von oben hinter dem Todesort auf den Killer. */
+    deathView(camera) {
+      const killer = this.net.remotes.get(this.killer);
+      const look = killer ? killer.group.position.clone().setY(killer.group.position.y + 1.2) : this.deathAt;
+      const back = this.deathAt.clone().sub(look).setY(0);
+      if (back.lengthSq() < 1e-4) back.set(0, 0, 1);
+      camera.position.copy(this.deathAt).addScaledVector(back.normalize(), 2.5).setY(this.deathAt.y + 3);
+      camera.lookAt(look);
     }
 
     log(text) {
@@ -240,6 +263,10 @@
       }
       this.since += dt;
       this.safe -= dt;
+      if (this.dead > 0) {
+        this.dead -= dt;
+        if (this.dead <= 0) this.respawn();
+      }
       const cfg = MODES[this.mode];
       let inZone = false;
       if (this.mode === 'koth' && this.zone.visible) {

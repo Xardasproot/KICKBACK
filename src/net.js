@@ -55,7 +55,22 @@
       group.add(mesh);
     }
     group.add(nameSprite(name));
+    // Waffe in der Hand (Länge und Farbe je nach Waffe, siehe GUNS) – Index 4, Kopf/Visier bleiben 1/2
+    const gun = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.16, 1), new THREE.MeshStandardMaterial({ color: 0x22262e, flatShading: true }));   // eigenes Material: util.flat teilt Materialien
+    gun.position.set(0.32, 1.15, -0.3);
+    gun.castShadow = true;
+    group.add(gun);
     return group;
+  }
+
+  // Aussehen der Waffe am Mitspieler: [Länge, Farbe]
+  const GUNS = { ar15: [0.75, 0x22262e], sniper: [1.15, 0x4b5d3a], rail: [1, 0x35e8ff], nova: [0.9, 0xb48cff], ragnarok: [1.1, 0xff3b1f] };
+  function showGun(group, weapon) {
+    const [length, color] = GUNS[weapon];
+    const gun = group.children[4];
+    gun.scale.z = length;
+    gun.position.z = -0.1 - length / 2;
+    gun.material.color.setHex(color);
   }
 
   class Net {
@@ -74,6 +89,7 @@
       this.gameMode = 'dm';       // in der Lobby gewählter Spielmodus; der Host schickt ihn mit
       this.rules = '';            // Party-Regeln als Buchstaben (FPS.RULES), ebenfalls vom Host
       this.score = 0;             // eigene Punkte im Match, gehen mit jedem Positionspaket raus
+      this.weapon = 'ar15';       // eigene Waffe, damit die anderen sie an der Figur sehen
       this.onEvent = null;        // (id, msg) => {} für Match-Nachrichten (hit, died, start, end)
     }
 
@@ -133,7 +149,7 @@
     send() {
       const p = this.player.position;
       const host = this.session.mode === 'host';
-      this.broadcast({ id: this.peer.id, name: this.session.name, p: [p.x, p.y, p.z, this.player.yaw], s: this.score, m: host ? this.map : undefined, g: host ? this.gameMode : undefined, r: host ? this.rules : undefined });
+      this.broadcast({ id: this.peer.id, name: this.session.name, p: [p.x, p.y, p.z, this.player.yaw], s: this.score, w: this.weapon, c: this.player.crouchBlend > 0.5 ? 1 : 0, m: host ? this.map : undefined, g: host ? this.gameMode : undefined, r: host ? this.rules : undefined });
     }
 
     attach(conn) {
@@ -153,7 +169,7 @@
 
     receive(from, msg) {
       // trust boundary: Daten kommen von fremden Browsern – nur erwartete Felder und Typen übernehmen.
-      if (!msg || typeof msg !== 'object') return;
+      if (!msg || typeof msg !== 'object' || !this.peer) return;   // !peer: Nachzügler nach leave()
       const isHost = this.session && this.session.mode === 'host';
       // Der Host stempelt die Absender-ID selbst, damit niemand fremde Figuren steuert.
       const id = isHost ? from : String(msg.id || '');
@@ -178,6 +194,9 @@
         this.drop(id);
       } else if (Array.isArray(msg.p) && msg.p.length === 4 && msg.p.every(Number.isFinite)) {
         this.place(id, String(msg.name || 'Player').slice(0, 16), msg.p, Number.isInteger(msg.s) && msg.s >= 0 && msg.s < 1000 ? msg.s : 0);
+        const remote = this.remotes.get(id);
+        if (Object.hasOwn(GUNS, msg.w) && remote.weapon !== msg.w) showGun(remote.group, remote.weapon = msg.w);
+        remote.group.scale.y = msg.c === 1 ? 0.7 : 1;   // geduckt / Slide
       } else {
         return;
       }

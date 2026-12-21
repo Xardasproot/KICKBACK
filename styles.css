@@ -209,6 +209,7 @@ h1 span { color: #ff7a3d; }
 #announce { position: absolute; left: 50%; top: 22%; transform: translateX(-50%); font-size: clamp(28px, 5vmin, 54px); font-weight: 700; letter-spacing: 5px; color: #ff7a3d; text-shadow: 0 5px 0 rgba(0, 0, 0, .5); white-space: nowrap; opacity: 0; pointer-events: none; }
 #announce.show { animation: announce 1.8s ease-out; }
 @keyframes announce { 0% { opacity: 0; transform: translateX(-50%) scale(2.2); } 12% { opacity: 1; transform: translateX(-50%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateX(-50%) scale(1); } }
+#death { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: clamp(30px, 6vmin, 60px); font-weight: 700; letter-spacing: 5px; color: #ff4757; text-shadow: 0 5px 0 rgba(0, 0, 0, .55); background: radial-gradient(ellipse at center, transparent 35%, rgba(90, 0, 0, .55)); }
 #match-banner { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); font-size: clamp(36px, 7vmin, 72px); font-weight: 700; letter-spacing: 6px; color: #ffd32a; text-shadow: 0 6px 0 rgba(0, 0, 0, .5); white-space: nowrap; }
 
 /* ---------- Supernova ---------- */

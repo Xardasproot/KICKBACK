@@ -490,6 +490,7 @@
     elapsed += dt;
     world.update(dt);
     targets.update(dt, player.position);
+    if (weapons.current) net.weapon = weapons.current.cfg.id;   // vor der ersten Waffenwahl gibt es noch keine
     net.update(dt);
     match.update(dt);
     singularities.update(dt);
@@ -499,6 +500,9 @@
 
     if (playing && gunshipFrame(dt, realDt)) {
       // Das Gunship steuert die Kamera, der Spieler wartet am Boden.
+    } else if (playing && match.dead > 0) {
+      match.deathView(camera);   // Todesbildschirm: keine Steuerung, Blick auf den Killer
+      input.dx = input.dy = 0;
     } else if (playing) {
       const adsSens = THREE.MathUtils.lerp(1, FPS.CONFIG.player.adsSensitivity, weapons.ads);
       rig.look(player, input.dx, input.dy, FPS.CONFIG.player.sensitivity * adsSens * (camera.fov / FPS.CONFIG.camera.fov));
@@ -585,7 +589,7 @@
   function render() {
     renderer.clear();
     renderer.render(scene, camera);
-    if (playing && !gunship.active) {
+    if (playing && !gunship.active && !(match.dead > 0)) {
       renderer.clearDepth();
       renderer.render(viewScene, viewCamera);
     }
