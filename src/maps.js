@@ -45,22 +45,19 @@
     w.block(-10 * s, 15 * s, 6, 0.6, 1.15, 0x9c7b5b, trim);
     w.block(10 * s, 15 * s, 6, 0.6, 1.15, 0x9c7b5b, trim);
 
-    // Säulengang an der Flanke: Dach bis zur Außenwand, innen Pfosten und Brüstung mit Lücken.
+    // Säulengang an der Flanke: Dach bis zur Außenwand, innen Pfosten.
     const ax = s * 41.5;
     w.box(ax, 3.2, 0, 7, 0.35, 28, ROOF);
     w.box(ax, 3.55, 0, 7.06, 0.08, 28.06, trim, { collide: false });
     for (let i = 0; i <= 6; i++) w.box(ax - s * 3.3, 0, -14 + i * 14 / 3, 0.5, 3.2, 0.5, PLASTER);
-    for (const z of [-11.65, -2.33, 2.33, 11.65]) w.box(ax - s * 3.3, 0, z, 0.3, 1.1, 3.2, PLASTER);
 
-    // Deckung im Mittelfeld: Container, Kisten
-    w.container(-14 * s, 8 * s, trim);
-    w.crate(14 * s, 7 * s, 1.4);
-    w.crate(15.5 * s, 7.2 * s, 1.1);
-    w.crate(14.6 * s, 7 * s, 1.0, 1.4);
-    w.crate(-26 * s, 6 * s, 1.6);
-    w.crate(26 * s, 12 * s, 1.6);
+    // Deckungswände im Mittelfeld, höher als der Spieler
+    w.block(-14 * s, 8 * s, 5, 0.6, 2.4, 0x9c7b5b, trim);
+    w.block(14 * s, 7 * s, 0.6, 4, 2.4, 0x9c7b5b, trim);
+    w.block(-26 * s, 6 * s, 0.6, 4, 2.4, 0x9c7b5b, trim);
+    w.block(26 * s, 12 * s, 0.6, 4, 2.4, 0x9c7b5b, trim);
 
-    mine(w, s, trim);
+    mine(w, s);
   }
 
   const WOOD = 0x8a5424;
@@ -71,56 +68,34 @@
   };
 
   /**
-   * Minensystem: L-förmiger, überdachter Stollen in der hinteren Ecke, vom eigenen Spawn bis an den Säulengang des Gegners.
-   * Wer slidet (Balken auf 1,3 m) und über die Hürden springt, behält sein Tempo.
+   * Minensystem unter der Erde: L-förmiger Stollen in der hinteren Ecke, vom eigenen Spawn bis unter den Säulengang des Gegners.
+   * Treppenrampen an beiden Enden, darüber eine begehbare Decke auf Bodenhöhe.
+   * Alle Rechtecke liegen auf dem 3-m-Raster der Bodenfliesen, damit addFloor dort genau Löcher lässt.
    */
-  function mine(w, s, trim) {
-    const H = 3.2;
-    const P = (x, z) => [x * s, z * s];
-    const box = (x, y, z, bw, bh, bd, color, opts) => { const [px, pz] = P(x, z); w.box(px, y, pz, bw, bh, bd, color, opts); };
+  function mine(w, s) {
+    const D = 3.4;   // Tiefe des Stollenbodens
     const deco = { collide: false };
-    const flatDeco = { collide: false, solid: false };
+    // Rechteck [x0, z0, x1, z1] der Süd-Hälfte, für s = -1 um die Mitte gedreht
+    const rect = (x0, z0, x1, z1) => [Math.min(x0 * s, x1 * s), Math.min(z0 * s, z1 * s), Math.max(x0 * s, x1 * s), Math.max(z0 * s, z1 * s)];
+    const fill = ([x0, z0, x1, z1], y, h, color, opts) => w.box((x0 + x1) / 2, y, (z0 + z1) / 2, x1 - x0, h, z1 - z0, color, opts);
 
-    // Ost-West-Stollen (z 40..45), Eingang ist eine 4,5 m breite Öffnung nahe dem Spawn.
-    box(-26.75, 0, 39.75, 25.5, H, 0.5, ROOF);        // Innenwand x -39,5 .. -14
-    box(-9.25, 0, 42.5, 0.5, H, 5.5, ROOF);            // Stirnwand
-    box(-27, H, 42.25, 36, 0.4, 5.5, ROOF);
-    box(-27, H + 0.4, 42.25, 36.06, 0.08, 5.56, trim, deco);
-    // Nord-Süd-Stollen (x -45..-39,5), offenes Ende bei z 16 – direkt am gegnerischen Säulengang.
-    box(-39.25, 0, 28, 0.5, H, 24, ROOF);
-    box(-42, H, 27.75, 6, 0.4, 23.5, ROOF);
-    box(-42, H + 0.4, 27.75, 6.06, 0.08, 23.56, trim, deco);
+    const tunnels = [rect(-39, 39, -9, 45), rect(-45, 15, -39, 45)];   // Ost-West, Nord-Süd
+    for (const r of [...tunnels, rect(-15, 30, -9, 39), rect(-45, 6, -39, 15)]) w.pits.push([...r, D]);
 
-    // Stützrahmen, Lampen und Gleise
-    for (let x = -16; x >= -36; x -= 4) {
-      box(x, 0, 40.15, 0.3, H, 0.3, WOOD, deco);
-      box(x, 2.8, 42.5, 0.3, 0.3, 5, WOOD, deco);
-      const [lx, lz] = P(x - 2, 42.5);
-      lamp(w, lx, 2.95, lz);
+    for (const r of tunnels) {
+      fill(r, -0.4, 0.4, 0xcdb98c);        // Decke, oben Boden
+      fill(r, -D - 0.2, 0.2, WOOD, deco);  // Stollenboden (Höhe hält der Spieler selbst über w.pits)
     }
-    for (let z = 36; z >= 18; z -= 4) {
-      box(-39.65, 0, z, 0.3, H, 0.3, WOOD, deco);
-      box(-42, 2.8, z, 5.5, 0.3, 0.3, WOOD, deco);
-      const [lx, lz] = P(-42, z - 2);
-      lamp(w, lx, 2.95, lz);
+    // Rampen: 10 Stufen à 0,34 m, die der Spieler ohne Springen hochläuft. Eingang am Spawn, Ausgang unter dem gegnerischen Säulengang.
+    for (const [x0, x1, z] of [[-15, -9, 39], [-45, -39, 15]]) {
+      for (let k = 0; k < 10; k++) fill(rect(x0, z - 0.9 * (k + 1), x1, z - 0.9 * k), -D, 0.34 * (k + 1), k % 2 ? 0x9c7b5b : 0x8a6a4c);
     }
-    for (const o of [-0.6, 0.6]) {
-      box(-27, 0, 42.5 + o, 36, 0.05, 0.12, 0x3a3f4a, flatDeco);
-      box(-42 + o, 0, 30, 0.12, 0.05, 28, 0x3a3f4a, flatDeco);
-    }
+    // Erdwände rund um den Stollen, damit niemand seitlich unter den Boden läuft
+    for (const r of [rect(-39, 38.6, -15, 39), rect(-9, 30, -8.6, 45), rect(-15.4, 30, -15, 39),
+      rect(-39, 6, -38.6, 39), rect(-45, 45, -9, 45.4), rect(-45.4, 6, -45, 45.4)]) fill(r, -D, D - 0.01, 0x7d5f42);
 
-    // Movement-Hindernisse: Slide-Balken (nur geduckt/slidend passierbar), Lore, Hürden
-    for (const x of [-18, -24, -32]) {
-      box(x, 1.3, 42.5, 0.4, H - 1.3, 5, WOOD);
-      box(x, 1.25, 42.5, 0.44, 0.08, 5.04, 0xffd32a, deco);
-    }
-    box(-28, 0, 41.3, 2, 1.1, 1.4, 0x56667f);            // Lore: links vorbei oder drüber
-    for (const z of [34, 28]) {
-      box(-42, 0, z, 5.5, 0.9, 0.5, WOOD);
-      box(-42, 0.9, z, 5.54, 0.06, 0.54, 0xffd32a, deco);
-    }
-    box(-42, 1.3, 21, 5.5, H - 1.3, 0.4, WOOD);
-    box(-42, 1.25, 21, 5.54, 0.08, 0.44, 0xffd32a, deco);
+    for (let x = -12; x >= -36; x -= 6) lamp(w, x * s, -0.55, 42 * s);
+    for (let z = 18; z <= 36; z += 6) lamp(w, -42 * s, -0.55, z * s);
   }
 
   /**
@@ -185,11 +160,11 @@
   }
 
   function buildOutpost(w) {
-    w.addFloor(0xd9c89e, 0xcdb98c, 0x9bbf6a);
     w.addWalls(0x9c7b5b, 0xffd32a, 0x7d5f42);
     hill(w);
     outpostHalf(w, 1);
     outpostHalf(w, -1);
+    w.addFloor(0xd9c89e, 0xcdb98c, 0x9bbf6a);   // erst nach den Minen: die Löcher kommen aus w.pits
     w.addScenery([0xc9a27a, 0xb88d66]);
   }
 

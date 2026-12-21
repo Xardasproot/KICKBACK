@@ -89,7 +89,7 @@ Field of view, speed lines and speedometer react to speed. All values are in `sr
 
 Pick the map on the start screen before choosing Solo, Create room or Join (in a room the host's map is used, guests spawn on the opposite side).
 
-**OUTPOST** – a point-symmetric low-poly desert outpost: roofed spawn shelters, four huts, roofed arcades on both flanks, a terraced hill in the middle with a tunnel through it, and an L-shaped mine shaft per team from its spawn to the enemy arcade (slide under the beams, hop the hurdles to keep your speed). Every roof, the tunnel and the mines block the gunship.
+**OUTPOST** – a point-symmetric low-poly desert outpost: roofed spawn shelters, four huts, roofed arcades on both flanks, a terraced hill in the middle with a tunnel through it, a few cover walls in the midfield, and an underground L-shaped mine shaft per team: down the ramp next to your spawn, up again under the enemy arcade. Every roof, the tunnel and the mines block the gunship.
 
 ### TEST PLACE
 

@@ -38,7 +38,7 @@
   const world = new FPS.World(scene);
   const input = new FPS.Input(canvas);
   const rig = new FPS.CameraRig(camera);
-  const player = new FPS.Player(world.colliders, sound, rig);
+  const player = new FPS.Player(world.colliders, sound, rig, world.pits);
   const hud = new FPS.Hud();
 
   const { Debris, Smoke, Tracers, Decals, MuzzleFlash } = FPS.fx;

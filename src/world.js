@@ -10,6 +10,7 @@
       this.colliders = [];  // THREE.Box3, die den Spieler aufhalten
       this.clouds = [];
       this.pads = [];       // Sprungpads: { x, y, z, radius, power, push, ring }
+      this.pits = [];       // Senken im Boden (Minen): [x0, z0, x1, z1, Tiefe]
       this.time = 0;
       this.root = null;     // alles, was zur aktuellen Map gehört
       this.mapId = null;
@@ -24,7 +25,7 @@
         this.scene.remove(this.root);
         this.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
       }
-      this.solids.length = this.colliders.length = this.clouds.length = this.pads.length = 0;
+      this.solids.length = this.colliders.length = this.clouds.length = this.pads.length = this.pits.length = 0;
       this.root = new THREE.Group();
       this.scene.add(this.root);
       this.mapId = id;
@@ -82,6 +83,8 @@
           const z0 = -HALF + j * size;
           const x1 = x0 + size;
           const z1 = z0 + size;
+          const cx = x0 + size / 2, cz = z0 + size / 2;
+          if (this.pits.some((r) => cx > r[0] && cx < r[2] && cz > r[1] && cz < r[3])) continue;   // Loch über der Mine
           const triangles = [[x0, z0, x0, z1, x1, z1], [x0, z0, x1, z1, x1, z0]];
           for (const t of triangles) {
             color.set((i + j) % 2 ? colorA : colorB).multiplyScalar(rand(0.92, 1.08));
@@ -101,7 +104,11 @@
       this.root.add(floor);
       this.solids.push(floor);
 
-      const ground = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), flat(grass));
+      // Wiese rund um die Arena; unter der Arena ein Loch, sonst läge sie quer über den Minenrampen.
+      const square = (r) => [[-r, -r], [r, -r], [r, r], [-r, r]].map(([x, y]) => new THREE.Vector2(x, y));
+      const lawn = new THREE.Shape(square(250));
+      lawn.holes.push(new THREE.Path(square(HALF + 0.5)));
+      const ground = new THREE.Mesh(new THREE.ShapeGeometry(lawn), flat(grass));
       ground.rotation.x = -Math.PI / 2;
       ground.position.y = -0.08;
       this.root.add(ground);

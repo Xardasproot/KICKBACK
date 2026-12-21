@@ -3,8 +3,9 @@
   const { damp } = FPS.util;
 
   class Player {
-    constructor(colliders, sound, rig) {
+    constructor(colliders, sound, rig, pits = []) {
       this.colliders = colliders;
+      this.pits = pits;   // Senken im Boden: [x0, z0, x1, z1, Tiefe]
       this.sound = sound;
       this.rig = rig;
       this.position = new THREE.Vector3();
@@ -657,8 +658,10 @@
         this.knock[axis] = 0;
       }
 
-      if (axis === 'y' && p.y <= 0) {
-        p.y = 0;
+      const pit = axis === 'y' && this.pits.find((r) => p.x > r[0] && p.x < r[2] && p.z > r[1] && p.z < r[3]);
+      const floor = pit ? -pit[4] : 0;
+      if (axis === 'y' && p.y <= floor) {
+        p.y = floor;
         this.velocity.y = 0;
         this.onGround = true;
       }
