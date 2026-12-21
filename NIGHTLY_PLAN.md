@@ -48,7 +48,7 @@ Haken = eingebaut **und** im Browser geprüft.
 - [x] Modus CONQUEST: Flaggen, Tickets, Einstieg an eigenen Flaggen
 - [x] Fahrzeuge: Panzer und Jeep mit Bordkanone/MG, auch für Bots
 - [x] Raketenwerfer gegen Fahrzeuge, LMG
-- [x] Granaten und Rauchgranaten
+- [x] Granaten und Rauchgranaten, Bots werfen Handgranaten
 - [x] Gegner markieren (Q) für das ganze Team
 - [x] Unterstützung statt Killstreaks: Aufklärer, Sperrfeuer, Bombenteppich
 - [x] Zerstörbare Hauswände und umfallende Bäume

@@ -362,6 +362,10 @@
       this.banner.classList.add('hidden');
       const rules = [...this.rules].map((r) => RULES[r].split(' (')[0].toUpperCase());
       this.log(`${MODES[mode].name}${rules.length ? ` + ${rules.join(' + ')}` : ''} – GO!`, true);
+      if (MODES[mode].real) {   // die Tastenhilfe unten ist hier ausgeblendet
+        const key = FPS.keys.name;
+        this.log(`${key('KeyQ')} SPOT · ${key('KeyG')} GRENADE · ${key('KeyX')} SMOKE · ${key('KeyE')} VEHICLE · ${key('KeyF')} MG/GUN · ${key('KeyM')} MAP`);
+      }
       this.clearPacks();
       this.packs = (FPS.MAPS[this.net.map].packs || []).map(([x, z, y = 0]) => {
         const mesh = new THREE.Group();

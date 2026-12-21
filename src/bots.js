@@ -40,7 +40,8 @@
       Object.assign(this, {
         hp: 100, dead: 0, safe: SAFE, target: null, seen: 0, lost: null, alert: null, look: rand(0, 0.2), path: null, goal: null, wait: 0,
         stuck: 0, stuckTime: 0, stuckAt: null, side: 1, strafe: 0, errX: 0, errY: 0, errTime: 0,
-        ammo: FPS.CONFIG.weapons[this.weapon].magSize, cooldown: 0, reload: 0, burst: 0, turret: null, headOnly: false, ride: null
+        ammo: FPS.CONFIG.weapons[this.weapon].magSize, cooldown: 0, reload: 0, burst: 0, turret: null, headOnly: false, ride: null,
+        frags: FPS.CONFIG.support.frags, nade: rand(0.4, 2.5)
       });
     }
 
@@ -343,6 +344,26 @@
       return new THREE.Vector3(-Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p));
     }
 
+    /** Handgranate auf das Ziel (oder dorthin, wo es verschwunden ist), wenn es in Wurfweite ist und kein Mitspieler daneben steht. */
+    lobFrag(bot, foe, dt) {
+      const { match, projectiles, player, net } = this.ctx;
+      if (!match.real || bot.frags <= 0 || foe.vehicle || (bot.nade -= dt) > 0) return;
+      const eye = bot.eye;
+      const dx = foe.at.x - eye.x, dz = foe.at.z - eye.z, d = Math.hypot(dx, dz);
+      if (d < 9 || d > 23) return;
+      bot.nade = 1;   // steht gerade jemand im Weg: gleich noch einmal prüfen
+      const team = match.teamOf(bot.id);
+      const near = (p) => Math.hypot(p.x - foe.at.x, p.z - foe.at.z) < 8;
+      if (this.list.some((b) => b.dead <= 0 && match.teamOf(b.id) === team && near(b.player.position))) return;
+      if (match.teamOf(net.peer.id) === team && !(match.dead > 0) && near(player.position)) return;
+      bot.nade = rand(6, 14);
+      bot.frags--;
+      const { speed, gravity } = FPS.CONFIG.projectiles.frag;
+      const up = FPS.lob(d, foe.at.y - eye.y, speed, gravity);
+      const yaw = Math.atan2(-dx, -dz) + rand(-1, 1) * this.level.error * 2;
+      projectiles.fire('frag', eye, new THREE.Vector3(-Math.sin(yaw) * Math.cos(up), Math.sin(up), -Math.cos(yaw) * Math.cos(up)).multiplyScalar(speed), bot);
+    }
+
     /** Ein Schuss (oder eine Schrotladung) in Blickrichtung. */
     shoot(bot, cfg, cause, origin = bot.eye, vehicle = null) {
       const { world, match, projectiles, sound, camera, vehicles } = this.ctx;
@@ -425,6 +446,7 @@
         }
         return;
       }
+      this.lobFrag(bot, foe, dt);
       if (bot.reload > 0 || this.ctx.match.mode === 'bomb') return;
       if (bot.ammo <= 0) { bot.reload = cfg.reloadTime; return; }
       const distance = Math.hypot(dx, dz);
@@ -635,6 +657,7 @@
       }
 
       const target = bot.target;
+      if (!target && bot.lost) this.lobFrag(bot, bot.lost, dt);
       const arrived = bot.goal && bot.path && bot.step >= bot.path.length;
       let dir = null;
       let sprint = !target;
