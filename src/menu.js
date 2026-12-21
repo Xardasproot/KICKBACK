@@ -7,7 +7,9 @@
   console.assert(cleanCode(' ab-1c2 ') === 'AB1C2' && cleanName('<b>Dan</b>') === 'bDanb' && randomCode().length === 5, 'menu helpers');
 
   class Menu {
-    constructor({ onSelect, onStart }) {
+    constructor({ net, onSelect, onStart }) {
+      this.net = net;
+      net.onChange = () => this.info();
       this.root = document.getElementById('menu');
       this.home = document.getElementById('home');
       this.loadout = document.getElementById('loadout');
@@ -15,15 +17,18 @@
       this.sessionInfo = document.getElementById('session-info');
       this.nameInput = document.getElementById('player-name');
       this.codeInput = document.getElementById('room-code');
-      // Sitzung, die beim Start ans Spiel geht. Für Multiplayer später: mode/room an den Netzcode geben.
-      this.session = null;
+      this.session = null;   // { mode: 'solo' | 'host' | 'join', name, room }
+      this.busy = false;
 
       try { this.nameInput.value = localStorage.getItem('kickback.name') || ''; } catch (err) { /* kein Speicher verfügbar */ }
       this.codeInput.addEventListener('input', () => { this.codeInput.value = cleanCode(this.codeInput.value); });
       for (const button of this.home.querySelectorAll('[data-mode]')) {
         button.addEventListener('click', () => this.choose(button.dataset.mode));
       }
-      document.getElementById('back').addEventListener('click', () => this.screen('home'));
+      document.getElementById('back').addEventListener('click', () => {
+        this.net.leave();
+        this.screen('home');
+      });
 
       this.startButton = document.getElementById('start');
       this.hint = document.getElementById('menu-hint');
@@ -57,7 +62,8 @@
       });
     }
 
-    choose(mode) {
+    async choose(mode) {
+      if (this.busy) return;
       const name = cleanName(this.nameInput.value) || 'Spieler';
       this.nameInput.value = name;
       try { localStorage.setItem('kickback.name', name); } catch (err) { /* kein Speicher verfügbar */ }
@@ -73,11 +79,30 @@
         }
       }
       this.session = { mode, name, room };
-      // shortcut: noch kein Netzcode – Raum ist nur ein Platzhalter, gespielt wird lokal. Mit Server/WebRTC ersetzen.
+      if (mode !== 'solo') {
+        this.busy = true;
+        this.homeHint.textContent = 'Verbinde …';
+        try {
+          await this.net.connect(this.session);
+        } catch (err) {
+          this.net.leave();
+          this.homeHint.textContent = err.message;
+          return;
+        } finally {
+          this.busy = false;
+        }
+      }
+      this.screen('loadout');
+      this.info();
+    }
+
+    info() {
+      const { mode, name, room } = this.session || {};
+      if (!mode) return;
+      const error = this.net.lastError ? ` · ${this.net.lastError}` : '';
       this.sessionInfo.textContent = mode === 'solo'
         ? `${name} · SOLO – wähle deine Waffe.`
-        : `${name} · RAUM ${room}${mode === 'host' ? ' (Host)' : ''} – Online folgt, du spielst vorerst offline.`;
-      this.screen('loadout');
+        : `${name} · RAUM ${room}${mode === 'host' ? ' (Host – gib den Code weiter)' : ''} · ${this.net.count} Spieler${error}`;
     }
 
     screen(which) {

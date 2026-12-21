@@ -148,7 +148,6 @@ h1 span { color: #ff7a3d; }
 }
 #start:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 2px 0 #a87f00; }
 #start:disabled { background: #55647c; color: #c4cede; box-shadow: 0 6px 0 #2c374a; cursor: default; }
-.panel.hidden { display: none; }
 .home-box { display: flex; flex-direction: column; gap: 14px; width: min(360px, 100%); margin: 10px auto 0; }
 .field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; letter-spacing: 3px; text-align: left; opacity: .9; }
 .home-box input {

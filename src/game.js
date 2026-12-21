@@ -258,7 +258,10 @@
   }
 
   // ---------- Menü und Spielzustand ----------
+  const net = new FPS.Net(scene);
+  window.addEventListener('beforeunload', () => net.leave());   // Mitspieler sehen sofort, dass man weg ist
   const menu = new FPS.Menu({
+    net,
     onSelect: (id) => {
       sound.unlock();
       weapons.select(id);
@@ -399,6 +402,7 @@
     elapsed += dt;
     world.update(dt);
     targets.update(dt, player.position);
+    net.update(dt, player);   // auch im Menü senden, sonst fällt man bei Mitspielern per Timeout raus
     singularities.update(dt);
     orbital.update(dt);
     hud.pull = singularities.pullAmount;
@@ -510,7 +514,7 @@
   // Testzugang: index.html?debug startet ohne Pointer Lock.
   if (debug) {
     FPS.debug = {
-      input, player, weapons, rig, targets, camera, hud, world, singularities, orbital,
+      input, player, weapons, rig, targets, camera, hud, world, singularities, orbital, net,
       get slowTime() { return slowTime; },
       gunship,
       giveStreak() { hud.onKills(streakNeeded); },

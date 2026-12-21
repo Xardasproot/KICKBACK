@@ -1,0 +1,217 @@
+// Multiplayer-Grundgerüst: Peer-to-Peer über WebRTC (PeerJS), der Host verteilt alles weiter.
+// Synchronisiert nur Position, Blickrichtung und Namen – Treffer und Schaden laufen noch lokal.
+(() => {
+  const PEERJS_URL = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
+  const SEND_RATE = 1 / 15;   // Sekunden zwischen zwei Positionspaketen
+  const TIMEOUT = 5;          // Sekunden ohne Paket → Mitspieler gilt als weg
+  const roomId = (code) => `kickback-room-${code}`;
+
+  let peerjsLoading = null;
+  function loadPeerJS() {
+    if (window.Peer) return Promise.resolve();
+    peerjsLoading = peerjsLoading || new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = PEERJS_URL;
+      script.onload = resolve;
+      script.onerror = () => { peerjsLoading = null; reject(new Error('PeerJS konnte nicht geladen werden (Internet?)')); };
+      document.head.appendChild(script);
+    });
+    return peerjsLoading;
+  }
+
+  // Namensschild über dem Kopf.
+  function nameSprite(text) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    ctx.font = 'bold 34px Bahnschrift, Segoe UI, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = 'rgba(0,0,0,.7)';
+    ctx.strokeText(text, 128, 32);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(text, 128, 32);
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), depthTest: false }));
+    sprite.scale.set(1.6, 0.4, 1);
+    sprite.position.y = 2.25;
+    return sprite;
+  }
+
+  function avatar(name, id) {
+    let hash = 0;
+    for (const ch of id) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+    const color = new THREE.Color().setHSL((hash % 360) / 360, 0.65, 0.55);
+    const group = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.2, 0.45), FPS.util.flat(color));
+    body.position.y = 0.85;
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.45), FPS.util.flat(0xf1c9a5));
+    head.position.y = 1.7;
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.12, 0.05), FPS.util.flat(0x101722));
+    visor.position.set(0, 1.74, -0.23);   // Blickrichtung -Z, wie die Kamera
+    for (const mesh of [body, head, visor]) {
+      mesh.castShadow = true;
+      group.add(mesh);
+    }
+    group.add(nameSprite(name));
+    return group;
+  }
+
+  class Net {
+    constructor(scene) {
+      this.scene = scene;
+      this.peer = null;
+      this.links = new Map();     // peerId → DataConnection (Host: alle Clients, Client: nur der Host)
+      this.remotes = new Map();   // Spieler-ID → { group, name, target, yaw, seen }
+      this.session = null;
+      this.sendTimer = 0;
+      this.onChange = null;       // () => {} wenn Spieler kommen/gehen oder die Verbindung abbricht
+      this.lastError = '';
+    }
+
+    get count() { return this.remotes.size + 1; }
+
+    // Verbindet für 'host' bzw. 'join'. Wirft einen Fehler mit deutscher Meldung, wenn es nicht klappt.
+    async connect(session) {
+      this.leave();
+      this.session = session;
+      await loadPeerJS();
+      const isHost = session.mode === 'host';
+      const peer = new window.Peer(isHost ? roomId(session.room) : undefined);
+      this.peer = peer;
+
+      await new Promise((resolve, reject) => {
+        const fail = (err) => {
+          const messages = {
+            'unavailable-id': 'Dieser Raum-Code ist schon vergeben – bitte neu erstellen.',
+            'peer-unavailable': `Raum ${session.room} nicht gefunden.`,
+            network: 'Keine Verbindung zum Vermittlungsserver.',
+            'server-error': 'Vermittlungsserver nicht erreichbar.'
+          };
+          reject(new Error(messages[err.type] || `Verbindungsfehler (${err.type || err.message})`));
+        };
+        peer.on('error', fail);
+        peer.on('open', () => {
+          if (isHost) {
+            peer.on('connection', (conn) => this.attach(conn));
+            resolve();
+            return;
+          }
+          const conn = peer.connect(roomId(session.room), { reliable: false });
+          conn.on('open', () => { this.attach(conn); resolve(); });
+          setTimeout(() => fail({ type: 'peer-unavailable' }), 8000);   // kein Fehler-Event bei manchen Netzen
+        });
+      });
+      // Nach dem Verbinden: Fehler nur noch melden, nicht mehr werfen.
+      peer.off('error');
+      peer.on('error', (err) => this.report(`Netzwerkfehler: ${err.type}`));
+      peer.on('disconnected', () => peer.reconnect());   // Vermittlungsserver weg; laufende Verbindungen bleiben
+    }
+
+    attach(conn) {
+      this.links.set(conn.peer, conn);
+      conn.on('data', (msg) => this.receive(conn.peer, msg));
+      conn.on('close', () => {
+        this.links.delete(conn.peer);
+        if (this.session && this.session.mode === 'join') {
+          this.report('Verbindung zum Host verloren.');
+          this.clearRemotes();
+        } else {
+          this.drop(conn.peer);
+          this.broadcast({ id: conn.peer, gone: true });
+        }
+      });
+    }
+
+    receive(from, msg) {
+      // trust boundary: Daten kommen von fremden Browsern – nur erwartete Felder und Typen übernehmen.
+      if (!msg || typeof msg !== 'object') return;
+      const isHost = this.session && this.session.mode === 'host';
+      // Der Host stempelt die Absender-ID selbst, damit niemand fremde Figuren steuert.
+      const id = isHost ? from : String(msg.id || '');
+      if (!id || id === this.peer.id) return;
+      if (msg.gone) {
+        this.drop(id);
+      } else if (Array.isArray(msg.p) && msg.p.length === 4 && msg.p.every(Number.isFinite)) {
+        this.place(id, String(msg.name || 'Spieler').slice(0, 16), msg.p);
+      } else {
+        return;
+      }
+      if (isHost) this.broadcast({ ...msg, id }, from);
+    }
+
+    place(id, name, [x, y, z, yaw]) {
+      let remote = this.remotes.get(id);
+      if (!remote) {
+        remote = { group: avatar(name, id), target: new THREE.Vector3(x, y, z), yaw, seen: 0 };
+        remote.group.position.set(x, y, z);
+        this.scene.add(remote.group);
+        this.remotes.set(id, remote);
+        if (this.onChange) this.onChange();
+      }
+      remote.target.set(x, y, z);
+      remote.yaw = yaw;
+      remote.seen = 0;
+    }
+
+    drop(id) {
+      const remote = this.remotes.get(id);
+      if (!remote) return;
+      this.scene.remove(remote.group);
+      remote.group.traverse((o) => {
+        if (o.geometry) o.geometry.dispose();
+        if (o.material) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); }
+      });
+      this.remotes.delete(id);
+      if (this.onChange) this.onChange();
+    }
+
+    clearRemotes() {
+      for (const id of [...this.remotes.keys()]) this.drop(id);
+    }
+
+    broadcast(msg, except = null) {
+      for (const [id, conn] of this.links) {
+        if (id !== except && conn.open) conn.send(msg);
+      }
+    }
+
+    report(text) {
+      this.lastError = text;
+      if (this.onChange) this.onChange();
+    }
+
+    // Jeden Frame: eigene Position senden, Mitspieler weich nachziehen.
+    update(dt, player) {
+      if (!this.peer) return;
+      this.sendTimer -= dt;
+      if (this.sendTimer <= 0) {
+        this.sendTimer = SEND_RATE;
+        const p = player.position;
+        this.broadcast({ id: this.peer.id, name: this.session.name, p: [p.x, p.y, p.z, player.yaw] });
+      }
+      const blend = 1 - Math.exp(-12 * dt);
+      for (const [id, remote] of this.remotes) {
+        remote.seen += dt;
+        if (remote.seen > TIMEOUT) { this.drop(id); continue; }
+        remote.group.position.lerp(remote.target, blend);
+        // kürzester Weg zum Zielwinkel
+        const diff = Math.atan2(Math.sin(remote.yaw - remote.group.rotation.y), Math.cos(remote.yaw - remote.group.rotation.y));
+        remote.group.rotation.y += diff * blend;
+      }
+    }
+
+    leave() {
+      this.clearRemotes();
+      for (const conn of this.links.values()) conn.close();
+      this.links.clear();
+      if (this.peer) this.peer.destroy();
+      this.peer = null;
+      this.session = null;
+      this.lastError = '';
+    }
+  }
+
+  FPS.Net = Net;
+})();
