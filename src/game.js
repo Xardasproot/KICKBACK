@@ -326,8 +326,9 @@
     net,
     onMap: loadMap,
     onMatch: (mode) => {
-      net.event({ e: 'start', g: mode });
-      match.start(mode);
+      const red = match.pickTeams();   // nur für Team Deathmatch gebraucht, schadet sonst nicht
+      net.event({ e: 'start', g: mode, t: red });
+      match.start(mode, red);
     },
     onSelect: (id) => {
       sound.unlock();

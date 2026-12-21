@@ -5,6 +5,7 @@
   const MODES = {
     dm: { name: 'DEATHMATCH', info: 'Free for all. First to 10 kills wins.', limit: 10, unit: ' kills' },
     koth: { name: 'KING OF THE HILL', info: 'Stand in the glowing zone to score. First to 60 seconds wins. Kills don\'t count.', limit: 60, unit: 's' },
+    tdm: { name: 'TEAM DEATHMATCH', info: 'Red vs Blue, teams are shuffled by the host. First team to 15 kills wins. No friendly fire.', limit: 15, unit: ' kills' },
     gg: { name: 'GUN GAME', info: 'Every kill gives you the next weapon: AR-15 → Sniper → Rail-Cannon → AR-15 → Sniper. First through the ladder wins.', limit: LADDER.length, unit: ' kills' }
   };
   // Party-Regeln, die der Host in der Lobby einschaltet (als Buchstaben-String übers Netz)
@@ -17,12 +18,15 @@
   const DEATH_TIME = 2;     // Sekunden Todesbildschirm
   const BASE_GRAVITY = FPS.CONFIG.player.gravity;
   const round = (v) => Math.round(v * 10) / 10;
+  const TEAMS = [{ name: 'RED', color: 0xff4757 }, { name: 'BLUE', color: 0x1e90ff }];
+  const TEAM_MATS = TEAMS.map((t) => FPS.util.flat(t.color));
 
   class Match {
     constructor({ net, player, hud, sound, scene }) {
       Object.assign(this, { net, player, hud, sound });
       this.mode = null;       // null = kein Match (Solo oder freies Herumlaufen im Raum)
       this.rules = '';
+      this.red = new Set();   // Team Deathmatch: IDs im roten Team
       this.hp = MAX_HP;
       this.held = 0;          // King of the Hill: Sekunden in der Zone
       this.since = 0;
@@ -66,7 +70,7 @@
     /** Nachrichten anderer Spieler. Start/Ende lässt das Netz nur vom Host durch. */
     event(id, msg) {
       const me = this.net.peer && this.net.peer.id;
-      if (msg.e === 'start' && Object.hasOwn(MODES, msg.g)) return this.start(msg.g);
+      if (msg.e === 'start' && Object.hasOwn(MODES, msg.g)) return this.start(msg.g, msg.t);
       if (msg.e === 'end' && this.mode && !this.ending) return this.end(String(msg.w || '?').slice(0, 16));
       if (msg.e === 'hit' && msg.to === me) {
         // Wegschleudern geht auch ohne Match – Freunde durch die Gegend schießen macht auch im Free Roam Spaß.
@@ -107,7 +111,20 @@
       this.sound.streakReady();
     }
 
-    start(mode) {
+    /** Host: Spieler zufällig auf Rot/Blau verteilen. Liefert die IDs des roten Teams (geht mit dem Start raus). */
+    pickTeams() {
+      const ids = [this.net.peer.id, ...this.net.remotes.keys()].sort(() => Math.random() - 0.5);
+      return ids.filter((id, i) => i % 2 === 0);
+    }
+
+    /** 0 = Rot, 1 = Blau. Wer nach dem Start dazukommt, ist Blau. */
+    teamOf(id) {
+      return this.red.has(id) ? 0 : 1;
+    }
+
+    start(mode, red) {
+      // trust boundary: Liste roter IDs vom Host, nur Strings
+      this.red = new Set(Array.isArray(red) ? red.filter((id) => typeof id === 'string').slice(0, 32) : []);
       this.mode = mode;
       this.rules = this.net.rules;
       this.net.score = 0;
@@ -160,6 +177,7 @@
 
     /** Treffer an einen Mitspieler schicken: Schaden nur im Match, Wegschleudern (k) immer. */
     send(id, d, head, k) {
+      if (this.mode === 'tdm' && this.teamOf(id) === this.teamOf(this.net.peer.id)) return;   // kein Friendly Fire
       const live = this.mode && !this.ending;
       if (!live && !k) return;
       if (live && this.rules.includes('i')) d = MAX_DAMAGE;
@@ -237,16 +255,19 @@
 
     /** Alle Spieler mit Punkten, eigene zuerst. */
     scores() {
-      const me = { name: (this.net.session && this.net.session.name) || 'You', score: this.net.score };
-      return [me, ...[...this.net.remotes.values()].map((r) => ({ name: r.name, score: r.score }))];
+      const me = { id: this.net.peer && this.net.peer.id, name: (this.net.session && this.net.session.name) || 'You', score: this.net.score };
+      return [me, ...[...this.net.remotes].map(([id, r]) => ({ id, name: r.name, score: r.score }))];
     }
 
     update(dt) {
       this.damage.style.opacity = Math.max(0, (Number(this.damage.style.opacity) || 0) - dt * 1.5);
       // Big Heads: Köpfe (und Visier) der Mitspieler aufblasen – größere Trefferfläche
       const head = this.mode && this.rules.includes('b') ? 2.4 : 1;
-      for (const remote of this.net.remotes.values()) {
-        const [, skull, visor] = remote.group.children;
+      for (const [id, remote] of this.net.remotes) {
+        const [body, skull, visor] = remote.group.children;
+        // Team Deathmatch: Körper in Teamfarbe, sonst die eigene Farbe zurück
+        remote.bodyMat = remote.bodyMat || body.material;
+        body.material = this.mode === 'tdm' ? TEAM_MATS[this.teamOf(id)] : remote.bodyMat;
         skull.scale.setScalar(head);
         visor.scale.setScalar(head);
         visor.position.z = -0.23 * head;
@@ -279,18 +300,28 @@
       }
 
       const all = this.scores();
-      const lead = all.reduce((a, b) => (b.score > a.score ? b : a));
+      const teams = this.mode === 'tdm';
+      let lead = all.reduce((a, b) => (b.score > a.score ? b : a));
+      const teamScore = [0, 0];
+      if (teams) {
+        for (const p of all) teamScore[this.teamOf(p.id)] += p.score;
+        const best = teamScore[0] >= teamScore[1] ? 0 : 1;
+        lead = { name: `${TEAMS[best].name} TEAM`, score: teamScore[best] };
+      }
       // Erst nach einer Sekunde prüfen: alte Punktstände aus dem letzten Match sind dann überschrieben.
       if (this.net.session.mode === 'host' && this.since > 1 && lead.score >= cfg.limit) {
         this.net.event({ e: 'end', w: lead.name });
         this.end(lead.name);
       }
+      const myTeam = this.teamOf(all[0].id);
       const extra = this.mode === 'koth' ? (inZone ? ' · IN THE ZONE' : ' · GET TO THE ZONE')
-        : this.mode === 'gg' ? ` · ${FPS.CONFIG.weapons[this.forced].name}` : '';
+        : this.mode === 'gg' ? ` · ${FPS.CONFIG.weapons[this.forced].name}`
+        : teams ? ` · RED ${teamScore[0]} : ${teamScore[1]} BLUE · YOU ARE ${TEAMS[myTeam].name}` : '';
       this.status.textContent = `${cfg.name} · YOU ${this.net.score}/${cfg.limit}${cfg.unit}${extra}${this.safe > 0 ? ' · SPAWN PROTECTION' : ''}`;
       this.hpBar.style.width = `${Math.max(0, this.hp)}%`;
+      this.hpBar.style.background = teams ? `#${TEAM_MATS[myTeam].color.getHexString()}` : '';
       const board = all.slice(1).concat(all[0]).sort((a, b) => b.score - a.score).slice(0, 6)
-        .map((p, i) => `${i + 1}. ${p === all[0] ? '▶ ' : ''}${p.name}  ${p.score}`).join('\n');
+        .map((p, i) => `${i + 1}. ${p === all[0] ? '▶ ' : ''}${teams ? `[${TEAMS[this.teamOf(p.id)].name[0]}] ` : ''}${p.name}  ${p.score}`).join('\n');
       if (board !== this.lastBoard) this.board.textContent = this.lastBoard = board;
     }
   }
