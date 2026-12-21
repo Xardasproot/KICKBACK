@@ -1,7 +1,6 @@
 // Welt: Licht und Bausteine (Boden, Wände, Deckungen, Kulisse). Welche Map daraus gebaut wird, steht in maps.js.
 (() => {
   const { flat, rand } = FPS.util;
-  const HALF = FPS.CONFIG.arena.half;
 
   class World {
     constructor(scene) {
@@ -29,6 +28,10 @@
       this.root = new THREE.Group();
       this.scene.add(this.root);
       this.mapId = id;
+      // Arenagröße pro Map (Standard 45 = 90 × 90 m); Schatten decken die ganze Arena ab
+      const half = FPS.CONFIG.arena.half = FPS.MAPS[id].half || 45;
+      Object.assign(this.sun.shadow.camera, { left: -half - 17, right: half + 17, top: half + 17, bottom: -half - 17 });
+      this.sun.shadow.camera.updateProjectionMatrix();
       FPS.MAPS[id].build(this);
       return FPS.MAPS[id];
     }
@@ -72,6 +75,7 @@
     }
 
     addFloor(colorA = 0x7d8fa1, colorB = 0x6b7c8f, grass = 0x6fae5c) {
+      const HALF = FPS.CONFIG.arena.half;
       const tiles = 30;
       const size = (HALF * 2) / tiles;
       const positions = [];
@@ -130,6 +134,7 @@
     }
 
     addWalls(wall = 0x3d5170, trim = 0xff7a3d, pillar = 0x2c3b55) {
+      const HALF = FPS.CONFIG.arena.half;
       const h = 7;
       const len = HALF * 2 + 2;
       const walls = [
@@ -142,7 +147,7 @@
       }
       // Pfeiler an der Innenseite lockern die Wandflächen auf. Ohne Kollision, damit man daran entlang wallrunnen kann.
       const pillarOpts = { collide: false };
-      for (let p = -40; p <= 40; p += 8) {
+      for (let p = -HALF + 5; p <= HALF - 5; p += 8) {
         this.box(p, 0, -HALF + 0.15, 0.8, h, 0.3, pillar, pillarOpts);
         this.box(p, 0, HALF - 0.15, 0.8, h, 0.3, pillar, pillarOpts);
         this.box(-HALF + 0.15, 0, p, 0.3, h, 0.8, pillar, pillarOpts);
@@ -341,6 +346,7 @@
     }
 
     addScenery(mountain = [0x6d6aa8, 0x57609a]) {
+      const HALF = FPS.CONFIG.arena.half;
       const deco = (geometry, color, x, y, z) => {
         const mesh = new THREE.Mesh(geometry, flat(color));
         mesh.position.set(x, y, z);

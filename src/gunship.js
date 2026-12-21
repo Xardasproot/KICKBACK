@@ -92,6 +92,7 @@
       if (on) {
         const hot = new Set();
         for (const target of targets.list) target.group.traverse((o) => hot.add(o));
+        const players = new Set(this.ctx.hot ? this.ctx.hot() : []);   // Mitspieler glühen wie Gegner
         const enemyMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
         const boardMaterial = new THREE.MeshBasicMaterial({ color: 0xa8a8a8 });
         const debrisMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff });
@@ -110,7 +111,8 @@
           if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
           const m = o.material;
           let next = null;
-          if (hot.has(o)) next = o.userData.target && o.userData.target.legs ? enemyMaterial : boardMaterial;
+          if (players.has(o)) next = enemyMaterial;
+          else if (hot.has(o)) next = o.userData.target && o.userData.target.legs ? enemyMaterial : boardMaterial;
           else if (o.isInstancedMesh) next = debrisMaterial;
           else if (!m.transparent && !m.isMeshBasicMaterial) next = coldFor(m);
           if (!next) return;

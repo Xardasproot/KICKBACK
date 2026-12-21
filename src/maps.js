@@ -241,31 +241,54 @@
   }
 
   /**
-   * RUSH: kaum Kulisse, dafür Wallrun-Gassen (5 m breit, Wände 9 m hoch), Laufstege auf 6 m und Startrampen,
-   * die einen quer durch die Gassen schießen. Punktsymmetrisch wie OUTPOST (s = 1 / -1).
+   * RUSH (130 × 130 m): kaum Kulisse, dafür Wallrun-Gassen (Wände 9 m hoch), Laufstege auf 6 m, Startrampen,
+   * die einen quer durch die Gassen schießen, und Dächer gegen Gunship und Rakete. Punktsymmetrisch (s = 1 / -1).
    */
   function buildRush(w) {
     const WALL = 9;
-    w.addWalls(0x22283a, 0x35e8ff, 0x1a1f2e);
+    const DARK = 0x2c3b55;
+    const NEON = 0x35e8ff;
+    w.addWalls(0x22283a, NEON, 0x1a1f2e);
+    /** Halle: Dach auf Pfeilern, eine halbhohe Seitenwand. Schutz von oben. */
+    const hall = (x, z, size, h, side) => {
+      const o = size / 2 - 0.4;
+      for (const [px, pz] of [[-o, -o], [o, -o], [-o, o], [o, o]]) w.box(x + px, 0, z + pz, 0.8, h, 0.8, DARK);
+      w.box(x, h, z, size, 0.5, size, 0x3d4a66);
+      w.box(x, h + 0.5, z, size + 0.06, 0.06, size + 0.06, NEON, { collide: false });
+      w.box(x, 0, z + side * o, size - 2, 1.2, 0.5, DARK);
+    };
     for (const s of [1, -1]) {
-      // Innere Gassen (Nord-Süd) links und rechts vom Zentrum: Wände abwechselnd bei x 14 und 19
-      [[14, -18], [19, -6], [14, 6], [19, 18]].forEach(([x, z]) => w.runWall(s * x, s * z, 0.6, 14, WALL));
-      // Äußere Gassen (Ost-West) vor den Spawns: Wände abwechselnd bei z 31 und 36
-      [[-18, 31], [-6, 36], [6, 31], [18, 36]].forEach(([x, z]) => w.runWall(s * x, s * z, 14, 0.6, WALL));
-      // Laufstege auf 6 m an den Flanken, Sprungpads an beiden Enden werfen einen hinauf
-      w.deck(s * 30, 0, 4, 24, 6);
-      for (const e of [1, -1]) w.pad(s * 30, e * 19, 19, [0, -e * 10]);
+      // Innere Gassen (Nord-Süd) neben dem Zentrum: Wände abwechselnd bei x 18 und 23
+      [[18, -24], [23, -8], [18, 8], [23, 24]].forEach(([x, z]) => w.runWall(s * x, s * z, 0.6, 14, WALL));
+      // Äußere Gassen (Ost-West) vor den Spawns: Wände abwechselnd bei z 44 und 49
+      [[-24, 44], [-8, 49], [8, 44], [24, 49]].forEach(([x, z]) => w.runWall(s * x, s * z, 14, 0.6, WALL));
+      // Laufstege auf 6 m an den Flanken – unten drunter Deckung vor Luftangriffen
+      w.deck(s * 40, 0, 6, 34, 6);
+      w.box(s * 40, 5.6, 0, 0.5, 0.01, 34, NEON, { collide: false, solid: false });
+      for (const e of [1, -1]) {
+        w.pad(s * 40, e * 24, 19, [0, -e * 10]);            // Sprungpads hinauf auf den Laufsteg
+        w.crate(s * 39, e * 6, 1.4);                         // Kisten unter dem Laufsteg
+        w.runWall(s * 30, e * 34, 10, 0.6, 7);               // Wallrun-Flossen im offenen Feld
+        w.block(s * 11, e * 11, 2, 2, 2.2, DARK, NEON);      // Deckung rund ums Zentrum
+        w.block(e * 10, s * 20, 4, 1, 1.2, DARK, NEON);
+        hall(s * 55, e * 56, 12, 4.5, e);                    // Hallen in den Ecken
+        w.block(s * 52, e * 26, 1, 6, 1.2, DARK, NEON);       // Deckung an den Seitenspawns
+        w.crate(s * 30, e * 16, 1.2);
+        w.crate(s * 31.3, e * 16.2, 1);
+      }
+      // Unterführung zwischen Zentrum und Spawn: zwei Wände, Dach auf 3,5 m
+      for (const k of [-1, 1]) w.box(0, 0, s * (32 + k * 2.2), 12, 3.5, 0.6, DARK);
+      w.box(0, 3.5, s * 32, 12.6, 0.4, 5, 0x3d4a66);
+      w.box(0, 3.9, s * 32, 12.66, 0.05, 5.06, NEON, { collide: false });
       // Startrampen: schießen einen der Länge nach durch eine Gasse
-      w.pad(s * -38, s * 33.5, 12, [s * 28, 0]);
-      w.pad(s * 16.5, s * -29, 12, [0, s * 28]);
-      // Etwas Deckung zwischen Zentrum und Gassen
-      for (const e of [1, -1]) w.block(e * 8, s * 14, 3, 1, 1.2, 0x2c3b55, 0x35e8ff);
+      w.pad(s * -56, s * 46.5, 12, [s * 30, 0]);
+      w.pad(s * 20.5, s * -38, 12, [0, s * 30]);
     }
-    // Zentrum: Plateau auf 3 m (King of the Hill), lässt sich per Sprung erklimmen
-    w.block(0, 0, 8, 8, 3, 0x2c3b55, 0xff4d5e);
+    // Zentrum: Plateau auf 3 m (King of the Hill) unter einem Dach auf 8 m
+    w.block(0, 0, 10, 10, 3, DARK, 0xff4d5e);
+    w.deck(0, 0, 13, 13, 8, 0x3d4a66, 0xff4d5e);
     w.addFloor(0x2a3040, 0x323a4d, 0x1d2129);
   }
-
   FPS.MAPS = {
     outpost: {
       name: 'OUTPOST',
@@ -278,10 +301,11 @@
     },
     rush: {
       name: 'RUSH',
-      info: 'Speed map: wallrun alleys, launch pads and high walkways. Barely any cover – keep moving.',
-      spawns: [[0, 41, 0], [0, -41, Math.PI], [41, 0, Math.PI / 2], [-41, 0, -Math.PI / 2]],
-      zone: [0, 0, 3, 3.5],
-      packs: [[-24, 0], [24, 0], [0, 24], [0, -24]],
+      info: 'Big speed map: wallrun alleys, launch pads, high walkways and roofs to hide from air strikes. Keep moving.',
+      half: 65,   // größer als die anderen Maps (130 × 130 m)
+      spawns: [[0, 58, 0], [0, -58, Math.PI], [58, 0, Math.PI / 2], [-58, 0, -Math.PI / 2]],
+      zone: [0, 0, 3, 4],
+      packs: [[0, 32], [0, -32], [30, 0], [-30, 0], [55, 56], [-55, -56], [55, -56], [-55, 56]],
       build: buildRush,
       targets: {}
     },

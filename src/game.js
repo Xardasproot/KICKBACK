@@ -109,32 +109,61 @@
   });
   weapons.isBusy = (w) => !!w.cfg.orbital && orbital.active;
 
+  // Supernova und Ragnarök der Mitspieler: dieselben Effekte noch einmal bei allen, ohne eigenen Schaden
+  // (den Schaden macht der Schütze). Himmel-Abdunkeln und Rotfärbung mischt die Schleife selbst.
+  const quietWorld = { setTint() {}, setDim() {} };
+  const showOnly = (point, dir, cfg, direct) => {
+    targets.blast(point, dir, cfg, direct);
+    return { count: 0, points: 0 };
+  };
+  const remoteNova = new FPS.Singularities({ ...singularities.ctx, blast: showOnly, world: quietWorld });
+  let lanceAim = null;   // Lanzenposition, die der Schütze laufend schickt
+  const remoteOrbital = new FPS.Orbital({ ...orbital.ctx, blast: showOnly, world: quietWorld, aimPoint: () => lanceAim });
+  let lanceTimer = 0;
+
   // ---------- Gunship-Killstreak ----------
-  const gunship = new FPS.Gunship({ scene, camera, canvas, targets, world, debris, smoke, decals, explosions, tracers, sound, hud, player });
+  const gunship = new FPS.Gunship({ scene, camera, canvas, targets, world, debris, smoke, decals, explosions, tracers, sound, hud, player, hot: () => net.hittables() });
+  const missile = new FPS.Missile(gunship);   // Rakete: kleinere Killstreak auf dem Weg zum Gunship
   const streakNeeded = FPS.CONFIG.gunship.kills;
   let streak = 0;
-  hud.setStreak(0, streakNeeded);
-  hud.onKills = (kills) => {
-    if (gunship.active || streak >= streakNeeded) return;   // Gunship-Abschüsse zählen nicht
-    streak = Math.min(streakNeeded, streak + kills);
+  let missileUsed = false;   // eine Rakete pro Anlauf zum Gunship
+  const missileReady = () => !missileUsed && streak >= FPS.Missile.KILLS;
+  function showStreak() {
     hud.setStreak(streak, streakNeeded);
-    if (streak >= streakNeeded) sound.streakReady();
+    if (missileReady() && streak < streakNeeded) hud.streakText.textContent += ' · X: MISSILE';
+  }
+  showStreak();
+  hud.onKills = (kills) => {
+    if (gunship.active || missile.active || streak >= streakNeeded) return;   // Abschüsse aus Gunship und Rakete zählen nicht
+    const before = missileReady();
+    streak = Math.min(streakNeeded, streak + kills);
+    showStreak();
+    if (streak >= streakNeeded || (!before && missileReady())) sound.streakReady();
   };
 
-  /** Gunship rufen/abbrechen und, solange es fliegt, statt des Spielers steuern. Liefert true, wenn es fliegt. */
+  /** Gunship oder Rakete rufen und, solange sie fliegen, statt des Spielers steuern. Liefert true, wenn eins fliegt. */
   function gunshipFrame(dt, realDt) {
-    if (input.pressed.has('KeyG')) {
+    if (input.pressed.has('KeyG') && !missile.active) {
       if (gunship.active) {
         gunship.exit();
       } else if (streak >= streakNeeded) {
         streak = 0;
-        hud.setStreak(0, streakNeeded);
+        missileUsed = false;
+        showStreak();
         weapons.cancelCharge();
         gunship.enter();
       }
     }
-    if (!gunship.active) return false;
-    gunship.update(dt, input);
+    if (missile.active) {
+      missile.update(dt, input);
+    } else if (input.pressed.has('KeyX') && !gunship.active && missileReady()) {
+      missileUsed = true;
+      showStreak();
+      weapons.cancelCharge();
+      missile.enter();
+    } else if (gunship.active) {
+      gunship.update(dt, input);
+    } else return false;
     hud.update(realDt, { weapons, player, camera, rig });
     return true;
   }
@@ -179,7 +208,7 @@
     }
 
     // Mitspieler sehen die Leuchtspur (Super-Waffen zeigen dort nur den Strahl).
-    net.event({ e: 'shot', a: [...start.toArray(), ...end.toArray()].map((v) => Math.round(v * 100) / 100), w: cfg.id });
+    net.event({ e: 'shot', a: [...start.toArray(), ...end.toArray()].map((v) => Math.round(v * 100) / 100), w: cfg.id, p: Math.round(weapon.power * 100) / 100 || 1 });
 
     if (cfg.launch) player.launch(direction, cfg.launch);
     else player.applyKnockback(direction, cfg.recoil.knockback);
@@ -287,13 +316,13 @@
   const match = new FPS.Match({ net, player, hud, sound, scene });
 
   // Gunship im Multiplayer: Einschläge treffen Mitspieler, die anderen sehen die Explosion.
-  const GUNSHIP_DAMAGE = { 25: 34, 40: 75, 105: 160 };
+  const GUNSHIP_DAMAGE = { 25: 34, 40: 75, 105: 160, m: 250 };   // m = Rakete
   gunship.ctx.onImpact = (point, gun) => {
     match.blast(point, gun, GUNSHIP_DAMAGE[gun.id]);
     const at = point.toArray().map((v) => Math.round(v * 100) / 100);
     net.event({ e: 'shot', a: [...at, ...at], w: `gs${gun.id}` });
   };
-  const gunshipGun = (w) => FPS.CONFIG.gunship.guns.find((g) => `gs${g.id}` === w);
+  const gunshipGun = (w) => [...FPS.CONFIG.gunship.guns, FPS.Missile.GUN].find((g) => `gs${g.id}` === w);
 
   // Schüsse der Mitspieler: Leuchtspur, beim Rail-Cannon Explosion, Knall nach Entfernung.
   const matchEvent = net.onEvent;
@@ -307,6 +336,10 @@
       return;
     }
     if (msg.e === 'died' && remote) burst(remote.group.position, remote.group.children[0].material.color);
+    if (msg.e === 'lance') {   // trust boundary: 3 endliche Zahlen
+      if (Array.isArray(msg.a) && msg.a.length === 3 && msg.a.every(Number.isFinite)) lanceAim = vec(msg.a[0], msg.a[1], msg.a[2]);
+      return;
+    }
     if (msg.e !== 'shot') return matchEvent(id, msg);
     const a = msg.a;   // trust boundary: 6 endliche Zahlen, Strahl nicht länger als die Map
     if (!Array.isArray(a) || a.length !== 6 || !a.every(Number.isFinite)) return;
@@ -315,12 +348,21 @@
     if (start.distanceTo(end) > 300) return;
     const gun = gunshipGun(msg.w);
     if (gun) {   // Gunship-Einschlag eines Mitspielers
-      explosions.spawn(end, vec(0, 1, 0), { radius: gun.radius, shockwaveTime: gun.id === '105' ? 0.8 : 0.4, debris: gun.id === '105' ? 140 : 30 });
+      const big = gun.id === '105' || gun.id === 'm';
+      explosions.spawn(end, vec(0, 1, 0), { radius: gun.radius, shockwaveTime: big ? 0.8 : 0.4, debris: big ? 140 : 30 });
       sound.explosion(end.distanceTo(camera.position));
       return;
     }
     const cfg = Object.hasOwn(FPS.CONFIG.weapons, msg.w) ? FPS.CONFIG.weapons[msg.w] : FPS.CONFIG.weapons.ar15;
-    if (cfg.explosion) {
+    const power = Number.isFinite(msg.p) ? Math.min(1, Math.max(0.3, msg.p)) : 1;
+    if (cfg.singularity) {
+      const dir = end.clone().sub(start).normalize();
+      remoteNova.fire(start.clone().addScaledVector(dir, 1.8), dir, cfg.singularity, power);
+      sound.explosion(start.distanceTo(camera.position) + 20);
+    } else if (cfg.orbital) {
+      lanceAim = null;
+      remoteOrbital.fire(start, end, cfg.orbital, power);
+    } else if (cfg.explosion) {
       tracers.spawn(start, end, 0.2, 0.4, 0x35e8ff);
       explosions.spawn(end, vec(0, 1, 0), cfg.explosion);
       sound.explosion(end.distanceTo(camera.position));
@@ -373,6 +415,7 @@
     if (!value) {
       weapons.cancelCharge();
       gunship.exit();
+      missile.exit();
     }
     menu.show(!value);
     hud.show(value);
@@ -516,7 +559,17 @@
     match.update(dt);
     singularities.update(dt);
     orbital.update(dt);
-    hud.pull = singularities.pullAmount;
+    remoteNova.update(dt);
+    remoteOrbital.update(dt);
+    world.setDim(Math.max(singularities.dim, remoteNova.dim));
+    world.setTint(Math.max(orbital.tint, remoteOrbital.tint));
+    // Eigene Lanze: Position an die Mitspieler, damit ihre Kopie mitzieht
+    lanceTimer -= dt;
+    if (orbital.state === 'beam' && lanceTimer <= 0) {
+      lanceTimer = 0.1;
+      net.event({ e: 'lance', a: orbital.point.toArray().map((v) => Math.round(v * 100) / 100) });
+    }
+    hud.pull = Math.max(singularities.pullAmount, remoteNova.pullAmount);
     hud.orbital = orbital.status;
 
     if (playing && gunshipFrame(dt, realDt)) {
@@ -610,7 +663,7 @@
   function render() {
     renderer.clear();
     renderer.render(scene, camera);
-    if (playing && !gunship.active && !(match.dead > 0)) {
+    if (playing && !gunship.active && !missile.active && !(match.dead > 0)) {
       renderer.clearDepth();
       renderer.render(viewScene, viewCamera);
     }
@@ -633,6 +686,7 @@
       input, player, weapons, rig, targets, camera, hud, world, singularities, orbital, net, match, menu,
       get slowTime() { return slowTime; },
       gunship,
+      missile,
       giveStreak() { hud.onKills(streakNeeded); },
       get freeze() { return freeze; },
       render,

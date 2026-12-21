@@ -20,7 +20,7 @@ Party rules (host ticks them in the lobby): **Big heads**, **Low gravity**, **In
 
 You see other players' tracers and hear their shots. Rail-Cannon explosions and the slam hurt other players and launch them through the air – the launching works in free roam too. An announcer calls FIRST BLOOD, DOUBLE/TRIPLE/MULTI KILL, RAMPAGE and UNSTOPPABLE. Killed players burst into cubes, a scoreboard sits top right, and after a respawn you are protected for 2 seconds. Press **T** to honk: your figure spins and everyone hears it. Other players' figures show their weapon and crouch, and when you die the camera shows who killed you for 2 seconds. In a match, player kills count double towards the gunship (5 kills) – and its shells hit other players. A red arrow at the crosshair shows where hits come from, the kill feed keeps the last 4 kills, and medipacks (+50 HP, back after 20 s) wait behind cover walls. Every 3 kills without dying trigger **WALLHACK**: for 8 seconds enemies show up red through walls.
 
-Maps: **OUTPOST** (desert, hill, mines), **RUSH** (speed map: wallrun alleys, launch pads that shoot you through the alleys, walkways at 6 m, plateau in the middle) and **TEST PLACE**.
+Maps: **OUTPOST** (desert, hill, mines), **RUSH** (big 130 × 130 m speed map: wallrun alleys and fins, launch pads that shoot you through the alleys, walkways at 6 m, corner halls, an underpass and a roofed plateau in the middle – cover against air strikes) and **TEST PLACE**.
 
 The shooter reports the hit, the victim takes the damage and reports the kill; the host decides the winner. Everyone then returns to the lobby. Code: `src/net.js`, `src/match.js`.
 
@@ -37,6 +37,7 @@ The shooter reports the hit, the victim takes the damage and reports the kill; t
 | Left click | Fire (Supernova / RAGNARÖK: hold = charge, release = fire) |
 | Right click (hold) | ADS / scope |
 | R | Reload |
+| X | Remote-controlled missile (after 6 kills, once per run to the gunship) |
 | G | Call the gunship (after 10 kills) |
 | Tab / ESC | Back to weapon select |
 
@@ -64,6 +65,7 @@ The shooter reports the hit, the victim takes the damage and reports the kill; t
 | `src/ragnarok.js` | RAGNARÖK viewmodel (satellite dish, antenna, claws around the red lens) |
 | `src/orbital.js` | Orbital strike: target laser, uplink, orbital lance, meteors, finale |
 | `src/gunship.js` | Gunship killstreak: circling flight, thermal view, three onboard guns |
+| `src/missile.js` | Missile killstreak: steer a rocket from high above in thermal view into the enemies |
 | `src/camera-rig.js` | Camera kick, shake, FOV punch |
 | `src/player.js` | Movement: slide, dash, double jump, slam, climbing, wallrun, collision, knockback |
 | `src/weapons.js` | Magazine, fire rate, reloading, weapon animation |
@@ -142,6 +144,9 @@ Beyond the Supernova. **Hold left click** to align the satellites: a red target 
 4. **Slow motion:** For 1.4 s the world runs at 28 % speed. Looking around stays at normal speed.
 
 While the strike is running, there's no second one. Afterwards the weapon swaps its target module on its own. All values are in `src/config.js` under `weapons.ragnarok`.
+
+## Missile killstreak
+ **6 kills** (on the way to the gunship) **X** launches a remote-controlled missile 110 m above the arena, in the same thermal view. Steer with the mouse, hold **left click** to boost, **X** detonates early. It explodes on contact with walls, the ground or an enemy and kills everyone close by. Supernova and Ragnarök of other players are shown to everyone (black hole, orbital lance, meteors).
 
 ## Gunship killstreak
 

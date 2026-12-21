@@ -310,3 +310,4 @@ h1 span { color: #ff7a3d; }
 .gs-cross-105 .dot { display: block !important; }
 
 #uplink b { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ff2a1a, #ffd32a); }
+#gunship.missile .gs-guns { display: none; }

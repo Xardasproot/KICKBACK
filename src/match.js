@@ -356,7 +356,8 @@
         const [body, skull, visor] = remote.group.children;
         // Team Deathmatch: Körper in Teamfarbe, sonst die eigene Farbe zurück
         remote.bodyMat = remote.bodyMat || body.material;
-        body.material = this.mode === 'tdm' ? TEAM_MATS[this.teamOf(id)] : remote.bodyMat;
+        const want = this.mode === 'tdm' ? TEAM_MATS[this.teamOf(id)] : remote.bodyMat;
+        if (want !== remote.wantMat) body.material = remote.wantMat = want;   // nur bei Wechsel: das Wärmebild tauscht Materialien auch
         skull.scale.setScalar(head);
         visor.scale.setScalar(head);
         visor.position.z = -0.23 * head;

@@ -180,7 +180,7 @@
         const hostOnly = msg.e === 'start' || msg.e === 'end';
         if (hostOnly && (isHost || id !== roomId(this.session.room))) return;
         if (this.onEvent) this.onEvent(id, msg);
-        if (isHost) this.broadcast({ id, e: msg.e, to: msg.to, d: msg.d, by: msg.by, k: msg.k, a: msg.a, w: msg.w, n: msg.n }, from);
+        if (isHost) this.broadcast({ id, e: msg.e, to: msg.to, d: msg.d, by: msg.by, k: msg.k, a: msg.a, w: msg.w, n: msg.n, p: msg.p }, from);
         return;
       }
       // Map und Modus nur vom Host übernehmen (Gäste reden nur mit dem Host, und der leitet kein m/g weiter).
