@@ -244,6 +244,7 @@
       const ctx = this.ctx;
       const { count, points } = ctx.targets.blast(point.clone().addScaledVector(normal, 0.5), normal.clone().negate(),
         { radius: gun.radius, launchSpeed: gun.launchSpeed, launchLift: gun.launchLift }, null);
+      if (ctx.onImpact) ctx.onImpact(point, gun);   // Multiplayer: Mitspieler treffen und die Explosion zeigen
       if (count) {
         this.kills += count;
         ctx.hud.registerHit({ points, killed: true, head: true, kills: count, label: count > 1 ? ` ${count}× KILL CONFIRMED` : ' KILL CONFIRMED' });

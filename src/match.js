@@ -88,6 +88,7 @@
     scored(victim) {
       if (this.mode !== 'koth') this.net.score++;
       this.hud.registerHit({ points: 100, killed: true, head: false, kills: 0, label: ` KILLED ${this.nameOf(victim)}` });
+      if (this.hud.onKills) this.hud.onKills(2);   // Spieler-Kills zählen doppelt: 5 Kills → Gunship
       if (this.mode === 'gg' && this.net.score < LADDER.length && this.onWeapon) this.onWeapon(this.forced);
       this.streak++;
       this.multi = this.since - this.lastKill < 4 ? this.multi + 1 : 1;

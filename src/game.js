@@ -281,6 +281,15 @@
 
   const match = new FPS.Match({ net, player, hud, sound, scene });
 
+  // Gunship im Multiplayer: Einschläge treffen Mitspieler, die anderen sehen die Explosion.
+  const GUNSHIP_DAMAGE = { 25: 34, 40: 75, 105: 160 };
+  gunship.ctx.onImpact = (point, gun) => {
+    match.blast(point, gun, GUNSHIP_DAMAGE[gun.id]);
+    const at = point.toArray().map((v) => Math.round(v * 100) / 100);
+    net.event({ e: 'shot', a: [...at, ...at], w: `gs${gun.id}` });
+  };
+  const gunshipGun = (w) => FPS.CONFIG.gunship.guns.find((g) => `gs${g.id}` === w);
+
   // Schüsse der Mitspieler: Leuchtspur, beim Rail-Cannon Explosion, Knall nach Entfernung.
   const matchEvent = net.onEvent;
   net.onEvent = (id, msg) => {
@@ -299,6 +308,12 @@
     const start = vec(a[0], a[1], a[2]);
     const end = vec(a[3], a[4], a[5]);
     if (start.distanceTo(end) > 300) return;
+    const gun = gunshipGun(msg.w);
+    if (gun) {   // Gunship-Einschlag eines Mitspielers
+      explosions.spawn(end, vec(0, 1, 0), { radius: gun.radius, shockwaveTime: gun.id === '105' ? 0.8 : 0.4, debris: gun.id === '105' ? 140 : 30 });
+      sound.explosion(end.distanceTo(camera.position));
+      return;
+    }
     const cfg = Object.hasOwn(FPS.CONFIG.weapons, msg.w) ? FPS.CONFIG.weapons[msg.w] : FPS.CONFIG.weapons.ar15;
     if (cfg.explosion) {
       tracers.spawn(start, end, 0.2, 0.4, 0x35e8ff);
