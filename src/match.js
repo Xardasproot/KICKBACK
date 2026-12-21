@@ -667,7 +667,7 @@
     }
 
     hurt(from, d, cause, head = false) {
-      if (this.safe > 0 || this.dead > 0 || (d < 900 && this.vehicles.armored(this.net.peer.id))) return;
+      if (this.safe > 0 || this.dead > 0 || (this.cheats && this.cheats.has('god')) || (d < 900 && this.vehicles.armored(this.net.peer.id))) return;
       this.hp -= d * this.harm(this.net.peer.id);
       this.damage.style.opacity = 0.7;
       // Richtungsanzeige: Winkel zum Schützen relativ zur Blickrichtung (0 = vorne, im Uhrzeigersinn)

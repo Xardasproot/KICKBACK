@@ -419,3 +419,11 @@ h1 span { color: #ff7a3d; }
 #hud:is(.gunship, .spotting) :is(#tacmap, #marks, #conquest) { display: none; }
 .cards { flex-wrap: wrap; justify-content: center; }
 .card { flex: 1 1 190px; max-width: 260px; }
+
+#cheats { display: grid; gap: 8px; width: 300px; padding: 16px 20px; text-align: left; font-size: 14px; background: rgba(20, 30, 48, .88); border: 3px solid #33445f; }
+#cheats label { display: flex; gap: 10px; align-items: center; cursor: pointer; }
+#cheats input { width: 20px; height: 20px; accent-color: #ff7a3d; }
+#cheats select { order: 2; padding: 5px 8px; font: inherit; color: #fff; background: #1c2638; border: 2px solid #33445f; }
+#cheats button { padding: 8px 12px; font: inherit; font-weight: 700; text-align: left; color: #fff; background: #1c2638; border: 2px solid #33445f; cursor: pointer; }
+#cheats button:is(:hover, :focus-visible) { border-color: #ffd32a; }
+#match-status { white-space: pre; line-height: 1.5; }

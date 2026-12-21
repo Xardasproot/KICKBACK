@@ -162,11 +162,11 @@
 
     /** Zusatz für die Statuszeile oben. */
     get text() {
-      const chaos = this.id ? ` · CHAOS: ${CHAOS[this.rule].name} ${Math.ceil(this.time)}s` : '';
+      const chaos = this.id ? `\nCHAOS: ${CHAOS[this.rule].name} ${Math.ceil(this.time)}s` : '';
       if (!this.active) return chaos;
       const me = this.infected(this.match.net.peer.id);
       const t = Math.ceil(this.left);
-      return ` · ${me ? 'YOU ARE INFECTED – HUNT WITH LMB' : 'SURVIVE'} · ${this.survivors.length} LEFT · ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}${chaos}`;
+      return `\n${me ? 'YOU ARE INFECTED – HUNT WITH LMB' : 'SURVIVE'} · ${this.survivors.length} LEFT · ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}${chaos}`;
     }
   }
 

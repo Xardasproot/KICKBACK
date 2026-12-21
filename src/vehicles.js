@@ -159,12 +159,17 @@
       this.leave();
       const { world } = this.ctx;
       for (const v of this.list) v.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
-      this.list = world.vehicles.map((spec, n) => new Vehicle(n, spec));
-      for (const v of this.list) {
-        world.root.add(v.root);
-        world.solids.push(...v.hull);
-        this.settle(v, 1);
-      }
+      this.list = [];
+      for (const spec of world.vehicles) this.add(spec);
+    }
+
+    add(spec) {
+      const { world } = this.ctx;
+      const v = new Vehicle(this.list.length, spec);
+      this.list.push(v);
+      world.root.add(v.root);
+      world.solids.push(...v.hull);
+      this.settle(v, 1);
     }
 
     reset() {

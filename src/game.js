@@ -662,6 +662,7 @@
     dust: (at) => { for (let i = 0; i < 12; i++) smoke.spawn(at, new THREE.Vector3(rand(-2, 2), rand(0, 2), rand(-2, 2)), { size: rand(0.15, 0.3), life: rand(0.3, 0.6), color: 0xd9dde5 }); },
     freeze: (seconds) => { freeze = Math.max(freeze, seconds); }
   });
+  const cheats = match.cheats = new FPS.Cheats({ net, match, player, weapons, gadgets, tactics, vehicles, bots, giveStreak: () => hud.onKills(streakNeeded) });
   const chat = new FPS.Chat({ net, input, sound, playing: () => playing });
   const matchJoin = net.onJoin;
   net.onJoin = (id) => {
@@ -840,6 +841,7 @@
   function update(dt) {
     // Zeitlupe: die Welt läuft langsamer, am Ende gleitet das Tempo zurück. Umsehen bleibt normal schnell.
     const realDt = dt;   // HUD (Aufblitzen, Anzeigen) läuft in Echtzeit weiter
+    if (cheats.allowed) dt *= cheats.time;
     if (slowTime > 0) {
       slowTime -= dt;
       const back = FPS.util.smooth(FPS.util.clamp(1 - slowTime / (slowTotal * 0.4), 0, 1));
@@ -924,7 +926,7 @@
       vehicles.control(input);
       if (vehicles.list.length) vehicles.pushOut(player);
       tactics.control(dt, input);
-      player.update(dt, input, weapons.ads > 0.5, (current.cfg.moveSpeedFactor || 1) * slow * match.speedFactor);
+      if (!cheats.frame(dt, input)) player.update(dt, input, weapons.ads > 0.5, (current.cfg.moveSpeedFactor || 1) * slow * match.speedFactor);
       // Sprungpads
       for (const pad of world.pads) {
         const p = player.position;

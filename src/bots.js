@@ -765,7 +765,7 @@
       }
       const { match } = this.ctx;
       this.busy = false;
-      const running = match.mode && !(match.ending > 0) && this.nav;
+      const running = !(match.cheats && match.cheats.has('freeze')) && match.mode && !(match.ending > 0) && this.nav;
       // reihum anfangen, damit nicht immer derselbe Bot zuerst einen Weg bekommt
       this.turnOf = ((this.turnOf || 0) + 1) % Math.max(1, this.list.length);
       this.list.forEach((_, i) => {
