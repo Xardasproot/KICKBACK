@@ -9,7 +9,7 @@
     gg: { name: 'GUN GAME', info: 'Every kill gives you the next weapon: AR-15 → Sniper → Rail-Cannon → AR-15 → Sniper. First through the ladder wins.', limit: LADDER.length, unit: ' kills' }
   };
   // Party-Regeln, die der Host in der Lobby einschaltet (als Buchstaben-String übers Netz)
-  const RULES = { b: 'Big heads', l: 'Low gravity', i: 'Instagib (one hit kills)' };
+  const RULES = { b: 'Big heads', l: 'Low gravity', i: 'Instagib (one hit kills)', h: 'Short match (half the score limit)' };
   const MAX_HP = 100;
   const MAX_DAMAGE = 250;   // trust boundary: Obergrenze pro Treffer; mehr als 100 HP braucht ohnehin keiner
   const MAX_KNOCK = 60;     // trust boundary: Obergrenze fürs Wegschleudern (m/s)
@@ -172,6 +172,9 @@
     end(winner) {
       this.ending = BANNER_TIME;
       this.banner.textContent = `${winner} WINS`;
+      const ranking = document.createElement('small');   // Endstand darunter (textContent: Namen kommen von Mitspielern)
+      ranking.textContent = this.lastBoard || '';
+      this.banner.appendChild(ranking);
       this.banner.classList.remove('hidden');
       this.sound.streakReady();
     }
@@ -370,8 +373,12 @@
         const best = teamScore[0] >= teamScore[1] ? 0 : 1;
         lead = { name: `${TEAMS[best].name} TEAM`, score: teamScore[best] };
       }
+      const board = all.slice(1).concat(all[0]).sort((a, b) => b.score - a.score).slice(0, 6)
+        .map((p, i) => `${i + 1}. ${p === all[0] ? '▶ ' : ''}${teams ? `[${TEAMS[this.teamOf(p.id)].name[0]}] ` : ''}${p.name}  ${p.score}`).join('\n');
+      if (board !== this.lastBoard) this.board.textContent = this.lastBoard = board;   // vor der Siegprüfung: end() zeigt den Endstand
       // Erst nach einer Sekunde prüfen: alte Punktstände aus dem letzten Match sind dann überschrieben.
-      if (this.net.session.mode === 'host' && this.since > 1 && lead.score >= cfg.limit) {
+      const limit = Math.ceil(cfg.limit * (this.rules.includes('h') ? 0.5 : 1));
+      if (this.net.session.mode === 'host' && this.since > 1 && lead.score >= limit) {
         this.net.event({ e: 'end', w: lead.name });
         this.end(lead.name);
       }
@@ -379,12 +386,9 @@
       const extra = this.mode === 'koth' ? (inZone ? ' · IN THE ZONE' : ' · GET TO THE ZONE')
         : this.mode === 'gg' ? ` · ${FPS.CONFIG.weapons[this.forced].name}`
         : teams ? ` · RED ${teamScore[0]} : ${teamScore[1]} BLUE · YOU ARE ${TEAMS[myTeam].name}` : '';
-      this.status.textContent = `${cfg.name} · YOU ${this.net.score}/${cfg.limit}${cfg.unit}${extra}${this.safe > 0 ? ' · SPAWN PROTECTION' : ''}`;
+      this.status.textContent = `${cfg.name} · YOU ${this.net.score}/${limit}${cfg.unit}${extra}${this.safe > 0 ? ' · SPAWN PROTECTION' : ''}`;
       this.hpBar.style.width = `${Math.max(0, this.hp)}%`;
       this.hpBar.style.background = teams ? `#${TEAM_MATS[myTeam].color.getHexString()}` : '';
-      const board = all.slice(1).concat(all[0]).sort((a, b) => b.score - a.score).slice(0, 6)
-        .map((p, i) => `${i + 1}. ${p === all[0] ? '▶ ' : ''}${teams ? `[${TEAMS[this.teamOf(p.id)].name[0]}] ` : ''}${p.name}  ${p.score}`).join('\n');
-      if (board !== this.lastBoard) this.board.textContent = this.lastBoard = board;
     }
   }
 

@@ -16,7 +16,7 @@ Game modes (100 HP; AR-15, Sniper and Rail-Cannon – Supernova and Ragnarök ar
 - **Team Deathmatch** – Red vs Blue (the host shuffles the teams), first team to 15 kills wins, no friendly fire.
 - **Gun Game** – every kill gives you the next weapon (AR-15 → Sniper → Rail-Cannon → AR-15 → Sniper), first through the ladder wins.
 
-Party rules (host ticks them in the lobby): **Big heads**, **Low gravity**, **Instagib**.
+Party rules (host ticks them in the lobby): **Big heads**, **Low gravity**, **Instagib**, **Short match** (half the score limit). At the end the winner and the final ranking are shown.
 
 You see other players' tracers and hear their shots. Rail-Cannon explosions and the slam hurt other players and launch them through the air – the launching works in free roam too. An announcer calls FIRST BLOOD, DOUBLE/TRIPLE/MULTI KILL, RAMPAGE and UNSTOPPABLE. Killed players burst into cubes, a scoreboard sits top right, and after a respawn you are protected for 2 seconds. Press **T** to honk: your figure spins and everyone hears it. Other players' figures show their weapon and crouch, and when you die the camera shows who killed you for 2 seconds. In a match, player kills count double towards the gunship (5 kills) – and its shells hit other players. A red arrow at the crosshair shows where hits come from, the kill feed keeps the last 4 kills, and medipacks (+50 HP, back after 20 s) wait behind cover walls.
 
