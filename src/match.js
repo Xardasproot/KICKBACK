@@ -30,6 +30,12 @@
   const TEAMS = [{ name: 'RED', color: 0xff4757 }, { name: 'BLUE', color: 0x1e90ff }];
   const TEAM_MATS = TEAMS.map((t) => FPS.util.flat(t.color));
 
+  // Wallhack-Killstreak: rote Silhouette ohne Tiefentest, liegt also über jeder Wand
+  const XRAY_KILLS = 3;
+  const XRAY_TIME = 8;
+  const XRAY_GEO = new THREE.BoxGeometry(0.75, 1.85, 0.5).translate(0, 0.92, 0);
+  const XRAY_MAT = new THREE.MeshBasicMaterial({ color: 0xff2030, transparent: true, opacity: 0.55, depthTest: false, depthWrite: false });
+
   class Match {
     constructor({ net, player, hud, sound, scene }) {
       Object.assign(this, { net, player, hud, sound, scene });
@@ -113,6 +119,11 @@
       const text = this.streak === 10 ? 'UNSTOPPABLE' : this.streak === 5 ? 'RAMPAGE'
         : this.multi >= 4 ? 'MULTI KILL' : this.multi === 3 ? 'TRIPLE KILL' : this.multi === 2 ? 'DOUBLE KILL' : '';
       if (text) this.announce(text);
+      // Killstreak WALLHACK: alle 3 Kills ohne Tod sieht man die Gegner kurz rot durch Wände
+      if (this.streak % XRAY_KILLS === 0) {
+        this.xray = XRAY_TIME;
+        if (!text) this.announce('WALLHACK');
+      }
     }
 
     firstBlood() {
@@ -146,7 +157,7 @@
       this.mode = mode;
       this.rules = this.net.rules;
       this.net.score = 0;
-      this.held = this.since = this.ending = this.streak = this.multi = 0;
+      this.held = this.since = this.ending = this.streak = this.multi = this.xray = 0;
       this.lastKill = -99;
       this.blooded = false;
       FPS.CONFIG.player.gravity = BASE_GRAVITY * (this.rules.includes('l') ? 0.4 : 1);
@@ -332,7 +343,16 @@
       this.hitDir.style.opacity = Math.max(0, (Number(this.hitDir.style.opacity) || 0) - dt * 0.8);
       // Big Heads: Köpfe (und Visier) der Mitspieler aufblasen – größere Trefferfläche
       const head = this.mode && this.rules.includes('b') ? 2.4 : 1;
+      this.xray -= dt;
+      const ownTeam = this.net.peer ? this.teamOf(this.net.peer.id) : 1;
       for (const [id, remote] of this.net.remotes) {
+        if (!remote.xray) {
+          remote.xray = new THREE.Mesh(XRAY_GEO, XRAY_MAT);
+          remote.xray.renderOrder = 999;
+          remote.xray.userData.xray = true;
+          remote.group.add(remote.xray);
+        }
+        remote.xray.visible = !!this.mode && this.xray > 0 && !(this.mode === 'tdm' && this.teamOf(id) === ownTeam);
         const [body, skull, visor] = remote.group.children;
         // Team Deathmatch: Körper in Teamfarbe, sonst die eigene Farbe zurück
         remote.bodyMat = remote.bodyMat || body.material;
@@ -391,7 +411,7 @@
       const extra = this.mode === 'koth' ? (inZone ? ' · IN THE ZONE' : ' · GET TO THE ZONE')
         : this.mode === 'gg' ? ` · ${FPS.CONFIG.weapons[this.forced].name}`
         : teams ? ` · RED ${teamScore[0]} : ${teamScore[1]} BLUE · YOU ARE ${TEAMS[myTeam].name}` : '';
-      this.status.textContent = `${cfg.name} · YOU ${this.net.score}/${limit}${cfg.unit}${extra}${this.safe > 0 ? ' · SPAWN PROTECTION' : ''}`;
+      this.status.textContent = `${cfg.name} · YOU ${this.net.score}/${limit}${cfg.unit}${extra}${this.safe > 0 ? ' · SPAWN PROTECTION' : ''}${this.xray > 0 ? ` · WALLHACK ${Math.ceil(this.xray)}s` : ''}`;
       this.hpBar.style.width = `${Math.max(0, this.hp)}%`;
       this.hpBar.style.background = teams ? `#${TEAM_MATS[myTeam].color.getHexString()}` : '';
     }
@@ -399,6 +419,6 @@
 
   FPS.MODES = MODES;
   FPS.RULES = RULES;
-  FPS.MATCH_WEAPONS = ['ar15', 'sniper', 'rail'];   // Supernova und Ragnarök sind zu groß fürs Match – gesperrt
+  FPS.MATCH_WEAPONS = Object.keys(FPS.CONFIG.weapons);   // alle Waffen frei; Gun Game gibt die Waffe ohnehin vor
   FPS.Match = Match;
 })();

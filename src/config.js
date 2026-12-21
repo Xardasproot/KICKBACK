@@ -98,7 +98,7 @@ FPS.CONFIG = {
   // Killstreak: nach so vielen Abschüssen lässt sich mit G das Gunship rufen.
   gunship: {
     kills: 10,             // benötigte Abschüsse (Abschüsse aus dem Gunship zählen nicht)
-    duration: 40,          // Sekunden in der Luft
+    duration: 15,          // Sekunden in der Luft
     altitude: 80,          // Flughöhe in Metern
     orbitRadius: 60,       // Radius des Kreisflugs
     orbitSpeed: 0.09,      // rad/s

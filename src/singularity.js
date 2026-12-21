@@ -215,7 +215,7 @@
         points += target.release(velocity);
         count++;
       }
-      const rest = ctx.targets.blast(pos, this.dir, { radius, launchSpeed: b.launchSpeed * k, launchLift: b.launchLift }, null);
+      const rest = ctx.blast(pos, this.dir, { radius, launchSpeed: b.launchSpeed * k, launchLift: b.launchLift }, null);
       points += rest.points;
       count += rest.count;
       if (count) {

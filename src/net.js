@@ -102,7 +102,7 @@
     /** Treffbare Teile der Mitspieler (ohne Namensschild: Sprites brauchen beim Raycast eine Kamera). */
     hittables() {
       const list = [];
-      for (const remote of this.remotes.values()) remote.group.traverse((o) => { if (o.isMesh) list.push(o); });
+      for (const remote of this.remotes.values()) remote.group.traverse((o) => { if (o.isMesh && !o.userData.xray) list.push(o); });   // Wallhack-Silhouette ist kein Ziel
       return list;
     }
 

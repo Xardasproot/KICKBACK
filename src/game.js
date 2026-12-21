@@ -67,8 +67,13 @@
   let smokeTimer = 0;
   let freeze = 0;          // verbleibender Hitstop in Sekunden
   const explosions = new FPS.Explosions(scene, { debris, smoke, decals });
+  // Druckwellen von Supernova und Ragnarök: Ziele fliegen weg, Mitspieler im Radius sterben.
+  const superBlast = (point, dir, cfg, direct) => {
+    match.blast(point, cfg, 250);
+    return targets.blast(point, dir, cfg, direct);
+  };
   const singularities = new FPS.Singularities({
-    scene, targets, world, debris, smoke, decals, explosions, sound, hud, rig, player, camera,
+    scene, targets, blast: superBlast, world, debris, smoke, decals, explosions, sound, hud, rig, player, camera,
     solids: () => world.solids.concat(targets.hittables()),
     freeze: (seconds) => { freeze = Math.max(freeze, seconds); }
   });
@@ -95,7 +100,7 @@
   }
 
   const orbital = new FPS.Orbital({
-    scene, targets, world, debris, smoke, decals, explosions, sound, hud, rig, player, camera,
+    scene, targets, blast: superBlast, world, debris, smoke, decals, explosions, sound, hud, rig, player, camera,
     solids: () => world.solids.concat(targets.hittables()),
     groundSolids: () => world.solids,
     freeze: (seconds) => { freeze = Math.max(freeze, seconds); },

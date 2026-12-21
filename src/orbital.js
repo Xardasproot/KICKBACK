@@ -261,7 +261,7 @@
     hit(radius, label = 'ORBITAL LANCE', power = this.cfg) {
       const ctx = this.ctx;
       const at = this.point.clone().setY(this.point.y + 1);
-      const { count, points } = ctx.targets.blast(at, DOWN, { radius, launchSpeed: power.launchSpeed, launchLift: power.launchLift }, null);
+      const { count, points } = ctx.blast(at, DOWN, { radius, launchSpeed: power.launchSpeed, launchLift: power.launchLift }, null);
       if (count) {
         ctx.hud.registerHit({ points, killed: true, head: true, kills: count, label: ` ${count}× ${label}` });
         ctx.sound.hit(false);
@@ -425,7 +425,7 @@
         const at = meteor.target.clone();
         ctx.explosions.spawn(at, UP, { radius: this.cfg.meteorRadius, shockwaveTime: 0.6, debris: 70 });
         ctx.decals.spawn(at.clone().setY(at.y + 0.01), UP, rand(3, 4.5));
-        const { count, points } = ctx.targets.blast(at.clone().setY(at.y + 1), DOWN,
+        const { count, points } = ctx.blast(at.clone().setY(at.y + 1), DOWN,
           { radius: this.cfg.meteorRadius, launchSpeed: 28, launchLift: 20 }, null);
         if (count) {
           ctx.hud.registerHit({ points, killed: true, head: true, kills: count, label: ` ${count}× METEOR` });

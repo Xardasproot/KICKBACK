@@ -10,7 +10,7 @@ Locally: double-click `index.html`. No build, no install. Three.js (CDN) needs a
 
 One player clicks **CREATE ROOM** and shares the 5-character code, the others enter it and click **JOIN**. Everyone lands in the **lobby**: player list, game mode (the host picks) and **START MATCH** (host only). **FREE ROAM** just runs around without a match. Browsers connect directly (WebRTC via PeerJS); the host relays everything.
 
-Game modes (100 HP; AR-15, Sniper and Rail-Cannon – Supernova and Ragnarök are locked during a match):
+Game modes (100 HP; all weapons allowed – Supernova and Ragnarök blasts kill everyone in range):
 - **Deathmatch** – free for all, first to 10 kills wins.
 - **King of the Hill** – stand in the glowing ring (OUTPOST: on top of the hill) to score, first to 60 seconds wins.
 - **Team Deathmatch** – Red vs Blue (the host shuffles the teams), first team to 15 kills wins, no friendly fire.
@@ -18,7 +18,9 @@ Game modes (100 HP; AR-15, Sniper and Rail-Cannon – Supernova and Ragnarök ar
 
 Party rules (host ticks them in the lobby): **Big heads**, **Low gravity**, **Instagib**, **Short match** (half the score limit). At the end the winner and the final ranking are shown. Players who join while a match is running jump straight in.
 
-You see other players' tracers and hear their shots. Rail-Cannon explosions and the slam hurt other players and launch them through the air – the launching works in free roam too. An announcer calls FIRST BLOOD, DOUBLE/TRIPLE/MULTI KILL, RAMPAGE and UNSTOPPABLE. Killed players burst into cubes, a scoreboard sits top right, and after a respawn you are protected for 2 seconds. Press **T** to honk: your figure spins and everyone hears it. Other players' figures show their weapon and crouch, and when you die the camera shows who killed you for 2 seconds. In a match, player kills count double towards the gunship (5 kills) – and its shells hit other players. A red arrow at the crosshair shows where hits come from, the kill feed keeps the last 4 kills, and medipacks (+50 HP, back after 20 s) wait behind cover walls.
+You see other players' tracers and hear their shots. Rail-Cannon explosions and the slam hurt other players and launch them through the air – the launching works in free roam too. An announcer calls FIRST BLOOD, DOUBLE/TRIPLE/MULTI KILL, RAMPAGE and UNSTOPPABLE. Killed players burst into cubes, a scoreboard sits top right, and after a respawn you are protected for 2 seconds. Press **T** to honk: your figure spins and everyone hears it. Other players' figures show their weapon and crouch, and when you die the camera shows who killed you for 2 seconds. In a match, player kills count double towards the gunship (5 kills) – and its shells hit other players. A red arrow at the crosshair shows where hits come from, the kill feed keeps the last 4 kills, and medipacks (+50 HP, back after 20 s) wait behind cover walls. Every 3 kills without dying trigger **WALLHACK**: for 8 seconds enemies show up red through walls.
+
+Maps: **OUTPOST** (desert, hill, mines), **RUSH** (speed map: wallrun alleys, launch pads that shoot you through the alleys, walkways at 6 m, plateau in the middle) and **TEST PLACE**.
 
 The shooter reports the hit, the victim takes the damage and reports the kill; the host decides the winner. Everyone then returns to the lobby. Code: `src/net.js`, `src/match.js`.
 
@@ -51,7 +53,7 @@ The shooter reports the hit, the victim takes the damage and reports the kill; t
 | `src/audio.js` | Synthesized sounds (Web Audio) |
 | `src/input.js` | Keyboard, mouse, pointer lock |
 | `src/world.js` | Building blocks (floor, walls, crates, huts, jump pads), lights, collision boxes, Test Place course |
-| `src/maps.js` | Map pool: OUTPOST and TEST PLACE (spawns, layout, enemy lanes) |
+| `src/maps.js` | Map pool: OUTPOST, RUSH and TEST PLACE (spawns, layout, enemy lanes) |
 | `src/effects.js` | Particles, smoke, tracers, bullet holes, muzzle flash |
 | `src/viewmodels.js` | Weapon models |
 | `src/scope-optic.js` | 3D sniper scope (tube, lenses, mil-dot reticle) |
@@ -143,7 +145,7 @@ While the strike is running, there's no second one. Afterwards the weapon swaps 
 
 ## Gunship killstreak
 
-Below the score, a bar counts your kills. After **10 kills** it says "READY – PRESS G". **G** calls the gunship: the camera circles 80 m above the arena for 40 seconds and the image turns into a thermal camera (enemies glow white-hot, the world is cold and grey, plus image noise, scanlines and telemetry). The mouse moves the aim point, which stays fixed on the ground despite the circling flight.
+Below the score, a bar counts your kills. After **10 kills** it says "READY – PRESS G". **G** calls the gunship: the camera circles 80 m above the arena for 15 seconds and the image turns into a thermal camera (enemies glow white-hot, the world is cold and grey, plus image noise, scanlines and telemetry). The mouse moves the aim point, which stays fixed on the ground despite the circling flight.
 
 | Key | Function |
 |---|---|

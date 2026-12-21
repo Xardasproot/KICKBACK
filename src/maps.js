@@ -240,6 +240,32 @@
     w.addScenery([0xc9a27a, 0xb88d66]);
   }
 
+  /**
+   * RUSH: kaum Kulisse, dafür Wallrun-Gassen (5 m breit, Wände 9 m hoch), Laufstege auf 6 m und Startrampen,
+   * die einen quer durch die Gassen schießen. Punktsymmetrisch wie OUTPOST (s = 1 / -1).
+   */
+  function buildRush(w) {
+    const WALL = 9;
+    w.addWalls(0x22283a, 0x35e8ff, 0x1a1f2e);
+    for (const s of [1, -1]) {
+      // Innere Gassen (Nord-Süd) links und rechts vom Zentrum: Wände abwechselnd bei x 14 und 19
+      [[14, -18], [19, -6], [14, 6], [19, 18]].forEach(([x, z]) => w.runWall(s * x, s * z, 0.6, 14, WALL));
+      // Äußere Gassen (Ost-West) vor den Spawns: Wände abwechselnd bei z 31 und 36
+      [[-18, 31], [-6, 36], [6, 31], [18, 36]].forEach(([x, z]) => w.runWall(s * x, s * z, 14, 0.6, WALL));
+      // Laufstege auf 6 m an den Flanken, Sprungpads an beiden Enden werfen einen hinauf
+      w.deck(s * 30, 0, 4, 24, 6);
+      for (const e of [1, -1]) w.pad(s * 30, e * 19, 19, [0, -e * 10]);
+      // Startrampen: schießen einen der Länge nach durch eine Gasse
+      w.pad(s * -38, s * 33.5, 12, [s * 28, 0]);
+      w.pad(s * 16.5, s * -29, 12, [0, s * 28]);
+      // Etwas Deckung zwischen Zentrum und Gassen
+      for (const e of [1, -1]) w.block(e * 8, s * 14, 3, 1, 1.2, 0x2c3b55, 0x35e8ff);
+    }
+    // Zentrum: Plateau auf 3 m (King of the Hill), lässt sich per Sprung erklimmen
+    w.block(0, 0, 8, 8, 3, 0x2c3b55, 0xff4d5e);
+    w.addFloor(0x2a3040, 0x323a4d, 0x1d2129);
+  }
+
   FPS.MAPS = {
     outpost: {
       name: 'OUTPOST',
@@ -249,6 +275,15 @@
       packs: [[-14, 10], [14, -10], [24.5, 12], [-24.5, -12]],   // Medipacks [x, z], hinter den Deckungswänden
       build: buildOutpost,
       targets: {}   // keine Dummys und Zielscheiben: reine PvP-Map
+    },
+    rush: {
+      name: 'RUSH',
+      info: 'Speed map: wallrun alleys, launch pads and high walkways. Barely any cover – keep moving.',
+      spawns: [[0, 41, 0], [0, -41, Math.PI], [41, 0, Math.PI / 2], [-41, 0, -Math.PI / 2]],
+      zone: [0, 0, 3, 3.5],
+      packs: [[-24, 0], [24, 0], [0, 24], [0, -24]],
+      build: buildRush,
+      targets: {}
     },
     test: {
       name: 'TEST PLACE',
