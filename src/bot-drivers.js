@@ -50,6 +50,15 @@
       }
       return best;
     };
+    // Abgeschnittene Felder (z. B. zwischen Sandsäcken) streichen: nur was vom ersten Fahrzeug aus erreichbar ist, zählt
+    const open = [nav.near(world.vehicles[0][1], 0, world.vehicles[0][2])];
+    const seen = new Uint8Array(count);
+    seen[open[0]] = 1;
+    while (open.length) {
+      const list = nav.around(open.pop());
+      for (let i = 0; i < list.length; i += 2) if (!seen[list[i]]) { seen[list[i]] = 1; open.push(list[i]); }
+    }
+    for (let c = 0; c < count; c++) if (!seen[c]) price[c] = Infinity;
     return nav;
   }
 

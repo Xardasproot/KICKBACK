@@ -85,6 +85,7 @@
 
     /** Lobby: Bots stehen bei den Startpunkten herum. */
     park() {
+      if (!this.local) { this.list = []; return; }   // Reste der letzten Bot-Runde nicht ins Online-Spiel mitnehmen
       const { spawns } = FPS.MAPS[this.ctx.net.map];
       this.list.forEach((bot, i) => {
         const [x, z, yaw = 0] = spawns[i % spawns.length];

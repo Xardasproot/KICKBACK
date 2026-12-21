@@ -397,6 +397,7 @@
       const grip = cfg.pivot ? 1 : clamp(v.speed / 5, -1, 1);
       v.yaw = wrap(v.yaw - steer * cfg.turn * grip * dt * (cfg.pivot && v.speed < -0.5 ? -1 : 1));
       const f = v.forward;
+      let touched = false;
       const steps = Math.max(1, Math.ceil(Math.abs(v.speed) * dt / 0.4));
       for (let i = 0; i < steps; i++) {
         const before = v.position.clone();
@@ -404,8 +405,10 @@
         // zu steil
         const rise = world.space.floor(v.position.x + f.x * cfg.length / 2 * Math.sign(v.speed), v.position.z + f.z * cfg.length / 2 * Math.sign(v.speed)) - world.space.floor(before.x, before.z);
         if (rise / (cfg.length / 2) > cfg.climb) { v.position.copy(before); v.speed *= 0.4; break; }
-        if (this.collide(v)) v.speed *= 0.6;
+        touched = this.collide(v);
+        if (touched) v.speed *= 0.6;
       }
+      v.press = touched && Math.abs(throttle) > 0.5 ? (v.press || 0) + dt : 0;   // Panzer drücken auch aus dem Stand Wände ein
       const half = FPS.CONFIG.arena.half - 2;
       v.position.x = clamp(v.position.x, -half, half);
       v.position.z = clamp(v.position.z, -half, half);
@@ -424,7 +427,8 @@
       const fast = Math.abs(v.speed);
       for (const k of [-1, 0, 1]) {
         const c = v.position.clone().addScaledVector(f, k * (cfg.length / 2 - r));
-        if (fast > 1.5) world.breakables.crush(c.x, c.y, c.z, r, cfg.crush && fast > 3 ? 2 : cfg.crush ? 1 : 0);
+        const press = v.press > 0.4;
+        if (fast > 1.5 || press) world.breakables.crush(c.x, c.y, c.z, r + 0.2, cfg.crush && (fast > 3 || press) ? 2 : cfg.crush ? 1 : 0);
         for (const { min, max } of world.space.near(c.x - r, c.z - r, c.x + r, c.z + r)) {
           if (max.y < v.position.y + 0.55 || min.y > v.position.y + 1.7) continue;
           const px = clamp(c.x, min.x, max.x), pz = clamp(c.z, min.z, max.z);

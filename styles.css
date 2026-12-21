@@ -393,7 +393,8 @@ h1 span { color: #ff7a3d; }
 #vehicle b { display: block; height: 100%; width: 100%; background: #3dff7a; }
 #gunmark { position: absolute; left: 0; top: 0; width: 26px; height: 26px; margin: -13px 0 0 -13px; border: 3px solid #ff5a3d; border-radius: 50%; opacity: .85; }
 #gunmark.ready { border-color: #3dff7a; }
-#conquest { position: absolute; left: 50%; top: 92px; transform: translateX(-50%); text-align: center; white-space: nowrap; font-size: 17px; letter-spacing: 2px; }
+#hud:has(#conquest:not(.hidden)) #match-feed { margin-top: 74px; }
+#conquest { position: absolute; left: 50%; top: 64px; transform: translateX(-50%); text-align: center; white-space: nowrap; font-size: 17px; letter-spacing: 2px; }
 #conquest div { display: flex; gap: 6px; align-items: center; justify-content: center; }
 #conquest b { min-width: 118px; font-variant-numeric: tabular-nums; }
 #conquest b:first-child { text-align: right; margin-right: 6px; }
@@ -408,7 +409,7 @@ h1 span { color: #ff7a3d; }
 #deploy span { padding: 9px 14px; font-size: 14px; font-weight: 700; letter-spacing: 1px; background: rgba(10, 16, 28, .75); border: 2px solid #33445f; white-space: nowrap; }
 #deploy span.on { border-color: #ffd32a; color: #ffd32a; }
 #tacmap { position: absolute; left: 22px; bottom: 22px; width: min(200px, 26vmin); height: min(200px, 26vmin); border: 2px solid rgba(255, 255, 255, .35); opacity: .92; }
-#tacmap.big { left: 50%; bottom: 50%; width: 76vmin; height: 76vmin; transform: translate(-50%, 50%); opacity: .96; z-index: 3; }
+#tacmap.full { left: 50%; bottom: 50%; width: 76vmin; height: 76vmin; transform: translate(-50%, 50%); opacity: .96; z-index: 3; }
 #tacmap:not(.hidden) ~ #help { display: none; }
 #chat.ingame { bottom: calc(min(200px, 26vmin) + 40px); }
 #hud.real #streak { display: block; }

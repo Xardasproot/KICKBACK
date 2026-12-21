@@ -34,7 +34,7 @@
             const c = terrain.tintAt(x, z);
             const shade = 0.62 + FPS.util.clamp((terrain.height(x - 2, z - 2) - terrain.height(x + 2, z + 2)) * -0.09, -0.3, 0.35);
             const k = (j * SIZE + i) * 4;
-            for (let q = 0; q < 3; q++) image.data[k + q] = Math.min(255, c[q] * 255 * shade * 1.35);
+            for (let q = 0; q < 3; q++) image.data[k + q] = Math.min(255, Math.pow(c[q], 0.4545) * 255 * shade * 1.15);
             image.data[k + 3] = 255;
           }
         }
@@ -60,7 +60,7 @@
       if (!show || this.timer > 0) return;
       this.timer = 1 / 20;
       if (this.half === undefined) this.paint();
-      this.canvas.classList.toggle('big', this.big);
+      this.canvas.classList.toggle('full', this.big);
       this.draw();
     }
 

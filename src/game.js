@@ -527,6 +527,7 @@
     for (let i = 0; i < 3; i++) debris.spawn(end, vec(rand(-2, 2), rand(1, 4), rand(-2, 2)), rand(0.02, 0.06), 0x8a7a60, rand(0.3, 0.6));
   }
   match.onStart = () => {
+    if (world.breakables.brokenIds.length) loadMap(net.map);   // Häuser und Bäume der letzten Runde wieder aufbauen
     projectiles.clear();
     vehicles.reset();
     tactics.reset();

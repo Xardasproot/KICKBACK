@@ -284,7 +284,7 @@
       }
       prop(new THREE.CylinderGeometry(0.07, 0.1, 9, 6), 0xd5d9e0, 0, y(0, 190 * s) + 4.5, 190 * s);
       prop(new THREE.BoxGeometry(2.6, 1.6, 0.06), team, 1.35, y(0, 190 * s) + 8.1, 190 * s, [0, 0, 0], false);
-      for (const x of [-9, 9]) bags(x * s, 158 * s, 5, true);
+      bags(0, 158 * s, 8, true);   // Mitte: links und rechts fahren die Panzer los
       crates(6 * s, 187 * s);
       crates(-8 * s, 188 * s);
       w.guns.push([34 * s, y(34 * s, 178 * s), 178 * s, s > 0 ? 0 : Math.PI]);
