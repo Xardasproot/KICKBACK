@@ -33,6 +33,25 @@
       b.frequency.setTargetAtTime(pitch * 0.503, t, 0.1);
       filter.frequency.setTargetAtTime(140 + pitch * 4, t, 0.1);
     }
+    /** Regenrauschen als Dauerton, level 0 bis 1. */
+    rain(level) {
+      if (!this.ctx) return;
+      if (!this.shower) {
+        const source = this.ctx.createBufferSource(), filter = this.ctx.createBiquadFilter(), gain = this.ctx.createGain();
+        source.buffer = this.noiseBuffer;
+        source.loop = true;
+        filter.type = 'bandpass'; filter.frequency.value = 2600; filter.Q.value = 0.4;
+        gain.gain.value = 0;
+        source.connect(filter); filter.connect(gain); gain.connect(this.master);
+        source.start();
+        this.shower = gain.gain;
+      }
+      this.shower.setTargetAtTime(level * 0.035, this.ctx.currentTime, 0.4);
+    }
+    /** Geschützdonner hinter dem Horizont. */
+    rumble(delay) {
+      this.noise({ duration: 2.4, gain: 0.16, from: 170, to: 40, delay, attack: 0.05, long: 0.9 });
+    }
     cannon(distance) {
       const g = Math.max(0.05, 1 - distance / 260);
       this.noise({ duration: 0.5, gain: 1.1 * g, from: 500 + 2600 * g, to: 80, wet: 0.5 });

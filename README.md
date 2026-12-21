@@ -127,6 +127,7 @@ Values: `conquest`, `support`, `vehicles` and `projectiles` in `src/config.js`.
 | `src/net.js` | Multiplayer: rooms, connections, other players' figures |
 | `src/match.js` | Game modes: HP, hits on players, scores, King-of-the-Hill zone, bomb, power-ups, awards |
 | `src/gadgets.js` | Kick and grappling hook |
+| `src/weather.js` | Rain and distant gunfire on FRONTLINE |
 | `src/career.js` | Saved career: kills, wins, level and rank |
 | `src/chat.js` | Text chat |
 | `src/hud.js`, `src/menu.js` | User interface |

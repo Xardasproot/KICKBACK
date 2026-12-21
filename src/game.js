@@ -423,6 +423,7 @@
     vehicles.load();
     tacmap.half = undefined;   // Karte neu malen
     bots.park();
+    weather.load(map);
   }
   net.onMap = (id) => menu.pickMap(id, false);   // der Host gibt die Map vor
 
@@ -640,6 +641,7 @@
     aim: () => new THREE.Vector3(0, 0, -1).applyQuaternion(rig.aimQuaternion(player, aim))
   });
   const tacmap = new FPS.TacMap({ world, net, match, player, vehicles, tactics, conquest, camera });
+  const weather = new FPS.Weather({ scene, world, camera, sound });
   const bots = new FPS.Bots({ world, net, match, player, turrets, artillery, projectiles, vehicles, conquest, tactics, sound, camera });
 
   const menu = new FPS.Menu({
@@ -890,6 +892,7 @@
       world.breakables.update(dt, net.session && !net.session.local && net.session.mode === 'host' ? (ids) => net.event({ e: 'broke', a: ids }) : null);
     }
     chat.update();
+    weather.update(dt, playing);
     targets.update(dt, player.position);
     if (weapons.current) net.weapon = weapons.current.cfg.id;   // vor der ersten Waffenwahl gibt es noch keine
     if (!paused) {

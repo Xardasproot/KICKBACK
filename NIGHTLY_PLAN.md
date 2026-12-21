@@ -40,6 +40,7 @@ Haken = eingebaut **und** im Browser geprüft.
 - [x] Grafik: Auflösung, Schatten, FPS-Anzeige
 - [x] Minikarte (dreht sich mit, Norden markiert) und große Karte
 - [x] Punktetabelle, Killfeed
+- [x] Laufbahn: Kills, Siege, Level und Rang bleiben gespeichert
 - [x] Test-Menü mit Cheats (nur allein)
 
 ### D. FRONTLINE als großes Projekt (Battlefield-Stil, ernst)
@@ -53,6 +54,7 @@ Haken = eingebaut **und** im Browser geprüft.
 - [x] Zerstörbare Hauswände und umfallende Bäume
 - [x] Helikopter mit Raketen und Bord-MG, auch von Bots geflogen
 - [x] CONQUEST auf FRONTLINE mit fünf eigenen Flaggen
+- [x] Wetter auf FRONTLINE: Regen, der an Dächern endet, fernes Geschützgrollen
 - [x] Modus BREAKTHROUGH: Rot stürmt Abschnitt für Abschnitt, Blau verteidigt
 
 ### E. Spaß-Inhalte (nicht in den ernsten Modi)
