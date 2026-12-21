@@ -1,0 +1,372 @@
+// Waffenlogik (Magazin, Feuerrate, Nachladen) und Viewmodel-Animation.
+(() => {
+  const { clamp, damp, rand, segment, Spring } = FPS.util;
+
+  class Weapon {
+    constructor(config) {
+      this.cfg = config;
+      this.model = FPS.viewmodels[config.id]();
+      this.ammo = config.magSize;
+      this.reset();
+    }
+
+    reset() {
+      this.cooldown = 0;
+      this.reloading = 0;     // verstrichene Nachladezeit, 0 = nicht am Nachladen
+      this.sinceShot = 10;
+      this.cycling = false;   // Sniper repetiert
+      this.charge = 0;        // Supernova: aufgeladene Sekunden
+      this.charging = false;
+      this.power = 1;         // Stärke des letzten Schusses (0..1)
+      this.bloom = 0;
+      this.heat = 0;
+    }
+  }
+
+  class WeaponSystem {
+    constructor(viewScene, sound, effects) {
+      this.sound = sound;
+      this.fx = effects;       // { flash, casings, smoke }
+      this.onShot = null;
+      this.holder = new THREE.Group();
+      viewScene.add(this.holder);
+
+      this.weapons = {};
+      for (const [id, config] of Object.entries(FPS.CONFIG.weapons)) {
+        const weapon = new Weapon(config);
+        weapon.model.group.visible = false;
+        this.holder.add(weapon.model.group);
+        // Das Absehen liegt im Kameraraum, damit es im Ruhezustand exakt mittig steht.
+        if (weapon.model.optic) this.holder.add(weapon.model.optic.reticle);
+        this.weapons[id] = weapon;
+      }
+
+      // Federn für die übertriebene Rückstoß-Animation.
+      this.kickBack = new Spring(190, 15);
+      this.kickUp = new Spring(170, 13);
+      this.kickRise = new Spring(130, 10);
+      this.kickRoll = new Spring(150, 8);
+      this.kickSide = new Spring(140, 9);
+      this.springs = [this.kickBack, this.kickUp, this.kickRise, this.kickRoll, this.kickSide];
+
+      this.sway = new THREE.Vector2();
+      this.ads = 0;
+      this.equip = 1;
+      this.time = 0;
+      this.current = null;
+    }
+
+    select(id) {
+      const next = this.weapons[id];
+      if (this.current !== next) {
+        if (this.current) {
+          this.cancelCharge();
+          this.current.model.group.visible = false;
+          this.current.model.optic?.hide();
+          this.current.reset();
+        }
+        this.current = next;
+        next.reset();
+        this.springs.forEach((s) => s.reset());
+        this.fx.flash.group.removeFromParent();
+        next.model.muzzle.add(this.fx.flash.group);
+        next.model.group.visible = true;
+        this.equip = 0;
+      }
+      this.ads = 0;
+    }
+
+    get reloadProgress() {
+      const w = this.current;
+      return w.reloading > 0 ? w.reloading / w.cfg.reloadTime : 0;
+    }
+
+    startReload() {
+      const w = this.current;
+      if (w.reloading > 0 || w.ammo >= w.cfg.magSize || w.cycling || w.charging) return;
+      w.reloading = 1e-4;
+      w.heat = 0;
+    }
+
+    /** Aktuelle Streuung in Radiant. */
+    spread(player) {
+      const w = this.current;
+      const s = w.cfg.spread;
+      let value = s.base + (s.ads - s.base) * this.ads;
+      value += w.bloom * (1 - this.ads * 0.5);
+      value += s.move * clamp(player.speed / FPS.CONFIG.player.speed, 0, 1) * (1 - this.ads * 0.7);
+      if (!player.onGround) value += s.air;
+      return value;
+    }
+
+    update(dt, input, player) {
+      const w = this.current;
+      const cfg = w.cfg;
+      w.cooldown = Math.max(w.cooldown - dt, -dt);
+      w.sinceShot += dt;
+      w.bloom = Math.max(0, w.bloom - cfg.spread.recover * dt * (w.sinceShot > 0.1 ? 1 : 0.15));
+      if (w.sinceShot > 0.2) w.heat = Math.max(0, w.heat - dt * 28);
+
+      if (input.pressed.has('KeyR')) this.startReload();
+      if (cfg.autoReloadDelay && w.ammo === 0 && w.sinceShot > cfg.autoReloadDelay) this.startReload();
+
+      if (w.reloading > 0) this.updateReload(dt, w);
+      if (w.cycling) this.updateBolt(dt, w);
+
+      if (cfg.charge) {
+        this.updateCharge(dt, input, player, w);
+        this.animate(dt, input, player);
+        return;
+      }
+
+      const trigger = cfg.auto ? input.fire || input.firePressed : input.firePressed;
+      if (trigger && w.reloading === 0 && w.cooldown <= 0 && !w.cycling && this.equip >= 1) {
+        if (w.ammo > 0) {
+          this.fire(w, player);
+        } else if (input.firePressed) {
+          this.sound.empty();
+          this.startReload();
+        }
+      }
+
+      this.animate(dt, input, player);
+    }
+
+    /** Aufladewaffe (Supernova): Halten lädt auf, Loslassen feuert, zu kurzes Halten bricht ab. */
+    updateCharge(dt, input, player, w) {
+      const c = w.cfg.charge;
+      if (input.firePressed && w.ammo === 0 && w.reloading === 0) {
+        this.sound.empty();
+        this.startReload();
+      }
+      // RAGNARÖK: solange der Orbitalschlag läuft, gibt es keinen zweiten.
+      const busy = this.isBusy ? this.isBusy(w) : false;
+      if (busy && input.firePressed && w.ammo > 0) this.sound.empty();
+      const ready = w.reloading === 0 && w.cooldown <= 0 && this.equip >= 1 && w.ammo > 0 && !busy;
+      if (w.charging) {
+        if (!ready) {
+          this.cancelCharge();
+          return;
+        }
+        w.charge += dt;
+        if (!input.fire || w.charge >= c.time + c.hold) this.releaseCharge(w, player);
+      } else if (ready && input.fire) {
+        w.charging = true;
+        w.charge = 0;
+        if (w.cfg.orbital) this.sound.ragnarokCharge(c.time);
+        else this.sound.novaCharge(c.time);
+      }
+    }
+
+    releaseCharge(w, player) {
+      const c = w.cfg.charge;
+      const amount = Math.min(1, w.charge / c.time);
+      this.cancelCharge();
+      if (amount < c.minimum) {
+        this.sound.novaAbort();
+        w.cooldown = 0.25;
+        return;
+      }
+      w.power = c.minPower + (1 - c.minPower) * ((amount - c.minimum) / (1 - c.minimum));
+      this.fire(w, player);
+    }
+
+    /** Bricht das Aufladen ohne Schuss ab (Menü, Nachladen, Waffenwechsel). */
+    cancelCharge() {
+      const w = this.current;
+      if (!w || !w.charging) return;
+      w.charging = false;
+      w.charge = 0;
+      this.sound.novaChargeStop();
+    }
+
+    /** 0..1: Fortschritt zur vollen Ladung (nur bei Aufladewaffen). */
+    get chargeFraction() {
+      const w = this.current;
+      return w && w.cfg.charge && w.charging ? Math.min(1, w.charge / w.cfg.charge.time) : 0;
+    }
+
+    fire(w, player) {
+      const cfg = w.cfg;
+      w.ammo--;
+      w.cooldown += cfg.fireInterval;
+      w.sinceShot = 0;
+
+      const scale = 1 + w.heat * cfg.recoil.escalation;
+      if (this.onShot) this.onShot(w, scale, w.heat);
+
+      w.heat = Math.min(cfg.recoil.maxHeat, w.heat + 1);
+      w.bloom = Math.min(cfg.spread.max, w.bloom + cfg.spread.perShot);
+
+      const kick = cfg.viewKick;
+      const calm = 1 - this.ads * 0.45;    // beim Zielen etwas gebändigt
+      const grow = 1 + Math.min(scale - 1, 1.2) * 0.5;
+      this.kickBack.kick(kick.back * calm * grow, kick.back * 2.2);
+      this.kickUp.kick(kick.up * calm, kick.up * 3);
+      this.kickRise.kick(kick.rise * calm * grow * rand(0.8, 1.2), kick.rise * 2.4);
+      this.kickRoll.kick(rand(-kick.roll, kick.roll) * calm * grow, kick.roll * 2);
+      this.kickSide.kick(rand(-kick.side, kick.side) * calm * grow, kick.side * 3);
+
+      const flashSize = { ar15: 1.1, sniper: 2.1, rail: 4, nova: 8, ragnarok: 9 }[cfg.id];
+      this.fx.flash.trigger(flashSize, { rail: 0x6fe6ff, nova: 0xc9a8ff, ragnarok: 0xff4a2a }[cfg.id]);
+      this.sound.shot(cfg.id);
+
+      if (cfg.id === 'ar15') this.eject(w, 0xf2b134, 0.018);
+      if (cfg.id === 'sniper') w.cycling = { step: 0 };
+    }
+
+    eject(w, color, size) {
+      const position = this.holder.worldToLocal(w.model.ejectPort.getWorldPosition(new THREE.Vector3()));
+      const velocity = new THREE.Vector3(rand(0.7, 1.3), rand(0.5, 1.1), rand(-0.2, 0.4));
+      this.fx.casings.spawn(position, velocity, size, color, 0.8, 5);
+      this.sound.casing();
+    }
+
+    updateReload(dt, w) {
+      const before = w.reloading / w.cfg.reloadTime;
+      w.reloading += dt;
+      const after = w.reloading / w.cfg.reloadTime;
+      // Jede Waffe kann eigene Geräuschmarken mitbringen.
+      const cues = w.model.reloadCues || [[0.18, 'magOut'], [0.66, 'magIn'], [0.84, 'charge']];
+      for (const [mark, name] of cues) {
+        if (before < mark && after >= mark) this.sound[name]();
+      }
+      if (after >= 1) {
+        w.reloading = 0;
+        w.ammo = w.cfg.magSize;
+      }
+    }
+
+    /** Kammerstängel hoch, zurück, vor, runter. */
+    updateBolt(dt, w) {
+      const t = w.sinceShot;
+      const state = w.cycling;
+      if (state.step === 0 && t > 0.38) { this.sound.boltOpen(); state.step = 1; }
+      if (state.step === 1 && t > 0.62) { this.eject(w, 0xf2b134, 0.032); state.step = 2; }
+      if (state.step === 2 && t > 0.86) { this.sound.boltClose(); state.step = 3; }
+      if (t >= w.cfg.fireInterval - 0.1) w.cycling = false;
+    }
+
+    animate(dt, input, player) {
+      const w = this.current;
+      const model = w.model;
+      this.time += dt;
+      this.equip = Math.min(1, this.equip + dt * 2.8);
+
+      // Zielen; die Sniper verlässt zum Repetieren kurz das Zielfernrohr.
+      const blocked = w.reloading > 0 || (w.cycling && w.sinceShot > w.cfg.boltUnscopeDelay);
+      const target = input.aim && !blocked ? 1 : 0;
+      const rate = dt / w.cfg.adsTime;
+      this.ads += clamp(target - this.ads, -rate, rate);
+      const ads = segment(this.ads, 0, 1);
+      const free = 1 - ads * 0.85;
+
+      this.sway.x = damp(this.sway.x, clamp(-input.dx * 0.0016, -0.08, 0.08), 9, dt);
+      this.sway.y = damp(this.sway.y, clamp(input.dy * 0.0016, -0.08, 0.08), 9, dt);
+
+      const stride = clamp(player.speed / FPS.CONFIG.player.speed, 0, 1) * (player.onGround ? 1 : 0.2) * (1 - (player.slideBlend || 0));
+      const bobX = Math.sin(player.bobPhase) * 0.017 * stride;
+      const bobY = -Math.abs(Math.cos(player.bobPhase)) * 0.017 * stride + Math.sin(this.time * 1.7) * 0.0028;
+      const air = clamp(-player.velocity.y * 0.004, -0.04, 0.04);
+
+      // Schwere Waffen federn träger (tempo < 1).
+      this.springs.forEach((s) => s.update(dt * (w.cfg.viewKick.tempo || 1)));
+
+      // Nachlade- und Repetierbewegung
+      let tilt = 0;
+      let magDrop = 0;
+      let chargePull = 0;
+      if (w.reloading > 0) {
+        const p = w.reloading / w.cfg.reloadTime;
+        tilt = segment(p, 0, 0.18) * (1 - segment(p, 0.82, 1));
+        magDrop = segment(p, 0.18, 0.34) * (1 - segment(p, 0.5, 0.66));
+        chargePull = segment(p, 0.82, 0.87) * (1 - segment(p, 0.9, 0.95));
+      }
+      let boltLift = 0;
+      let boltBack = 0;
+      let boltTilt = 0;
+      if (w.cycling) {
+        const t = w.sinceShot;
+        boltLift = segment(t, 0.36, 0.48) * (1 - segment(t, 0.96, 1.08));
+        boltBack = segment(t, 0.5, 0.64) * (1 - segment(t, 0.82, 0.93));
+        boltTilt = segment(t, 0.28, 0.5) * (1 - segment(t, 0.95, 1.2));
+      }
+
+      // Waffen mit eigener Mechanik (Rail-Cannon) animieren ihre Teile selbst.
+      if (model.animate) {
+        const reload = w.reloading > 0 ? w.reloading / w.cfg.reloadTime : 0;
+        model.animate({ reload, ammo: w.ammo, sinceShot: w.sinceShot, time: this.time, charge: this.chargeFraction, ads: this.ads });
+        // Aufladen: die ganze Kanone vibriert.
+        const charging = segment(reload, 0.76, 0.96) * (reload < 0.97 ? 1 : 0);
+        this.kickSide.x += Math.sin(this.time * 90) * 0.004 * charging;
+        // Beim Aufladen der Supernova rüttelt die ganze Waffe.
+        const rattle = this.chargeFraction;
+        this.kickSide.x += Math.sin(this.time * 83) * 0.0035 * rattle * rattle;
+        this.kickUp.x += Math.cos(this.time * 71) * 0.0025 * rattle * rattle;
+      } else {
+        model.parts.magazine.position.y = -magDrop * 0.3;
+      }
+      if (model.parts.charge) model.parts.charge.position.z = 0.085 + chargePull * 0.06;
+      if (model.parts.bolt) {
+        model.parts.bolt.rotation.z = boltLift * 1.0;
+        model.parts.bolt.position.z = 0.05 + boltBack * 0.11 + chargePull * 0.11;
+      }
+
+      // Optik: Beim Zielen kommt nur ein Teil des Rückstoßes am Auge an.
+      const optic = model.optic;
+      const soft = optic ? w.cfg.viewKick.ads : null;
+      const shift = soft ? 1 - ads * (1 - soft.shift) : free;
+      const back = this.kickBack.x * (soft ? 1 - ads * (1 - soft.back) : 1 - ads * 0.35);
+      const rise = this.kickRise.x * (soft ? 1 - ads * (1 - soft.rise) : 1);
+
+      // Atem-Bewegung des Gehäuses; die Zielrichtung selbst atmet in der Kamera.
+      const breathing = w.cfg.breath ? ads : 0;
+      const breathX = Math.sin(this.time * 1.15) * 0.0011 * breathing;
+      const breathY = Math.sin(this.time * 1.9) * 0.0014 * breathing;
+
+      const group = model.group;
+      group.position.copy(model.hip).lerp(model.ads, ads);
+      if (optic) {
+        // Schmale Fenster: Optik etwas weiter weg, damit sie ganz ins Bild passt.
+        const narrow = Math.min(1, window.innerWidth / Math.max(1, window.innerHeight) / 1.15);
+        group.position.z -= (-model.ads.z - optic.eyeZ) * (1 / narrow - 1) * ads;
+      }
+      // Beim Wallrunning schiebt es die Waffe von der Wand weg und kippt sie mit der Kamera.
+      // Im Slide hängt die Waffe tiefer und kippt nach innen.
+      const lean = (player.wallTilt || 0) + (player.slideBlend || 0) * 0.32;
+      group.position.x -= lean * 0.2 * free;
+      group.position.y -= (player.slideBlend || 0) * 0.035 * free;
+      const eye = group.position.clone();   // Ruhelage ohne Wippen und Rückstoß
+      group.position.x += (bobX + this.sway.x * 0.5) * free + breathX + this.kickSide.x * shift;
+      group.position.y += (bobY + this.sway.y * 0.5 + air) * free + breathY + this.kickUp.x * shift - tilt * 0.07 - (1 - this.equip) * 0.35;
+      group.position.z += soft ? Math.min(back, 0.6 - ads * 0.54) : back;
+      group.rotation.set(
+        rise + this.sway.y * free - tilt * 0.35 - (1 - this.equip) * 0.9 + boltTilt * 0.1,
+        this.sway.x * 1.4 * free + this.kickSide.x * 1.5 * shift + tilt * 0.35,
+        this.kickRoll.x * (soft ? shift : 1) + this.sway.x * free + lean * 0.9 * free + tilt * 0.6 - boltTilt * 0.28 - Math.sin(player.bobPhase) * 0.012 * stride * free
+      );
+
+      if (optic) {
+        // Der Hochschlag dreht beim Zielen um das Okular, sonst träfe das Rohr das Auge.
+        const pivot = new THREE.Vector3(0, -model.ads.y, optic.eyeZ);
+        const turned = pivot.clone().applyEuler(group.rotation);
+        group.position.addScaledVector(pivot.clone().sub(turned), ads);
+
+        optic.update(ads);
+        const height = -model.ads.y;
+        optic.reticle.position.set(
+          eye.x + this.kickSide.x * shift,
+          eye.y + height + this.kickUp.x * shift + rise * 0.02,
+          eye.z + optic.eyeZ + Math.min(back, 0.06)
+        );
+        optic.reticle.rotation.z = this.kickRoll.x * shift;
+      }
+    }
+
+    get scoped() {
+      return this.current.cfg.id === 'sniper' && this.ads > 0.92;
+    }
+  }
+
+  FPS.WeaponSystem = WeaponSystem;
+})();

@@ -1,0 +1,133 @@
+// Kamera-Rückstoß, Screen-Shake und FOV-Punch.
+(() => {
+  const { clamp, damp, rand, noise, Spring } = FPS.util;
+  const MAX_PITCH = 1.54;
+
+  class CameraRig {
+    constructor(camera) {
+      this.camera = camera;
+      this.camera.rotation.order = 'YXZ';
+      this.roll = new Spring(130, 9);
+      this.dip = new Spring(160, 16);   // Einsacken beim Landen
+      this.time = 0;
+      this.breathAmount = 0;              // Atembewegung beim Zielen (Radiant)
+      this.breath = { x: 0, y: 0 };
+      this.reset();
+    }
+
+    reset() {
+      // pending: noch nicht sichtbarer Kick; off: federt von selbst zurück.
+      this.pendingPitch = this.pendingYaw = 0;
+      this.offPitch = this.offYaw = 0;
+      this.trauma = 0;
+      this.fovKick = 0;
+      this.sinceShot = 10;
+      this.permanent = 0;
+      this.recover = 6;
+      this.fovRecover = 13;
+      this.roll.reset();
+      this.dip.reset();
+    }
+
+    addShot(recoil, scale, heat) {
+      const side = rand(-1, 1) + Math.sin(heat * 0.8) * 0.8;  // chaotisches Schlingern
+      this.pendingPitch += recoil.pitch * scale * rand(0.85, 1.2);
+      this.pendingYaw += recoil.yaw * scale * side;
+      this.permanent = recoil.permanent;
+      this.recover = recoil.recover;
+      this.addShake(recoil.shake);
+      this.fovKick = Math.min(Math.max(18, recoil.fovKick), this.fovKick + recoil.fovKick);
+      this.fovRecover = recoil.fovRecover || 13;
+      this.roll.kick((Math.random() < 0.5 ? -1 : 1) * recoil.roll * rand(0.6, 1.3), Math.max(0.14, recoil.roll * 1.3));
+      this.sinceShot = 0;
+    }
+
+    addShake(amount) {
+      this.trauma = Math.min(Math.max(1.4, amount), this.trauma + amount);
+    }
+
+    /** Mausbewegung. Gegensteuern baut zuerst den zurückfedernden Kick ab. */
+    look(player, dx, dy, sensitivity) {
+      let yaw = -dx * sensitivity;
+      let pitch = -dy * sensitivity;
+      if (pitch < 0 && this.offPitch > 0) {
+        const used = Math.min(this.offPitch, -pitch);
+        this.offPitch -= used;
+        pitch += used;
+      }
+      if (yaw * this.offYaw < 0) {
+        const used = Math.sign(yaw) * Math.min(Math.abs(yaw), Math.abs(this.offYaw));
+        this.offYaw += used;
+        yaw -= used;
+      }
+      player.yaw += yaw;
+      player.pitch = clamp(player.pitch + pitch, -MAX_PITCH, MAX_PITCH);
+    }
+
+    update(dt, player) {
+      this.time += dt;
+      this.sinceShot += dt;
+
+      const share = 1 - Math.exp(-30 * dt);
+      const pitch = this.pendingPitch * share;
+      const yaw = this.pendingYaw * share;
+      this.pendingPitch -= pitch;
+      this.pendingYaw -= yaw;
+
+      player.pitch = clamp(player.pitch + pitch * this.permanent, -MAX_PITCH, MAX_PITCH);
+      player.yaw += yaw * this.permanent;
+      this.offPitch += pitch * (1 - this.permanent);
+      this.offYaw += yaw * (1 - this.permanent);
+      this.offPitch = Math.min(this.offPitch, MAX_PITCH - player.pitch);
+
+      if (this.sinceShot > 0.13) {
+        this.offPitch = damp(this.offPitch, 0, this.recover, dt);
+        this.offYaw = damp(this.offYaw, 0, this.recover, dt);
+      }
+
+      this.trauma = Math.max(0, this.trauma - dt * 3);
+      this.fovKick = damp(this.fovKick, 0, this.fovRecover, dt);
+      this.roll.update(dt);
+      this.dip.update(dt);
+
+      // Langsame Achterschleife wie beim Ein- und Ausatmen.
+      this.breath.x = Math.sin(this.time * 0.85) * this.breathAmount;
+      this.breath.y = Math.sin(this.time * 1.7) * this.breathAmount * 0.7;
+    }
+
+    /** Blickrichtung der Waffe (ohne Shake). */
+    aimQuaternion(player, out) {
+      const euler = new THREE.Euler(
+        clamp(player.pitch + this.offPitch, -MAX_PITCH, MAX_PITCH) + this.breath.y,
+        player.yaw + this.offYaw + this.breath.x, 0, 'YXZ'
+      );
+      return out.setFromEuler(euler);
+    }
+
+    apply(player, fov) {
+      this.lastFov = fov;
+      const shake = this.trauma * this.trauma;
+      const t = this.time * 23;
+      const sx = noise(t) * shake;
+      const sy = noise(t + 37) * shake;
+      const sr = noise(t + 71) * shake;
+
+      const camera = this.camera;
+      camera.position.set(
+        player.position.x + sx * 0.07,
+        player.position.y + player.eye + sy * 0.07 + this.dip.x,
+        player.position.z
+      );
+      camera.rotation.set(
+        clamp(player.pitch + this.offPitch, -MAX_PITCH, MAX_PITCH) + this.breath.y + sy * 0.035,
+        player.yaw + this.offYaw + this.breath.x + sx * 0.035,
+        this.roll.x + sr * 0.07 + player.tumble + player.roll
+      );
+      const kickScale = Math.min(1, fov / FPS.CONFIG.camera.fov + 0.12);
+      camera.fov = fov + this.fovKick * kickScale;
+      camera.updateProjectionMatrix();
+    }
+  }
+
+  FPS.CameraRig = CameraRig;
+})();

@@ -1,0 +1,541 @@
+// Sämtliche Sounds werden zur Laufzeit mit der Web-Audio-API synthetisiert.
+(() => {
+  class Sound {
+    constructor() {
+      this.ctx = null;
+    }
+
+    /** Muss aus einer Nutzeraktion heraus aufgerufen werden. */
+    unlock() {
+      if (this.ctx) {
+        this.ctx.resume();
+        return;
+      }
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return;
+      const ctx = new AudioContext();
+      this.ctx = ctx;
+
+      const compressor = ctx.createDynamicsCompressor();
+      compressor.threshold.value = -14;
+      compressor.ratio.value = 6;
+      compressor.connect(ctx.destination);
+      this.master = ctx.createGain();
+      this.master.gain.value = 0.55;
+      this.master.connect(compressor);
+
+      this.noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+      const data = this.noiseBuffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+
+      // Künstlicher Hall für den Nachklang der Schüsse.
+      const impulse = ctx.createBuffer(2, ctx.sampleRate * 1.6, ctx.sampleRate);
+      for (let c = 0; c < 2; c++) {
+        const channel = impulse.getChannelData(c);
+        for (let i = 0; i < channel.length; i++) {
+          channel[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / channel.length, 3);
+        }
+      }
+      this.reverb = ctx.createConvolver();
+      this.reverb.buffer = impulse;
+      this.reverb.connect(this.master);
+
+      // Zweiter, sehr langer Hall für die Rail-Cannon.
+      const hallImpulse = ctx.createBuffer(2, ctx.sampleRate * 4, ctx.sampleRate);
+      for (let c = 0; c < 2; c++) {
+        const channel = hallImpulse.getChannelData(c);
+        for (let i = 0; i < channel.length; i++) {
+          channel[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / channel.length, 2.4);
+        }
+      }
+      this.hall = ctx.createConvolver();
+      this.hall.buffer = hallImpulse;
+      this.hall.connect(this.master);
+
+      // Verzerrer für den übersteuerten Knall.
+      this.distortion = ctx.createWaveShaper();
+      const curve = new Float32Array(1024);
+      for (let i = 0; i < curve.length; i++) curve[i] = Math.tanh(((i / (curve.length - 1)) * 2 - 1) * 6);
+      this.distortion.curve = curve;
+      const trim = ctx.createGain();
+      trim.gain.value = 0.6;
+      this.distortion.connect(trim);
+      trim.connect(this.master);
+    }
+
+    envelope(gain, duration, delay, { wet = 0, long = 0, drive = false, attack = 0.004 } = {}) {
+      const ctx = this.ctx;
+      const node = ctx.createGain();
+      const t = ctx.currentTime + delay;
+      node.gain.setValueAtTime(0.0001, t);
+      node.gain.exponentialRampToValueAtTime(gain, t + attack);
+      node.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+      node.connect(drive ? this.distortion : this.master);
+      for (const [amount, target] of [[wet, this.reverb], [long, this.hall]]) {
+        if (amount <= 0) continue;
+        const send = ctx.createGain();
+        send.gain.value = amount;
+        node.connect(send);
+        send.connect(target);
+      }
+      return { node, t };
+    }
+
+    noise({ duration, gain, type = 'lowpass', from, to = from, delay = 0, ...routing }) {
+      if (!this.ctx) return;
+      const { node, t } = this.envelope(gain, duration, delay, routing);
+      const source = this.ctx.createBufferSource();
+      source.buffer = this.noiseBuffer;
+      source.playbackRate.value = 0.9 + Math.random() * 0.2;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = type;
+      filter.frequency.setValueAtTime(from, t);
+      filter.frequency.exponentialRampToValueAtTime(to, t + duration);
+      source.connect(filter);
+      filter.connect(node);
+      source.start(t, Math.random());
+      source.stop(t + duration + 0.05);
+    }
+
+    tone({ wave = 'sine', from, to = from, duration, gain, delay = 0, ...routing }) {
+      if (!this.ctx) return;
+      const { node, t } = this.envelope(gain, duration, delay, routing);
+      const osc = this.ctx.createOscillator();
+      osc.type = wave;
+      osc.frequency.setValueAtTime(from, t);
+      osc.frequency.exponentialRampToValueAtTime(to, t + duration);
+      osc.connect(node);
+      osc.start(t);
+      osc.stop(t + duration + 0.05);
+    }
+
+    /** Erderschütternder Bass, verzerrter Knall, metallisches Scheppern, langer Nachhall. */
+    railShot() {
+      // Bass
+      this.tone({ from: 85, to: 19, duration: 2.2, gain: 1.8, long: 0.7 });
+      this.tone({ wave: 'triangle', from: 55, to: 24, duration: 1.4, gain: 1.3 });
+      // Verzerrter Knall
+      this.noise({ duration: 0.35, gain: 1.0, from: 6000, to: 700, drive: true, long: 0.5 });
+      this.tone({ wave: 'sawtooth', from: 240, to: 35, duration: 0.45, gain: 0.7, drive: true });
+      this.noise({ duration: 1.6, gain: 1.1, from: 1500, to: 70, long: 1 });
+      // Metallisches Scheppern aus unharmonischen Teiltönen
+      [523, 811, 1247, 1873, 2641].forEach((freq, i) => {
+        this.tone({ wave: i % 2 ? 'square' : 'triangle', from: freq, to: freq * 0.96, duration: 1.1 - i * 0.14, gain: 0.14, delay: 0.015 * i, long: 0.6 });
+      });
+      for (let i = 0; i < 6; i++) {
+        this.noise({ duration: 0.06, gain: 0.35 - i * 0.045, type: 'bandpass', from: 2800 - i * 250, delay: 0.14 + i * 0.075 + Math.random() * 0.03, long: 0.3 });
+      }
+    }
+
+    /** Detonation am Einschlag; weiter entfernt leiser und dumpfer. */
+    explosion(distance) {
+      const near = 1 / (1 + distance / 30);
+      const delay = Math.min(0.25, distance / 340);
+      this.noise({ duration: 1.8, gain: 1.4 * near, from: 500 + 2000 * near, to: 50, delay, long: 0.8 });
+      this.tone({ from: 110, to: 22, duration: 1.1, gain: 1.4 * near, delay });
+      this.noise({ duration: 0.2, gain: 0.8 * near, from: 4000, to: 600, delay, drive: true });
+      for (let i = 0; i < 7; i++) {
+        this.noise({ duration: 0.08, gain: 0.25 * near, type: 'bandpass', from: 500 + Math.random() * 1800, delay: delay + 0.25 + i * 0.09 + Math.random() * 0.05, wet: 0.3 });
+      }
+    }
+
+    // ---------- Supernova ----------
+    /** Anschwellendes Heulen beim Aufladen; lässt sich mit novaChargeStop() abwürgen. */
+    novaCharge(duration) {
+      if (!this.ctx) return;
+      this.novaChargeStop(0.02);
+      const ctx = this.ctx;
+      const t = ctx.currentTime;
+      const swell = ctx.createGain();
+      swell.gain.setValueAtTime(0.0001, t);
+      swell.gain.exponentialRampToValueAtTime(0.55, t + duration * 0.95);
+      const gate = ctx.createGain();
+      swell.connect(gate);
+      gate.connect(this.master);
+      const reverb = ctx.createGain();
+      reverb.gain.value = 0.35;
+      swell.connect(reverb);
+      reverb.connect(this.hall);
+      const oscillators = [['sawtooth', 40, 760], ['sine', 80, 1900], ['triangle', 28, 340], ['square', 160, 3200]].map(([type, from, to], i) => {
+        const osc = ctx.createOscillator();
+        osc.type = type;
+        osc.frequency.setValueAtTime(from, t);
+        osc.frequency.exponentialRampToValueAtTime(to, t + duration);
+        const level = ctx.createGain();
+        level.gain.value = [0.5, 0.45, 0.7, 0.07][i];
+        osc.connect(level);
+        level.connect(swell);
+        osc.start(t);
+        return osc;
+      });
+      this.chargeVoice = { gate, oscillators };
+    }
+
+    // ---------- RAGNARÖK ----------
+    /** Zielerfassung: tiefes Dröhnen plus ein Piepen, das immer schneller wird. Stoppt mit novaChargeStop(). */
+    ragnarokCharge(duration) {
+      if (!this.ctx) return;
+      this.novaChargeStop(0.02);
+      const ctx = this.ctx;
+      const t = ctx.currentTime;
+      const gate = ctx.createGain();
+      gate.connect(this.master);
+      const send = ctx.createGain();
+      send.gain.value = 0.3;
+      gate.connect(send);
+      send.connect(this.hall);
+      const oscillators = [];
+      const osc = (type, from, to, level, into = gate) => {
+        const o = ctx.createOscillator();
+        o.type = type;
+        o.frequency.setValueAtTime(from, t);
+        o.frequency.exponentialRampToValueAtTime(to, t + duration);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(level, t + duration * 0.9);
+        o.connect(g);
+        g.connect(into);
+        o.start(t);
+        oscillators.push(o);
+        return o;
+      };
+      osc('sawtooth', 32, 64, 0.5);
+      osc('triangle', 48, 190, 0.5);
+      osc('sine', 300, 2400, 0.12);
+      // Piepen: Träger wird von einem Rechteck-LFO ein- und ausgeschaltet, der LFO wird schneller.
+      const beep = ctx.createGain();
+      beep.gain.value = 0;
+      beep.connect(gate);
+      const carrier = ctx.createOscillator();
+      carrier.type = 'square';
+      carrier.frequency.value = 1480;
+      const carrierLevel = ctx.createGain();
+      carrierLevel.gain.value = 0.09;
+      carrier.connect(carrierLevel);
+      carrierLevel.connect(beep);
+      carrier.start(t);
+      oscillators.push(carrier);
+      const lfo = ctx.createOscillator();
+      lfo.type = 'square';
+      lfo.frequency.setValueAtTime(3, t);
+      lfo.frequency.exponentialRampToValueAtTime(22, t + duration);
+      lfo.connect(beep.gain);
+      lfo.start(t);
+      oscillators.push(lfo);
+      this.chargeVoice = { gate, oscillators };
+    }
+
+    // ---------- Gunship ----------
+    /** Dauerbrummen der Propeller, solange man im Gunship sitzt. */
+    gunshipDrone(on) {
+      if (!this.ctx) return;
+      const ctx = this.ctx;
+      const t = ctx.currentTime;
+      if (this.drone) {
+        const old = this.drone;
+        this.drone = null;
+        old.gate.gain.setValueAtTime(old.gate.gain.value, t);
+        old.gate.gain.linearRampToValueAtTime(0, t + 0.6);
+        old.sources.forEach((s) => s.stop(t + 0.7));
+      }
+      if (!on) return;
+      const gate = ctx.createGain();
+      gate.gain.setValueAtTime(0, t);
+      gate.gain.linearRampToValueAtTime(1, t + 1);
+      gate.connect(this.master);
+      const sources = [];
+      // Propeller: Brummen mit leichtem Schwebeton, dazu gefiltertes Rauschen
+      [[62, 'sawtooth', 0.12], [63.5, 'sawtooth', 0.1], [124, 'triangle', 0.06]].forEach(([freq, type, level]) => {
+        const osc = ctx.createOscillator();
+        osc.type = type;
+        osc.frequency.value = freq;
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 380;
+        const g = ctx.createGain();
+        g.gain.value = level;
+        osc.connect(filter);
+        filter.connect(g);
+        g.connect(gate);
+        osc.start(t);
+        sources.push(osc);
+      });
+      const noise = ctx.createBufferSource();
+      noise.buffer = this.noiseBuffer;
+      noise.loop = true;
+      const band = ctx.createBiquadFilter();
+      band.type = 'bandpass';
+      band.frequency.value = 260;
+      const level = ctx.createGain();
+      level.gain.value = 0.22;
+      // Pulsieren der Rotorblätter
+      const lfo = ctx.createOscillator();
+      lfo.frequency.value = 9;
+      const depth = ctx.createGain();
+      depth.gain.value = 0.1;
+      lfo.connect(depth);
+      depth.connect(level.gain);
+      noise.connect(band);
+      band.connect(level);
+      level.connect(gate);
+      noise.start(t);
+      lfo.start(t);
+      sources.push(noise, lfo);
+      this.drone = { gate, sources };
+    }
+
+    gunshipEnter() {
+      this.tone({ wave: 'square', from: 880, duration: 0.12, gain: 0.12 });
+      this.tone({ wave: 'square', from: 1320, duration: 0.2, gain: 0.12, delay: 0.14 });
+      this.noise({ duration: 0.9, gain: 0.5, type: 'bandpass', from: 3000, to: 300 });
+    }
+
+    /** Abschüsse der Bordkanonen, aus dem Flugzeug gehört. */
+    gunshipShot(id) {
+      if (id === '25') {
+        this.noise({ duration: 0.06, gain: 0.45, from: 3000, to: 500 });
+        this.tone({ wave: 'triangle', from: 160, to: 60, duration: 0.07, gain: 0.5 });
+      } else if (id === '40') {
+        this.tone({ from: 120, to: 40, duration: 0.35, gain: 1 });
+        this.noise({ duration: 0.25, gain: 0.7, from: 2000, to: 200, wet: 0.3 });
+      } else {
+        this.tone({ from: 70, to: 18, duration: 1.6, gain: 1.8, long: 0.6 });
+        this.noise({ duration: 0.4, gain: 1.1, from: 5000, to: 300, drive: true });
+        this.noise({ duration: 1.4, gain: 0.8, from: 900, to: 60, long: 0.8 });
+      }
+    }
+
+    /** Einschläge tief unten: dumpf und mit Verzögerung. */
+    gunshipImpact(id) {
+      if (id === '25') {
+        this.noise({ duration: 0.12, gain: 0.18, from: 900, to: 200 });
+      } else if (id === '40') {
+        this.noise({ duration: 0.6, gain: 0.5, from: 700, to: 80, wet: 0.4 });
+        this.tone({ from: 70, to: 30, duration: 0.4, gain: 0.5 });
+      } else {
+        this.explosion(35);
+      }
+    }
+
+    /** Killstreak bereit */
+    streakReady() {
+      [660, 880, 1320].forEach((f, i) => this.tone({ wave: 'square', from: f, duration: 0.12, gain: 0.12, delay: i * 0.11 }));
+    }
+
+    /** Abschuss: der Uplink-Strahl jagt in den Himmel. */
+    ragnarokShot() {
+      this.tone({ from: 55, to: 10, duration: 4, gain: 2.6, long: 1 });
+      this.tone({ wave: 'triangle', from: 120, to: 16, duration: 2.4, gain: 1.7, long: 0.6 });
+      this.noise({ duration: 0.55, gain: 1.3, from: 8000, to: 400, drive: true, long: 0.6 });
+      this.tone({ wave: 'sawtooth', from: 300, to: 26, duration: 0.8, gain: 1, drive: true });
+      this.noise({ duration: 2.6, gain: 1.2, from: 1600, to: 50, long: 1 });
+    }
+
+    /** Uplink: Strahl steigt auf, kommt als Pfeifen zurück. */
+    uplink() {
+      this.tone({ wave: 'sawtooth', from: 120, to: 5200, duration: 0.5, gain: 0.35, long: 0.5 });
+      this.tone({ from: 240, to: 8000, duration: 0.5, gain: 0.3 });
+      this.tone({ from: 6000, to: 300, duration: 0.3, gain: 0.25, delay: 0.45 });
+      this.noise({ duration: 0.7, gain: 0.4, type: 'bandpass', from: 400, to: 6000, long: 0.4 });
+    }
+
+    /** Einschlag der Lanze und ihr Dröhnen, solange sie brennt. */
+    orbitalStrike(distance, duration) {
+      const near = 1 / (1 + distance / 70);
+      this.tone({ from: 70, to: 14, duration: 3, gain: 2.4 * near + 0.5, long: 1 });
+      this.noise({ duration: 0.5, gain: 1.4 * near + 0.3, from: 9000, to: 500, drive: true, long: 0.6 });
+      this.noise({ duration: 2.2, gain: 1.6 * near + 0.3, from: 3000, to: 60, long: 1 });
+      // Dauerdröhnen
+      this.tone({ wave: 'sawtooth', from: 46, to: 38, duration, gain: 0.55 * near + 0.2, attack: 0.1, long: 0.4 });
+      this.tone({ wave: 'square', from: 92, to: 70, duration, gain: 0.1 * near + 0.04, attack: 0.1 });
+      this.noise({ duration, gain: 0.9 * near + 0.25, from: 900, to: 300, attack: 0.1, long: 0.5 });
+      this.noise({ duration, gain: 0.25 * near + 0.08, type: 'highpass', from: 4000, to: 2500, attack: 0.2 });
+    }
+
+    meteorStorm(duration) {
+      this.noise({ duration: duration + 1, gain: 0.5, type: 'bandpass', from: 300, to: 1400, attack: 0.6, long: 0.6 });
+    }
+
+    meteorWhistle(distance) {
+      const near = 1 / (1 + distance / 60);
+      this.tone({ from: 2400, to: 260, duration: 0.95, gain: 0.12 * near + 0.04, attack: 0.2 });
+    }
+
+    /** Vor dem Finale: Stille, dann ein schriller, steigender Ton. */
+    finaleWhine() {
+      this.tone({ from: 300, to: 11000, duration: 0.7, gain: 0.3, attack: 0.3 });
+      this.tone({ wave: 'sawtooth', from: 30, to: 90, duration: 0.7, gain: 0.5, attack: 0.5 });
+      this.noise({ duration: 0.7, gain: 0.35, type: 'highpass', from: 500, to: 10000, attack: 0.4 });
+    }
+
+    /** Finale: noch einmal tiefer und länger als die Supernova. */
+    ragnarok(distance) {
+      this.supernova(distance * 0.6);
+      const near = 1 / (1 + distance / 80);
+      this.tone({ from: 48, to: 8, duration: 6.5, gain: 2.4 * near + 0.6, long: 1 });
+      this.tone({ wave: 'sawtooth', from: 180, to: 14, duration: 2.5, gain: 0.9 * near + 0.2, drive: true, long: 0.8 });
+      for (let i = 0; i < 5; i++) {
+        this.noise({ duration: 1.2, gain: 0.6 * near + 0.15, from: 2000, to: 80, delay: 0.5 + i * 0.45, long: 0.8 });
+      }
+    }
+
+    novaChargeStop(fade = 0.15) {
+      const voice = this.chargeVoice;
+      if (!voice || !this.ctx) return;
+      this.chargeVoice = null;
+      const t = this.ctx.currentTime;
+      voice.gate.gain.setValueAtTime(1, t);
+      voice.gate.gain.linearRampToValueAtTime(0, t + fade);
+      voice.oscillators.forEach((osc) => osc.stop(t + fade + 0.05));
+    }
+
+    novaAbort() {
+      this.tone({ wave: 'sawtooth', from: 600, to: 40, duration: 0.4, gain: 0.3 });
+      this.noise({ duration: 0.3, gain: 0.2, type: 'highpass', from: 3000, to: 400 });
+    }
+
+    /** Abschuss: tiefer als alles andere, dazu Scheppern und ein langer Nachhall. */
+    novaShot() {
+      this.tone({ from: 60, to: 12, duration: 3.6, gain: 2.4, long: 0.9 });
+      this.tone({ wave: 'triangle', from: 110, to: 18, duration: 2.2, gain: 1.6, long: 0.6 });
+      this.noise({ duration: 0.5, gain: 1.2, from: 7000, to: 500, drive: true, long: 0.6 });
+      this.tone({ wave: 'sawtooth', from: 320, to: 28, duration: 0.7, gain: 0.9, drive: true });
+      this.noise({ duration: 2.4, gain: 1.2, from: 1800, to: 50, long: 1 });
+      [391, 633, 987, 1511, 2203, 3137].forEach((freq, i) => {
+        this.tone({ wave: i % 2 ? 'square' : 'triangle', from: freq, to: freq * 0.93, duration: 1.5 - i * 0.18, gain: 0.13, delay: 0.02 * i, long: 0.7 });
+      });
+      for (let i = 0; i < 8; i++) {
+        this.noise({ duration: 0.07, gain: 0.35 - i * 0.03, type: 'bandpass', from: 3000 - i * 250, delay: 0.18 + i * 0.09 + Math.random() * 0.04, long: 0.4 });
+      }
+    }
+
+    /** Sog: ein wabernder Bass, ein Heulen, das ins Dunkle fällt. */
+    novaPull(distance, duration) {
+      const near = 1 / (1 + distance / 60);
+      this.tone({ wave: 'sawtooth', from: 52, to: 30, duration: duration + 0.3, gain: 0.7 * near + 0.2, attack: 0.5, long: 0.5 });
+      this.tone({ from: 900, to: 70, duration, gain: 0.35 * near + 0.1, attack: 0.3, long: 0.3 });
+      this.noise({ duration: duration + 0.2, gain: 0.7 * near + 0.15, type: 'bandpass', from: 200, to: 2600, attack: 0.9, long: 0.5 });
+      for (let i = 0; i < 9; i++) {
+        this.noise({ duration: 0.12, gain: 0.18, type: 'bandpass', from: 500 + i * 250, delay: i * (duration / 9), long: 0.2 });
+      }
+    }
+
+    /** Kollaps: kurz hochziehendes Pfeifen, dann Stille vor dem Knall. */
+    novaCollapse() {
+      this.tone({ from: 400, to: 9000, duration: 0.3, gain: 0.35 });
+      this.noise({ duration: 0.3, gain: 0.4, type: 'highpass', from: 800, to: 9000 });
+    }
+
+    /** Die Detonation selbst. */
+    supernova(distance) {
+      const near = 1 / (1 + distance / 70);
+      const delay = Math.min(0.25, distance / 340);
+      this.tone({ from: 75, to: 11, duration: 5, gain: 3 * near + 0.5, delay, long: 1 });
+      this.tone({ wave: 'triangle', from: 140, to: 20, duration: 3, gain: 2 * near + 0.3, delay, long: 0.8 });
+      this.noise({ duration: 4, gain: 2 * near + 0.4, from: 3600, to: 40, delay, long: 1 });
+      this.noise({ duration: 0.45, gain: 1.4 * near + 0.2, from: 9000, to: 500, delay, drive: true, long: 0.6 });
+      this.tone({ wave: 'sawtooth', from: 400, to: 22, duration: 1, gain: 1.1 * near + 0.1, delay, drive: true });
+      // Schwellender Nachbrand und prasselnde Trümmer
+      this.noise({ duration: 2.4, gain: 0.7 * near + 0.15, type: 'bandpass', from: 700, to: 150, delay: delay + 0.4, long: 1 });
+      for (let i = 0; i < 16; i++) {
+        this.noise({ duration: 0.09, gain: 0.3 * near + 0.05, type: 'bandpass', from: 400 + Math.random() * 2400, delay: delay + 0.3 + i * 0.11 + Math.random() * 0.06, wet: 0.3, long: 0.3 });
+      }
+    }
+
+    // ---------- Nachlademechanik der Rail-Cannon ----------
+    heavyUnlock() { this.click(700, 0, 0.6); this.tone({ from: 160, to: 55, duration: 0.25, gain: 0.7 }); this.click(1400, 0.14, 0.4); }
+    hiss() { this.noise({ duration: 0.8, gain: 0.3, type: 'highpass', from: 5000, to: 1800, wet: 0.2, attack: 0.05 }); }
+    coreOut() { this.tone({ wave: 'sawtooth', from: 420, to: 70, duration: 0.5, gain: 0.2 }); this.click(900, 0.05, 0.5); }
+    coreIn() { this.click(500, 0, 0.7); this.tone({ from: 130, to: 50, duration: 0.3, gain: 0.8 }); this.tone({ wave: 'triangle', from: 300, to: 620, duration: 0.3, gain: 0.2, delay: 0.1 }); }
+    heavyLock() { this.click(600, 0, 0.8); this.tone({ from: 180, to: 40, duration: 0.35, gain: 1 }); this.tone({ wave: 'triangle', from: 1180, to: 1120, duration: 0.4, gain: 0.18, wet: 0.3 }); }
+    chargeUp() {
+      this.tone({ wave: 'sawtooth', from: 70, to: 980, duration: 1.05, gain: 0.22, attack: 0.8 });
+      this.tone({ from: 140, to: 1960, duration: 1.05, gain: 0.25, attack: 0.8 });
+    }
+    ready() { this.click(2200, 0, 0.5); this.tone({ wave: 'square', from: 1320, duration: 0.09, gain: 0.14 }); this.tone({ wave: 'square', from: 1760, duration: 0.14, gain: 0.14, delay: 0.09 }); }
+
+    shot(id) {
+      if (id === 'ragnarok') {
+        this.ragnarokShot();
+      } else if (id === 'nova') {
+        this.novaShot();
+      } else if (id === 'rail') {
+        this.railShot();
+      } else if (id === 'sniper') {
+        this.noise({ duration: 0.09, gain: 1.1, type: 'highpass', from: 2200 });
+        this.noise({ duration: 0.75, gain: 1.4, from: 3600, to: 110, wet: 0.9 });
+        this.tone({ from: 130, to: 26, duration: 0.55, gain: 1.4 });
+        this.tone({ wave: 'sawtooth', from: 85, to: 30, duration: 0.25, gain: 0.5, wet: 0.5 });
+      } else {
+        this.noise({ duration: 0.04, gain: 0.6, type: 'highpass', from: 2800 });
+        this.noise({ duration: 0.16, gain: 0.9, from: 5200, to: 420, wet: 0.25 });
+        this.tone({ wave: 'triangle', from: 190, to: 45, duration: 0.11, gain: 0.9 });
+      }
+    }
+
+    click(freq, delay = 0, gain = 0.3) {
+      this.noise({ duration: 0.035, gain, type: 'bandpass', from: freq, delay });
+      this.tone({ wave: 'square', from: freq / 3, to: freq / 5, duration: 0.03, gain: gain * 0.35, delay });
+    }
+
+    magOut() { this.click(1500); this.noise({ duration: 0.14, gain: 0.18, from: 900, delay: 0.03 }); }
+    magIn() { this.click(900, 0, 0.45); this.click(2100, 0.07, 0.3); }
+    charge() { this.click(2400, 0, 0.35); this.click(1300, 0.09, 0.45); }
+    boltOpen() { this.click(2000, 0, 0.35); this.noise({ duration: 0.12, gain: 0.2, type: 'bandpass', from: 1200, to: 700, delay: 0.05 }); }
+    boltClose() { this.noise({ duration: 0.09, gain: 0.2, type: 'bandpass', from: 800, to: 1400 }); this.click(1100, 0.09, 0.5); }
+    casing() { this.tone({ from: 4200 + Math.random() * 900, duration: 0.09, gain: 0.05, delay: 0.32 }); }
+    empty() { this.click(3000, 0, 0.3); }
+
+    hit(head) {
+      this.tone({ wave: 'square', from: head ? 1750 : 1150, to: head ? 1500 : 900, duration: 0.07, gain: 0.16 });
+      if (head) this.tone({ from: 2600, duration: 0.18, gain: 0.14, delay: 0.04 });
+    }
+
+    shatter() {
+      this.noise({ duration: 0.28, gain: 0.55, type: 'bandpass', from: 2600, to: 500, wet: 0.2 });
+      [620, 470, 350].forEach((f, i) => this.tone({ wave: 'triangle', from: f, to: f * 0.7, duration: 0.1, gain: 0.2, delay: 0.04 * i }));
+    }
+
+    clang() {
+      this.tone({ wave: 'triangle', from: 880, to: 840, duration: 0.5, gain: 0.3, wet: 0.3 });
+      this.tone({ from: 1410, to: 1390, duration: 0.35, gain: 0.18 });
+    }
+
+    // Wallrunning: Aufprall an der Wand, Schleifen beim Laufen, Abstoßen.
+    wallGrab() { this.noise({ duration: 0.16, gain: 0.5, from: 900, to: 220 }); this.tone({ from: 150, to: 60, duration: 0.14, gain: 0.5 }); }
+    wallScrape() { this.noise({ duration: 0.12, gain: 0.07, type: 'bandpass', from: 1400 + Math.random() * 600, to: 800 }); }
+    wallJump() { this.noise({ duration: 0.2, gain: 0.35, from: 2400, to: 500 }); this.tone({ from: 220, to: 420, duration: 0.14, gain: 0.3 }); this.click(1300, 0, 0.3); }
+
+    // Movement
+    slideStart(boosted) {
+      this.noise({ duration: 0.28, gain: boosted ? 0.5 : 0.25, from: 2600, to: 700 });
+      if (boosted) this.tone({ from: 140, to: 260, duration: 0.18, gain: 0.25 });
+    }
+    slideLoop(amount) { this.noise({ duration: 0.14, gain: 0.05 + amount * 0.09, type: 'bandpass', from: 900 + amount * 900 + Math.random() * 300, to: 600 }); }
+    dash() {
+      this.noise({ duration: 0.3, gain: 0.55, type: 'bandpass', from: 600, to: 3800 });
+      this.tone({ wave: 'triangle', from: 180, to: 520, duration: 0.16, gain: 0.3 });
+      this.noise({ duration: 0.08, gain: 0.3, from: 5000, to: 1500 });
+    }
+    doubleJump() { this.noise({ duration: 0.18, gain: 0.3, from: 900, to: 2600 }); this.tone({ wave: 'triangle', from: 300, to: 620, duration: 0.12, gain: 0.18 }); }
+    slamStart() { this.noise({ duration: 0.35, gain: 0.4, type: 'bandpass', from: 2400, to: 500 }); this.tone({ wave: 'sawtooth', from: 400, to: 90, duration: 0.3, gain: 0.15 }); }
+    slam() {
+      this.tone({ from: 95, to: 28, duration: 0.6, gain: 1.3, long: 0.4 });
+      this.noise({ duration: 0.5, gain: 0.9, from: 2600, to: 120, drive: true, long: 0.3 });
+      this.click(400, 0, 0.8);
+    }
+    pad() {
+      this.tone({ wave: 'triangle', from: 160, to: 900, duration: 0.35, gain: 0.35 });
+      this.tone({ from: 80, to: 240, duration: 0.25, gain: 0.5 });
+      this.noise({ duration: 0.3, gain: 0.3, type: 'bandpass', from: 500, to: 3000 });
+    }
+    mantle() { this.noise({ duration: 0.18, gain: 0.25, from: 500, to: 1400 }); this.click(700, 0.05, 0.3); }
+
+    jump() { this.noise({ duration: 0.12, gain: 0.16, from: 700, to: 1500 }); }
+    land() { this.noise({ duration: 0.13, gain: 0.3, from: 420, to: 130 }); }
+    step() { this.noise({ duration: 0.07, gain: 0.09, from: 600, to: 200 }); }
+    select() { this.click(1800, 0, 0.25); this.click(1100, 0.08, 0.3); }
+  }
+
+  FPS.Sound = Sound;
+})();

@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KICKBACK – Low-Poly FPS</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <canvas id="game"></canvas>
+
+  <div id="hud" class="hidden">
+    <div id="speedlines"></div>
+    <div id="pull"></div>
+    <div id="flash"></div>
+    <div id="scope"><div class="scope-blur"></div></div>
+    <div id="crosshair">
+      <i class="ch top"></i><i class="ch bottom"></i><i class="ch left"></i><i class="ch right"></i><i class="ch-dot"></i>
+    </div>
+    <div id="hitmarker"><i></i><i></i><i></i><i></i></div>
+    <div id="popups"></div>
+    <div id="charge" class="hidden"><span>SINGULARITÄT LÄDT</span><div class="bar"><b></b></div></div>
+    <div id="uplink" class="hidden"><span>ORBITALLANZE</span><div class="bar"><b></b></div></div>
+    <div id="wallrun" class="hidden"><span>WALLRUN</span><div class="bar"><b></b></div></div>
+    <div id="move"><span id="speedo">0</span><small>m/s</small><div id="dash"><i></i><i></i></div><em id="move-state"></em></div>
+    <div id="reload" class="hidden"><span>NACHLADEN</span><div class="bar"><b></b></div></div>
+    <div id="score"><span id="points">0</span><small><span id="kills">0</span> Abschüsse</small>
+      <div id="streak"><span>GUNSHIP</span><div class="bar"><b></b></div><em id="streak-text">0 / 10</em></div>
+    </div>
+    <div id="gunship" class="hidden">
+      <div id="gs-noise"></div>
+      <div class="gs-scan"></div>
+      <div class="gs-vignette"></div>
+      <div id="gs-cross" class="gs-cross-25"><i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i><i class="box"></i><i class="dot"></i></div>
+      <div class="gs-corner tl"></div><div class="gs-corner tr"></div><div class="gs-corner bl"></div><div class="gs-corner br"></div>
+      <div class="gs-head">GUNSHIP · WÄRMEBILD <span id="gs-mode">WEISS-HEISS</span> <b class="rec">● REC</b></div>
+      <div id="gs-tele"></div>
+      <div class="gs-guns">
+        <div class="gs-gun"><b>1</b> 25 MM<i></i></div>
+        <div class="gs-gun"><b>2</b> 40 MM<i></i></div>
+        <div class="gs-gun"><b>3</b> 105 MM<i></i></div>
+      </div>
+      <div class="gs-time"><span id="gs-time">40</span><small>SEK</small></div>
+      <div class="gs-help">LMB Feuer · RMB Zoom · 1/2/3 Kanone · F Weiß/Schwarz-heiß · G Abbrechen</div>
+    </div>
+    <div id="ammo">
+      <small id="weapon-name"></small>
+      <div><span id="mag">0</span><em>/ ∞</em></div>
+      <div id="pips"></div>
+    </div>
+    <div id="help">WASD Bewegen · Shift Sprint · Leertaste Springen (2× = Doppelsprung) · C Slide / Ducken / Slam · Q Dash · RMB Zielen · R Nachladen · G Gunship · TAB / ESC Waffenwahl</div>
+  </div>
+
+  <div id="menu" class="hidden">
+    <div id="home" class="panel">
+      <h1>KICK<span>BACK</span></h1>
+      <p class="sub">Low-Poly-FPS mit viel zu viel Rückstoß.</p>
+      <div class="home-box">
+        <label class="field">SPIELERNAME<input id="player-name" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Spieler"></label>
+        <button class="big" data-mode="solo">SOLO</button>
+        <button class="big alt" data-mode="host">RAUM ERSTELLEN</button>
+        <div class="join">
+          <input id="room-code" maxlength="5" autocomplete="off" spellcheck="false" placeholder="CODE" aria-label="Raum-Code">
+          <button class="big alt" data-mode="join">BEITRETEN</button>
+        </div>
+        <p id="home-hint"></p>
+      </div>
+    </div>
+
+    <div id="loadout" class="panel hidden">
+      <h1>KICK<span>BACK</span></h1>
+      <p class="sub" id="session-info">Wähle deine Waffe. Halte dich gut fest.</p>
+      <div class="cards">
+        <button class="card" data-weapon="ar15">
+          <svg viewBox="0 0 200 70" aria-hidden="true">
+            <path d="M6 24h34l8 4h16v-6h12v-9h18v9h22v6h40v-3h22v-3h10v12h-10v-3h-22v5h-52l-3 8 8 24-17 3-9-27H74l-7 22-13-3 6-21H44L10 52H6z"/>
+          </svg>
+          <h2>AR-15</h2>
+          <p>Vollautomatik. Der Rückstoß schaukelt sich bei Dauerfeuer extrem auf.</p>
+          <ul><li>30 Schuss</li><li>Hohe Feuerrate</li><li>Rotpunktvisier</li></ul>
+        </button>
+        <button class="card" data-weapon="sniper">
+          <svg viewBox="0 0 200 70" aria-hidden="true">
+            <path d="M4 30l40-4 10 2h10l4-6h6v-8h-8V6h46v4h14V4h10v18h-10v-6h-14v6h-6v6h18v2h58v-4h14v12h-14v-4h-58v6H96l-2 14H82l-2-12H66l-8 20-13-3 7-18H40L8 56H4z"/>
+          </svg>
+          <h2>Sniper</h2>
+          <p>Repetiergewehr. Ein Schuss, ein Treffer – und ein Tritt wie von einem Pferd.</p>
+          <ul><li>5 Schuss</li><li>Hoher Schaden</li><li>Zielfernrohr</li></ul>
+        </button>
+        <button class="card special" data-weapon="rail">
+          <svg viewBox="0 0 200 70" aria-hidden="true">
+            <path d="M2 22h34v-6h14V6h44v10h10V8h8v12h10v-6h8v6h10v-6h8v6h10v-6h8v6h6v-8h22v40h-22v-8h-6v6h-8v-6h-10v6h-8v-6h-10v6h-8v-6H98l-4 6H82l4 14H72l-4-14H52l-8 18-14-4 6-18H2z"/>
+          </svg>
+          <h2>RAIL-CANNON</h2>
+          <p>Völlig übertrieben. Sprengt die Arena – und dich gleich mit durch die Luft.</p>
+          <ul><li>2 Schuss</li><li>Schockwelle</li><li>Raketenantrieb</li></ul>
+        </button>
+        <button class="card nova" data-weapon="nova">
+          <svg viewBox="0 0 200 70" aria-hidden="true">
+            <path d="M2 26h54v-8h16v8h18v-4h6v26h-6v-4H70v12H56l-6 12-14-4 4-8H2z"/>
+            <circle class="ring" cx="146" cy="35" r="26"/>
+            <circle class="ring" cx="146" cy="35" r="14"/>
+            <path d="M118 33h56v4h-56z"/>
+          </svg>
+          <h2>SUPERNOVA</h2>
+          <p>Noch größer. Aufladen, ein schwarzes Loch verschießen und zusehen, wie die Arena kollabiert.</p>
+          <ul><li>Aufladen</li><li>Schwarzes Loch</li><li>Ganze Arena</li></ul>
+        </button>
+        <button class="card ragnarok" data-weapon="ragnarok">
+          <svg viewBox="0 0 200 70" aria-hidden="true">
+            <path class="beam" d="M150 0h14v70h-14z"/>
+            <path d="M4 34h40v-8h14v-6h10v6h26v-6h8v6h26l6-4h8v24h-8l-6-4h-26v6h-8v-6H76v12H62l-6 12-14-4 4-8H4z"/>
+            <path d="M40 22l16-16h4v6l-12 10z"/>
+            <path d="M30 20q14-18 30 0z"/>
+          </svg>
+          <h2>RAGNARÖK</h2>
+          <p>Das Ende. Ziel markieren, Orbitallanze rufen, mit der Maus durch die Arena ziehen – dann regnet es Meteoriten.</p>
+          <ul><li>Ziellaser</li><li>Orbitallanze</li><li>Meteoriten</li><li>Zeitlupe</li></ul>
+        </button>
+      </div>
+      <label class="setting" for="fov"><span>Sichtfeld (FOV)</span><input id="fov" type="range" min="60" max="120" step="1"><output id="fov-value">78°</output></label>
+      <button id="start" disabled>Zuerst eine Waffe wählen</button>
+      <p id="menu-hint"></p>
+      <button id="back" class="link">← Hauptmenü</button>
+      <p class="keys"><b>WASD</b> Bewegen · <b>Maus</b> Zielen · <b>Shift</b> Sprint · <b>Leertaste</b> Springen, in der Luft Doppelsprung (an Wänden: Wallrun) · <b>C</b> Slide / Ducken, in der Luft Slam · <b>Q</b> Dash · <b>LMB</b> Feuer (Supernova / Ragnarök: halten) · <b>RMB</b> Zoom · <b>R</b> Nachladen · <b>G</b> Gunship (nach 10 Abschüssen) · <b>TAB/ESC</b> Menü</p>
+    </div>
+  </div>
+
+  <div id="error" class="hidden"></div>
+
+  <script type="module">
+    // Three.js kommt vom CDN, danach werden die Spielmodule der Reihe nach geladen.
+    // Klassische Skripte statt ES-Module, damit ein Doppelklick auf index.html genügt.
+    const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+    const FILES = [
+      'config', 'util', 'audio', 'input', 'world', 'effects', 'viewmodels', 'scope-optic', 'rail-cannon', 'supernova', 'ragnarok', 'explosion', 'singularity', 'orbital', 'gunship',
+      'camera-rig', 'player', 'weapons', 'targets', 'hud', 'menu', 'game'
+    ];
+
+    const showError = (message) => {
+      const box = document.getElementById('error');
+      box.textContent = message;
+      box.classList.remove('hidden');
+    };
+    window.addEventListener('error', (e) => showError('Fehler: ' + e.message));
+
+    try {
+      window.THREE = await import(THREE_URL);
+      for (const name of FILES) {
+        await new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = `src/${name}.js`;
+          script.onload = resolve;
+          script.onerror = () => reject(new Error(`src/${name}.js fehlt`));
+          document.body.appendChild(script);
+        });
+      }
+    } catch (err) {
+      showError('Start fehlgeschlagen (Three.js braucht eine Internetverbindung): ' + err.message);
+    }
+  </script>
+</body>
+</html>

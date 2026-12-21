@@ -1,0 +1,376 @@
+// Alle Stellschrauben des Spiels an einem Ort. Winkel in Radiant, Zeiten in Sekunden.
+window.FPS = window.FPS || {};
+
+FPS.CONFIG = {
+  // Spielfeld: halbe Kantenlänge (Meter) und Startpunkt.
+  arena: { half: 45, spawn: [0, 30] },
+
+  player: {
+    eyeHeight: 1.62,
+    height: 1.8,
+    radius: 0.38,
+    speed: 7,
+    adsSpeedFactor: 0.55,
+    jumpVelocity: 7.4,
+    gravity: 20,
+    sensitivity: 0.0022,
+    // Wallrunning: in der Luft an einer Wand entlanglaufen (W gedrückt halten, Wand im Blick).
+    wallrun: {
+      speed: 10,           // Lauftempo an der Wand (m/s)
+      maxTime: 2.1,        // so lange hält man sich an der Wand
+      gravity: 0.1,        // Anteil der Schwerkraft während des Laufs
+      fallLimit: 2.5,      // maximale Sinkgeschwindigkeit
+      entryLift: 2.6,      // kleiner Ruck nach oben beim Anspringen
+      reach: 0.32,         // so nah (Meter) muss die Wand sein
+      minAlign: 0.3,       // Blickrichtung muss mindestens so parallel zur Wand sein (0..1)
+      stick: 2.5,          // Druck gegen die Wand
+      jumpOut: 8.2,        // Absprung von der Wand: Tempo weg von der Wand
+      jumpUp: 8.8,         // und nach oben
+      jumpAlong: 0.7,      // Anteil des Lauftempos, der beim Absprung erhalten bleibt
+      cooldown: 0.22,      // Pause nach dem Loslassen
+      sameWallLock: 1.1,   // dieselbe Wand ist so lange gesperrt
+      tilt: 0.2,           // Kamerarollen (Radiant)
+      fov: 7               // zusätzliches Sichtfeld beim Laufen
+    },
+    // Movement-Shooter: Sprint, Slide, Doppelsprung, Dash, Slam, Bunnyhop, Klettern.
+    move: {
+      sprint: 10.5,          // Tempo mit Shift
+      crouchSpeed: 0.5,      // Anteil des Tempos geduckt
+      crouchEye: 0.95,       // Augenhöhe geduckt / im Slide
+      crouchHeight: 1.15,    // Körperhöhe geduckt / im Slide
+      maxSpeed: 34,          // horizontale Höchstgeschwindigkeit (ohne Rückstoß)
+      coyote: 0.1,           // so lange nach dem Verlassen einer Kante darf man noch springen
+      jumpBuffer: 0.12,      // zu früh gedrückter Sprung wird so lange gemerkt
+      bhopGrace: 0.12,       // so kurz nach der Landung bremst der Boden noch nicht (Bunnyhop)
+      overspeedGrip: 3.2,    // wie schnell Übertempo am Boden abgebaut wird
+      speedFov: 16,          // zusätzliches Sichtfeld bei hohem Tempo
+      air: {
+        cap: 1.6,            // Air-Strafe: so viel Tempo darf pro Richtung dazukommen (Quake-Stil)
+        accel: 70,           // Beschleunigung in der Luft
+        grip: 3,             // Steuerung in der Luft unterhalb des Grundtempos
+        turn: 1.1            // so schnell (rad/s) dreht W/A/S/D die Flugrichtung bei hohem Tempo
+      },
+      airJumps: 1,           // Doppelsprung
+      airJump: { velocity: 7.6, redirect: 0.8 },
+      slide: {
+        minSpeed: 5.5,       // ab diesem Tempo wird aus Ducken ein Slide
+        boost: 6,            // Schub beim Ansetzen
+        startSpeed: 14,      // Mindesttempo direkt nach dem Ansetzen
+        maxEntry: 26,        // höchstes Tempo durch den Schub
+        cooldown: 0.9,       // so lange gibt es keinen neuen Schub
+        friction: 0.6,       // Abbremsen pro Sekunde (Anteil)
+        drag: 1.6,           // konstantes Abbremsen (m/s²)
+        steer: 2.2,          // Lenken während des Slides (rad/s)
+        endSpeed: 4.2,       // darunter endet der Slide
+        jumpBoost: 1.5,      // Slide-Jump: zusätzliches Tempo
+        tilt: 0.07,          // Kamerarollen
+        fov: 6
+      },
+      dash: {
+        charges: 2,
+        recharge: 1.35,      // Sekunden pro Ladung
+        speed: 25,           // Tempo direkt nach dem Dash
+        time: 0.16,          // so lange ohne Schwerkraft
+        lift: 1.2,
+        fovKick: 14
+      },
+      slam: {
+        speed: 36,           // Sturzgeschwindigkeit nach unten
+        minAirTime: 0.12,    // so lange muss man schon in der Luft sein
+        slideBoost: 7,       // zusätzlicher Slide-Schub, wenn man C beim Aufprall hält
+        radius: 6,           // Druckwelle beim Aufprall
+        launchSpeed: 12,
+        launchLift: 11,
+        shake: 0.7
+      },
+      mantle: {
+        reach: 2.1,          // Kanten bis so hoch über den Füßen werden erklommen
+        time: 0.26,
+        exitSpeed: 7
+      }
+    }
+  },
+
+  camera: { fov: 78, viewFov: 58 },
+
+  // Killstreak: nach so vielen Abschüssen lässt sich mit G das Gunship rufen.
+  gunship: {
+    kills: 10,             // benötigte Abschüsse (Abschüsse aus dem Gunship zählen nicht)
+    duration: 40,          // Sekunden in der Luft
+    altitude: 80,          // Flughöhe in Metern
+    orbitRadius: 60,       // Radius des Kreisflugs
+    orbitSpeed: 0.09,      // rad/s
+    fov: 46,
+    zoomFov: 16,           // mit Rechtsklick
+    guns: [
+      { id: '25', name: '25 MM', auto: true, interval: 0.075, spread: 0.006, velocity: 520, radius: 2.4, launchSpeed: 14, launchLift: 10, kick: 0.08, tracer: 0.12 },
+      { id: '40', name: '40 MM', auto: false, interval: 0.5, spread: 0.002, velocity: 380, radius: 5, launchSpeed: 20, launchLift: 15, kick: 0.35, tracer: 0.22 },
+      { id: '105', name: '105 MM', auto: false, interval: 2.6, spread: 0, velocity: 240, radius: 11, launchSpeed: 30, launchLift: 22, kick: 1, tracer: 0 }
+    ]
+  },
+
+  weapons: {
+    ar15: {
+      id: 'ar15',
+      name: 'AR-15',
+      auto: true,
+      magSize: 30,
+      fireInterval: 0.09,
+      reloadTime: 2.0,
+      damage: 26,
+      headMultiplier: 2.2,
+      adsFov: 50,
+      adsTime: 0.16,
+      spread: { base: 0.007, ads: 0.002, perShot: 0.012, max: 0.09, recover: 0.17, move: 0.02, air: 0.05 },
+      recoil: {
+        pitch: 0.019,        // Kamera-Kick nach oben pro Schuss
+        yaw: 0.012,          // seitlicher Zufalls-Kick
+        escalation: 0.14,    // Zuwachs pro Schuss in Folge
+        maxHeat: 14,
+        permanent: 0.35,     // Anteil, der NICHT von selbst zurückfedert
+        recover: 6.5,
+        shake: 0.34,
+        fovKick: 4.5,
+        roll: 0.022,
+        knockback: 0.45
+      },
+      viewKick: { back: 0.085, up: 0.014, rise: 0.15, roll: 0.09, side: 0.022 }
+    },
+
+    sniper: {
+      id: 'sniper',
+      name: 'SNIPER',
+      auto: false,
+      magSize: 5,
+      fireInterval: 1.35,
+      reloadTime: 2.8,
+      damage: 160,
+      headMultiplier: 2,
+      adsFov: 17,
+      adsTime: 0.26,
+      breath: 0.0024,          // Atembewegung im Zielfernrohr (Radiant)
+      vignette: 1,             // Abdunkelung rund um die Optik (0..1)
+      boltUnscopeDelay: 0.5,   // so lange sieht man den Rückstoß in der Optik, dann wird repetiert
+      spread: { base: 0.055, ads: 0.0002, perShot: 0.11, max: 0.17, recover: 0.13, move: 0.05, air: 0.1 },
+      recoil: {
+        pitch: 0.27,
+        yaw: 0.07,
+        escalation: 0,
+        maxHeat: 0,
+        permanent: 0.22,
+        recover: 3.4,
+        shake: 1.15,
+        fovKick: 15,
+        roll: 0.09,
+        knockback: 10
+      },
+      // ads: Anteil des Rückstoßes, der beim Zielen an der Optik ankommt
+      viewKick: { back: 0.3, up: 0.07, rise: 0.7, roll: 0.3, side: 0.04, ads: { back: 0.22, rise: 0.45, shift: 0.4 } }
+    },
+
+    // Völlig übertrieben. Alle Extremwerte stehen hier zum Drehen.
+    rail: {
+      id: 'rail',
+      name: 'RAIL-CANNON',
+      auto: false,
+      magSize: 2,
+      fireInterval: 0.9,
+      reloadTime: 4.6,
+      autoReloadDelay: 1.1,  // lädt nach dem letzten Schuss von selbst nach
+      moveSpeedFactor: 0.72, // die Kanone ist schwer
+      damage: 1000,
+      headMultiplier: 1,
+      adsFov: 46,
+      adsTime: 0.34,
+      breath: 0.004,
+      vignette: 0.55,
+      spread: { base: 0.012, ads: 0.0004, perShot: 0.15, max: 0.19, recover: 0.11, move: 0.04, air: 0.02 },
+      recoil: {
+        pitch: 0.62,         // Kamera wird um rund 35° hochgerissen
+        yaw: 0.13,
+        escalation: 0,
+        maxHeat: 0,
+        permanent: 0.18,
+        recover: 2.4,
+        shake: 1.9,
+        fovKick: 34,         // FOV-Punch in Grad
+        fovRecover: 5,       // wie schnell das FOV zurückschnappt
+        roll: 0.24,
+        knockback: 0         // ersetzt durch "launch" unten
+      },
+      viewKick: { back: 0.17, up: 0.09, rise: 0.75, roll: 0.34, side: 0.07, tempo: 0.62 },
+      // Selbst-Schleuderung beim Abfeuern
+      launch: {
+        impulse: 25,         // Geschwindigkeit entgegen der Schussrichtung (m/s)
+        lift: 7,             // zusätzlicher Auftrieb
+        maxRise: 27          // Deckel für die Steiggeschwindigkeit
+      },
+      // Einschlag
+      explosion: {
+        radius: 12,          // Meter, in denen Ziele weggeschleudert werden
+        hitstop: 0.055,      // Freeze-Frame in Sekunden
+        shockwaveTime: 0.55,
+        debris: 120,         // Würfeltrümmer
+        launchSpeed: 27,     // Schleudertempo der Ziele
+        launchLift: 13,
+        shake: 1.5,          // Kamerawackeln durch die Detonation
+        flash: 0.9,          // weißes Aufblitzen (0..1)
+        missDistance: 70     // Luftexplosion, falls nichts getroffen wird
+      }
+    },
+
+    // Noch größer als die Rail-Cannon: lädt auf, verschießt eine Singularität, die alles ansaugt
+    // und dann als Supernova über die ganze Arena detoniert. Alle Extremwerte zum Drehen.
+    nova: {
+      id: 'nova',
+      name: 'SUPERNOVA',
+      auto: false,
+      magSize: 1,
+      fireInterval: 1.2,
+      reloadTime: 6.8,
+      autoReloadDelay: 2.4,
+      moveSpeedFactor: 0.6,  // schwerer als alles andere
+      damage: 9999,
+      headMultiplier: 1,
+      adsFov: 54,
+      adsTime: 0.42,
+      breath: 0.005,
+      vignette: 0.4,
+      // Halten = aufladen, loslassen = feuern
+      charge: {
+        time: 1.8,           // Sekunden bis zur vollen Ladung
+        hold: 1.1,           // so lange kann man die volle Ladung halten, dann löst sie von selbst aus
+        minimum: 0.3,        // darunter bricht das Aufladen beim Loslassen ab
+        minPower: 0.5,       // Stärke bei knapper Ladung (volle Ladung = 1)
+        slow: 0.45,          // Tempo beim Aufladen (Faktor)
+        shake: 0.62,         // Dauerwackeln bei voller Ladung
+        fovPull: 11          // Sichtfeld zieht sich um so viele Grad zusammen
+      },
+      spread: { base: 0.01, ads: 0.0005, perShot: 0.2, max: 0.22, recover: 0.1, move: 0.04, air: 0.02 },
+      recoil: {
+        pitch: 0.95,         // rund 55° Kamerakick
+        yaw: 0.2,
+        escalation: 0,
+        maxHeat: 0,
+        permanent: 0.1,
+        recover: 1.9,
+        shake: 2.1,
+        fovKick: 52,         // FOV-Punch in Grad
+        fovRecover: 3.6,
+        roll: 0.4,
+        knockback: 0
+      },
+      viewKick: { back: 0.26, up: 0.12, rise: 0.85, roll: 0.4, side: 0.09, tempo: 0.55 },
+      // Selbst-Schleuderung beim Abfeuern
+      launch: { impulse: 36, lift: 10, maxRise: 32 },
+      // Das Geschoss: eine fliegende Singularität
+      singularity: {
+        speed: 46,           // m/s
+        maxFlight: 1.35,     // danach geht sie in der Luft hoch
+        coreRadius: 4.4,     // Größe des schwarzen Lochs beim Saugen
+        pullTime: 1.7,       // so lange saugt sie
+        collapseTime: 0.3,
+        pullRadius: 48,      // Reichweite des Sogs in Metern
+        pullStrength: 54,    // Beschleunigung der Ziele zum Zentrum (m/s²)
+        playerPull: 60,      // Sog auf den Spieler (m/s²)
+        debrisRate: 170,     // Trümmer pro Sekunde, die ins Zentrum gesaugt werden
+        darkness: 0.88,      // wie stark sich der Himmel verdunkelt (0..1)
+        // Detonation
+        blast: {
+          radius: 40,        // Metern, die ganze Arena ist 60 m breit
+          hitstop: 0.14,     // Freeze-Frame in Sekunden
+          shockwaveTime: 1.05,
+          debris: 300,       // Würfeltrümmer der ersten Welle
+          launchSpeed: 46,   // Schleudertempo der Ziele
+          launchLift: 22,
+          shake: 2.2,
+          flash: 1,          // weißes Aufblitzen (0..1)
+          fovPunch: 30,
+          playerImpulse: 34, // Wucht auf den Spieler in der Nähe
+          playerLift: 14,
+          playerMaxRise: 30
+        }
+      }
+    },
+
+    // Über der Supernova: markiert ein Ziel per Laser und ruft eine Orbitallanze vom Himmel,
+    // die man mit der Maus durch die Arena zieht. Danach Meteoritenhagel und ein Finale in Zeitlupe.
+    ragnarok: {
+      id: 'ragnarok',
+      name: 'RAGNARÖK',
+      auto: false,
+      magSize: 1,
+      fireInterval: 1.5,
+      reloadTime: 7.5,
+      autoReloadDelay: 9,    // lädt erst nach, wenn der Weltuntergang vorbei ist
+      moveSpeedFactor: 0.55,
+      damage: 99999,
+      headMultiplier: 1,
+      adsFov: 58,
+      adsTime: 0.45,
+      breath: 0.005,
+      vignette: 0.35,
+      charge: {
+        time: 2.2,           // Sekunden, bis die Satelliten ausgerichtet sind
+        hold: 1.6,
+        minimum: 0.35,
+        minPower: 0.55,
+        slow: 0.4,
+        shake: 0.75,
+        fovPull: 14
+      },
+      spread: { base: 0.01, ads: 0.0005, perShot: 0.2, max: 0.22, recover: 0.1, move: 0.04, air: 0.02 },
+      recoil: {
+        pitch: 1.1,          // rund 63° Kamerakick
+        yaw: 0.22,
+        escalation: 0,
+        maxHeat: 0,
+        permanent: 0.08,
+        recover: 1.7,
+        shake: 2.4,
+        fovKick: 60,
+        fovRecover: 3.2,
+        roll: 0.45,
+        knockback: 0
+      },
+      viewKick: { back: 0.3, up: 0.14, rise: 0.95, roll: 0.45, side: 0.1, tempo: 0.5 },
+      launch: { impulse: 30, lift: 16, maxRise: 36 },
+      orbital: {
+        uplinkTime: 0.75,    // so lange braucht der Strahl hoch zum Satelliten und zurück
+        beamTime: 4.2,       // so lange brennt die Lanze (volle Ladung)
+        beamRadius: 3.2,     // Dicke der Lanze in Metern
+        killRadius: 6.5,     // alles in diesem Umkreis fliegt weg
+        followSpeed: 30,     // so schnell (m/s) folgt die Lanze dem Fadenkreuz
+        anchorTime: 0.6,     // so lange bleibt sie erst am markierten Punkt
+        tick: 0.08,          // Sekunden zwischen zwei Treffern
+        blastEvery: 0.38,    // Sekunden zwischen zwei großen Explosionen entlang der Spur
+        launchSpeed: 30,
+        launchLift: 26,
+        playerReach: 9,      // so nah darf man der Lanze kommen, bevor sie einen wegschleudert
+        playerImpulse: 26,
+        playerLift: 18,
+        tint: 0.85,          // Himmel färbt sich so rot (0..1)
+        meteors: 18,         // Meteoriten nach der Lanze
+        meteorTime: 2.2,     // über so viele Sekunden verteilt
+        meteorRadius: 9,
+        // Finale am Ende der Lanze
+        finale: {
+          radius: 46,
+          hitstop: 0.18,
+          slowmo: 1.4,       // Sekunden Zeitlupe (Echtzeit)
+          slowScale: 0.28,   // Tempo der Welt in der Zeitlupe
+          shockwaveTime: 1.2,
+          debris: 320,
+          launchSpeed: 52,
+          launchLift: 28,
+          shake: 2.6,
+          flash: 1,
+          fovPunch: 38,
+          playerImpulse: 38,
+          playerLift: 20,
+          playerMaxRise: 34
+        }
+      }
+    }
+  }
+};

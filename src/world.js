@@ -1,0 +1,401 @@
+// Die Test-Arena: Licht, Boden, Wände, Deckungen und Kulisse.
+(() => {
+  const { flat, rand } = FPS.util;
+  const HALF = FPS.CONFIG.arena.half;
+
+  class World {
+    constructor(scene) {
+      this.scene = scene;
+      this.solids = [];     // Meshes, die Kugeln aufhalten
+      this.colliders = [];  // THREE.Box3, die den Spieler aufhalten
+      this.clouds = [];
+      this.pads = [];       // Sprungpads: { x, y, z, radius, power, push, ring }
+      this.time = 0;
+
+      this.addLights();
+      this.addFloor();
+      this.addWalls();
+      this.addCover();
+      this.addCourse();
+      this.addScenery();
+    }
+
+    addLights() {
+      const scene = this.scene;
+      scene.background = new THREE.Color(0x8fcfff);
+      scene.fog = new THREE.Fog(0x8fcfff, 60, 170);
+      this.hemi = new THREE.HemisphereLight(0xdcefff, 0x55495c, 1.35);
+      scene.add(this.hemi);
+      this.dayColor = new THREE.Color(0x8fcfff);
+      this.nightColor = new THREE.Color(0x120a24);
+      this.dim = 0;
+
+      const sun = new THREE.DirectionalLight(0xfff0d0, 2.4);
+      this.sun = sun;
+      sun.position.set(22, 38, 14);
+      sun.castShadow = true;
+      sun.shadow.mapSize.set(3072, 3072);
+      Object.assign(sun.shadow.camera, { left: -62, right: 62, top: 62, bottom: -62, near: 5, far: 130 });
+      sun.shadow.bias = -0.0005;
+      sun.shadow.normalBias = 0.03;
+      scene.add(sun);
+    }
+
+    /** Box mit Unterkante bei y. */
+    box(x, y, z, w, h, d, color, { collide = true, solid = true, parent = this.scene } = {}) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), flat(color));
+      mesh.position.set(x, y + h / 2, z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      parent.add(mesh);
+      if (solid) this.solids.push(mesh);
+      if (collide) {
+        this.colliders.push(new THREE.Box3(
+          new THREE.Vector3(x - w / 2, y, z - d / 2),
+          new THREE.Vector3(x + w / 2, y + h, z + d / 2)
+        ));
+      }
+      return mesh;
+    }
+
+    addFloor() {
+      const tiles = 30;
+      const size = (HALF * 2) / tiles;
+      const positions = [];
+      const colors = [];
+      const color = new THREE.Color();
+      for (let i = 0; i < tiles; i++) {
+        for (let j = 0; j < tiles; j++) {
+          const x0 = -HALF + i * size;
+          const z0 = -HALF + j * size;
+          const x1 = x0 + size;
+          const z1 = z0 + size;
+          const triangles = [[x0, z0, x0, z1, x1, z1], [x0, z0, x1, z1, x1, z0]];
+          for (const t of triangles) {
+            color.set((i + j) % 2 ? 0x7d8fa1 : 0x6b7c8f).multiplyScalar(rand(0.92, 1.08));
+            for (let k = 0; k < 6; k += 2) {
+              positions.push(t[k], 0, t[k + 1]);
+              colors.push(color.r, color.g, color.b);
+            }
+          }
+        }
+      }
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+      geometry.computeVertexNormals();
+      const floor = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.95 }));
+      floor.receiveShadow = true;
+      this.scene.add(floor);
+      this.solids.push(floor);
+
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), flat(0x6fae5c));
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.y = -0.08;
+      this.scene.add(ground);
+
+      // Markierungen: Startfeld und Schusslinie.
+      const [sx, sz] = FPS.CONFIG.arena.spawn;
+      this.box(sx, 0, sz, 4, 0.02, 4, 0xffd32a, { collide: false, solid: false });
+      this.box(sx, 0.005, sz, 3.5, 0.02, 3.5, 0x6b7c8f, { collide: false, solid: false });
+      this.box(0, 0, -16, 44, 0.02, 0.25, 0xff7a3d, { collide: false, solid: false });
+    }
+
+    addWalls() {
+      const h = 7;
+      const len = HALF * 2 + 2;
+      const walls = [
+        [0, -HALF - 0.5, len, 1], [0, HALF + 0.5, len, 1],
+        [-HALF - 0.5, 0, 1, HALF * 2], [HALF + 0.5, 0, 1, HALF * 2]
+      ];
+      for (const [x, z, w, d] of walls) {
+        this.box(x, 0, z, w, h, d, 0x3d5170);
+        this.box(x, h, z, w + 0.2, 0.35, d + 0.2, 0xff7a3d, { collide: false });
+      }
+      // Pfeiler an der Innenseite lockern die Wandflächen auf. Ohne Kollision, damit man daran entlang wallrunnen kann.
+      const pillarOpts = { collide: false };
+      for (let p = -40; p <= 40; p += 8) {
+        this.box(p, 0, -HALF + 0.15, 0.8, h, 0.3, 0x2c3b55, pillarOpts);
+        this.box(p, 0, HALF - 0.15, 0.8, h, 0.3, 0x2c3b55, pillarOpts);
+        this.box(-HALF + 0.15, 0, p, 0.3, h, 0.8, 0x2c3b55, pillarOpts);
+        this.box(HALF - 0.15, 0, p, 0.3, h, 0.8, 0x2c3b55, pillarOpts);
+      }
+    }
+
+    crate(x, z, size = 1.2, y = 0) {
+      this.box(x, y, z, size, size, size, 0xe09a3e);
+      const edge = size * 0.1;
+      const o = size / 2 - edge / 2 + 0.012;
+      const deco = { collide: false, solid: false };
+      for (const sx of [-o, o]) {
+        for (const sz of [-o, o]) this.box(x + sx, y - 0.006, z + sz, edge, size + 0.012, edge, 0x8a5424, deco);
+        this.box(x + sx, y + size - edge + 0.014, z, edge, edge, size - edge, 0x8a5424, deco);
+        this.box(x, y + size - edge + 0.014, z + sx, size - edge, edge, edge, 0x8a5424, deco);
+      }
+    }
+
+    pillar(x, z) {
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.85, 4.4, 6), flat(0xe8e3d5));
+      shaft.position.set(x, 2.2, z);
+      shaft.castShadow = shaft.receiveShadow = true;
+      this.scene.add(shaft);
+      this.solids.push(shaft);
+      this.colliders.push(new THREE.Box3(new THREE.Vector3(x - 0.75, 0, z - 0.75), new THREE.Vector3(x + 0.75, 4.4, z + 0.75)));
+      this.box(x, 0, z, 2, 0.35, 2, 0xff4d5e);
+      this.box(x, 4.4, z, 1.9, 0.4, 1.9, 0xff4d5e);
+    }
+
+    addCover() {
+      for (const [x, z] of [[-12, 8], [12, 8], [-12, -10], [12, -10]]) this.pillar(x, z);
+
+      this.crate(-5, 10, 1.3);
+      this.crate(-6.35, 10.1, 1.3);
+      this.crate(-5.6, 10, 1.1, 1.3);
+      this.crate(6, 12, 1.2);
+      this.crate(7.6, 13, 0.9);
+      this.crate(-20, 0, 1.8);
+      this.crate(-20, 1.9, 1.3);
+      this.crate(-18.3, 0.2, 1.1);
+      this.crate(21, 1, 1.8);
+      this.crate(21, 1, 1.2, 1.8);
+      this.crate(-18, 18, 1.4);
+      this.crate(17, 17, 1.4);
+      this.crate(18.5, 17, 1.0);
+
+      // Zentrale Deckungsmauer und zwei Container.
+      this.box(0, 0, -1, 7, 1.15, 1, 0x2fb3a8);
+      this.box(0, 1.15, -1, 7.2, 0.14, 1.15, 0xf5f6fa);
+      this.container(-21, 11, 0x2fb3a8);
+      this.container(22, -9.5, 0xd9485f);
+    }
+
+    container(x, z, color) {
+      this.box(x, 0, z, 3, 2.6, 6, color);
+      for (let k = -2.5; k <= 2.5; k += 1) {
+        this.box(x - 1.54, 0.15, z + k, 0.08, 2.3, 0.3, color, { collide: false });
+        this.box(x + 1.54, 0.15, z + k, 0.08, 2.3, 0.3, color, { collide: false });
+      }
+      this.box(x, 2.6, z, 3.15, 0.12, 6.15, 0x2c3b55);
+    }
+
+    // ---------- Movement-Parcours ----------
+
+    /** Block vom Boden bis zur Höhe h mit farbiger Oberkante. */
+    block(x, z, w, d, h, color = 0x3d5170, trim = 0xffd32a) {
+      this.box(x, 0, z, w, h, d, color);
+      this.box(x, h, z, w + 0.08, 0.06, d + 0.08, trim, { collide: false });
+    }
+
+    /** Schwebende Plattform (Laufsteg) mit Stützen. */
+    deck(x, z, w, d, top, color = 0x4b5d7c, trim = 0x35e8ff) {
+      this.box(x, top - 0.4, z, w, 0.4, d, color);
+      this.box(x, top, z, w + 0.06, 0.05, d + 0.06, trim, { collide: false });
+      const sx = w / 2 - 0.3;
+      const sz = d / 2 - 0.3;
+      for (const [px, pz] of [[-sx, -sz], [sx, -sz], [-sx, sz], [sx, sz]]) {
+        this.box(x + px, 0, z + pz, 0.3, top - 0.4, 0.3, 0x2c3b55);
+      }
+    }
+
+    /** Treppe: count Stufen, jede rise hoch und run tief, in Richtung (dx, dz) aufsteigend. */
+    stairs(x, z, dx, dz, count, rise, run, width, color = 0x56667f) {
+      for (let k = 0; k < count; k++) {
+        const h = rise * (k + 1);
+        const cx = x + dx * run * (k + 0.5);
+        const cz = z + dz * run * (k + 0.5);
+        const w = dx ? run : width;
+        const d = dx ? width : run;
+        this.box(cx, 0, cz, w, h, d, k % 2 ? color : 0x63738c);
+        this.box(cx, h, cz, w + 0.04, 0.04, d + 0.04, 0xffd32a, { collide: false });
+      }
+    }
+
+    /** Hohe Wand zum Wallrunnen mit Leuchtstreifen. */
+    runWall(x, z, w, d, h = 6) {
+      this.box(x, 0, z, w, h, d, 0x2f6fbf);
+      const along = w > d;
+      for (let y = 1.2; y < h - 0.5; y += 1.6) {
+        this.box(x, y, z, along ? w + 0.02 : w + 0.06, 0.12, along ? d + 0.06 : d + 0.02, 0x35e8ff, { collide: false, solid: false });
+      }
+      this.box(x, h, z, w + 0.15, 0.2, d + 0.15, 0xffd32a, { collide: false });
+    }
+
+    /** Sprungpad: wirft den Spieler hoch (und optional in eine Richtung). */
+    pad(x, z, power, push = [0, 0]) {
+      const radius = 1.3;
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(radius + 0.25, radius + 0.4, 0.22, 8), flat(0x2c3b55));
+      base.position.set(x, 0.11, z);
+      base.receiveShadow = base.castShadow = true;
+      this.scene.add(base);
+      const top = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, 0.06, 8), flat(0x35e8ff, { emissive: 0x1a8fa8 }));
+      top.position.set(x, 0.24, z);
+      this.scene.add(top);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.7, 0.07, 4, 8), flat(0xffffff, { emissive: 0x35e8ff }));
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(x, 0.3, z);
+      this.scene.add(ring);
+      this.pads.push({ x, z, y: 0.22, radius, power, push, ring });
+      this.colliders.push(new THREE.Box3(new THREE.Vector3(x - radius, 0, z - radius), new THREE.Vector3(x + radius, 0.22, z + radius)));
+    }
+
+    /** Pfeil auf dem Boden, zeigt die Laufrichtung des Rundkurses. */
+    arrow(x, z, angle) {
+      const shape = new THREE.Shape([
+        new THREE.Vector2(0, 1.1), new THREE.Vector2(0.8, 0), new THREE.Vector2(0.3, 0),
+        new THREE.Vector2(0.3, -1), new THREE.Vector2(-0.3, -1), new THREE.Vector2(-0.3, 0), new THREE.Vector2(-0.8, 0)
+      ]);
+      const mesh = new THREE.Mesh(new THREE.ShapeGeometry(shape), flat(0xffd32a));
+      mesh.rotation.set(-Math.PI / 2, 0, angle);
+      mesh.position.set(x, 0.02, z);
+      this.scene.add(mesh);
+    }
+
+    /**
+     * Rundkurs um die Schießbahn:
+     * Start → Slide-Tunnel (Westen) → Kletterblöcke → Laufsteg mit Lücken → Turm → Brücke (Norden)
+     * → Treppe runter → Wallrun-Gasse (Osten) → Slide-Balken → Start. Dazu Sprungpads.
+     */
+    addCourse() {
+      // Slide-Tunnel im Südwesten: Dach auf 1,3 m, nur geduckt oder im Slide passierbar.
+      const tz = 38;
+      this.box(-22, 0, tz - 1.8, 14, 1.3, 0.6, 0x8a5424);
+      this.box(-22, 0, tz + 1.8, 14, 1.3, 0.6, 0x8a5424);
+      this.box(-22, 1.3, tz, 14, 0.4, 4.2, 0xe09a3e);
+      this.box(-22, 1.7, tz, 14.1, 0.05, 4.3, 0xffd32a, { collide: false });
+      for (let x = -14; x >= -28; x -= 4.6) this.arrow(x + 3, tz, Math.PI / 2);
+
+      // Kletterblöcke an der Westseite, jeder 1,2 m höher.
+      const wx = -37;
+      [[26, 1.2], [20.5, 2.4], [15, 3.6], [9.5, 4.8]].forEach(([z, h]) => this.block(wx, z, 4, 4, h));
+
+      // Laufsteg auf 4,8 m mit wachsenden Lücken: 1,5 m, 5 m (Sprung), 8 m (Doppelsprung oder Dash).
+      this.deck(wx, 0, 3, 12, 4.8);
+      this.deck(wx, -15, 3, 8, 4.8);
+      this.deck(wx, -30, 3, 6, 4.8);
+      // Turm am Nordwest-Eck
+      this.block(wx, -38, 5, 5, 4.8, 0x3d5170, 0x35e8ff);
+
+      // Brücke im Norden (4,8 m) mit einer Dash-Lücke, Treppe nach Osten hinunter.
+      const bz = -38;
+      this.deck(-22, bz, 24, 3, 4.8);   // x -34 .. -10
+      this.deck(5, bz, 18, 3, 4.8);     // x -4 .. 14   (Lücke 6 m)
+      this.stairs(23.6, bz, -1, 0, 12, 0.4, 0.8, 3);   // von x 23,6 (Boden) bis x 14 (Brücke)
+      for (let x = 26; x <= 32; x += 6) this.arrow(x, bz, -Math.PI / 2);
+      // Wallrun-Gasse im Osten: abwechselnd links und rechts, 5 m Abstand.
+      // Die Wände überlappen sich jeweils um 2 m, damit man nach dem Absprung sicher die nächste erreicht.
+      this.runWall(30, -24, 0.6, 14, 10);
+      this.runWall(35, -12, 0.6, 14, 10);
+      this.runWall(30, 0, 0.6, 14, 10);
+      this.runWall(35, 12, 0.6, 14, 10);
+      this.runWall(30, 24, 0.6, 14, 10);
+      for (let z = -28; z <= 26; z += 9) this.arrow(32.5, z, Math.PI);
+
+      // Slide-Balken im Südosten: Querbalken auf 1,3 m, Pfosten links und rechts.
+      for (const x of [28, 23.5, 19, 14.5]) {
+        this.box(x, 1.3, tz, 0.35, 0.3, 4.4, 0xff4d5e);
+        this.box(x, 0, tz - 2.3, 0.4, 1.6, 0.4, 0xf5f6fa);
+        this.box(x, 0, tz + 2.3, 0.4, 1.6, 0.4, 0xf5f6fa);
+      }
+      for (let x = 30; x >= 12; x -= 6) this.arrow(x - 3, tz, -Math.PI / 2);
+
+      // Mittelfeld: Kamin aus zwei Wänden (Wand-zu-Wand-Sprünge) und Hürden zum Überspringen.
+      this.runWall(-27, 24, 0.6, 14, 10);
+      this.runWall(-21, 24, 0.6, 14, 10);
+      for (const x of [6, 11, 16, 21]) this.block(x, 22, 1.2, 3, 1, 0x56667f);
+      this.block(26, 22, 3, 3, 2.2, 0x56667f);   // Hürden-Ende: Podest zum Hochziehen
+
+      // Sprungpads
+      this.pad(-30, 31, 17);               // hoch auf die Kletterblöcke
+      this.pad(-8, 30, 17);                 // zum Ausprobieren am Start
+      this.pad(0, 10, 22);                  // Slam-Pad über der Schießbahn
+      this.pad(39, 38, 15, [0, -9]);        // Abkürzung in die Wallrun-Gasse
+      this.pad(-20, -30, 19, [0, -6]);      // zurück auf die Brücke
+    }
+
+    addScenery() {
+      const deco = (geometry, color, x, y, z) => {
+        const mesh = new THREE.Mesh(geometry, flat(color));
+        mesh.position.set(x, y, z);
+        this.scene.add(mesh);
+        return mesh;
+      };
+
+      for (let i = 0; i < 22; i++) {
+        const a = (i / 22) * Math.PI * 2 + rand(-0.1, 0.1);
+        const r = rand(85, 115);
+        const h = rand(14, 34);
+        const radius = rand(14, 24);
+        const x = Math.cos(a) * r;
+        const z = Math.sin(a) * r;
+        deco(new THREE.ConeGeometry(radius, h, 5), i % 2 ? 0x6d6aa8 : 0x57609a, x, h / 2 - 1, z);
+        deco(new THREE.ConeGeometry(radius * 0.32, h * 0.32, 5), 0xf5f6fa, x, h * 0.84 - 0.9, z);
+      }
+
+      for (let i = 0; i < 70; i++) {
+        const a = rand(0, Math.PI * 2);
+        const r = rand(46, 72);
+        const x = Math.cos(a) * r;
+        const z = Math.sin(a) * r;
+        const s = rand(0.8, 1.8);
+        deco(new THREE.CylinderGeometry(0.3 * s, 0.4 * s, 2 * s, 5), 0x7a4b2a, x, s, z);
+        deco(new THREE.ConeGeometry(1.8 * s, 4.5 * s, 6), i % 3 ? 0x2e8b57 : 0x3aa76d, x, 4 * s, z);
+      }
+
+      for (let i = 0; i < 9; i++) {
+        const cloud = new THREE.Group();
+        for (let k = 0; k < 4; k++) {
+          const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(rand(2, 4), 0), flat(0xffffff, { emissive: 0x556070, fog: false }));
+          puff.position.set(k * 3 - 4.5, rand(-0.6, 0.6), rand(-1, 1));
+          puff.scale.y = 0.55;
+          cloud.add(puff);
+        }
+        cloud.position.set(rand(-90, 90), rand(32, 48), rand(-90, 90));
+        this.scene.add(cloud);
+        this.clouds.push(cloud);
+      }
+    }
+
+    /** Verdunkelt Himmel, Nebel und Licht (0 = Tag, 1 = fast Nacht), z. B. beim Sog der Supernova. */
+    setDim(value) {
+      if (Math.abs(value - this.dim) < 0.002 && (value > 0 || this.dim === 0)) return;
+      this.dim = value < 0.002 ? 0 : value;
+      this.applySky();
+    }
+
+    /** Färbt Himmel und Licht blutrot (0..1), z. B. beim Orbitalschlag von RAGNARÖK. */
+    setTint(value) {
+      if (Math.abs(value - (this.tint || 0)) < 0.002 && (value > 0 || !this.tint)) return;
+      this.tint = value < 0.002 ? 0 : value;
+      this.applySky();
+    }
+
+    applySky() {
+      const tint = this.tint || 0;
+      if (!this.redColor) {
+        this.redColor = new THREE.Color(0x6e0f0a);
+        this.sunColor = this.sun.color.clone();
+        this.sunRed = new THREE.Color(0xff3b1f);
+      }
+      const sky = this.scene.background.copy(this.dayColor).lerp(this.nightColor, this.dim).lerp(this.redColor, tint);
+      this.scene.fog.color.copy(sky);
+      this.hemi.intensity = THREE.MathUtils.lerp(1.35, 0.3, this.dim) * (1 - tint * 0.45);
+      this.sun.intensity = THREE.MathUtils.lerp(2.4, 0.4, this.dim) * (1 - tint * 0.2);
+      this.sun.color.copy(this.sunColor).lerp(this.sunRed, tint);
+    }
+
+    update(dt) {
+      this.time += dt;
+      for (const pad of this.pads) {
+        const s = 1 + ((this.time * 1.6 + pad.x * 0.1) % 1) * 0.5;
+        pad.ring.scale.set(s, s, s);
+        pad.ring.position.y = 0.3 + (s - 1) * 1.2;
+      }
+      for (const cloud of this.clouds) {
+        cloud.position.x += dt * 0.8;
+        if (cloud.position.x > 100) cloud.position.x = -100;
+      }
+    }
+  }
+
+  FPS.World = World;
+})();

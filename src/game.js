@@ -1,0 +1,525 @@
+// Setzt alle Module zusammen und treibt die Spielschleife.
+(() => {
+  const { rand } = FPS.util;
+  const debug = new URLSearchParams(location.search).has('debug');
+
+  // ---------- Renderer, Szenen, Kameras ----------
+  const canvas = document.getElementById('game');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.autoClear = false;
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(FPS.CONFIG.camera.fov, 1, 0.08, 400);
+
+  // Eigene Szene für die Waffe, damit sie nie in Wänden verschwindet.
+  const viewScene = new THREE.Scene();
+  const viewCamera = new THREE.PerspectiveCamera(FPS.CONFIG.camera.viewFov, 1, 0.02, 10);
+  viewScene.add(new THREE.HemisphereLight(0xe6f2ff, 0x6a5560, 1.8));
+  const viewSun = new THREE.DirectionalLight(0xfff0d0, 1.8);
+  viewSun.position.set(1.5, 2, 1);
+  viewScene.add(viewSun);
+
+  function resize() {
+    const width = window.innerWidth || 1;
+    const height = window.innerHeight || 1;
+    renderer.setSize(width, height, false);
+    camera.aspect = viewCamera.aspect = width / height;
+    camera.updateProjectionMatrix();
+    viewCamera.updateProjectionMatrix();
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // ---------- Module ----------
+  const sound = new FPS.Sound();
+  const world = new FPS.World(scene);
+  const input = new FPS.Input(canvas);
+  const rig = new FPS.CameraRig(camera);
+  const player = new FPS.Player(world.colliders, sound, rig);
+  const hud = new FPS.Hud();
+
+  const { Debris, Smoke, Tracers, Decals, MuzzleFlash } = FPS.fx;
+  const debris = new Debris(scene, 1800);
+  const smoke = new Smoke(scene, 320);
+  const tracers = new Tracers(scene);
+  const decals = new Decals(scene);
+  const flash = new MuzzleFlash();
+  const casings = new Debris(viewScene, 40, { bounce: false });
+  const gunSmoke = new Smoke(viewScene, 90);
+
+  // Lichtblitz beim Schuss, einmal in der Welt und einmal an der Waffe.
+  const worldFlash = new THREE.PointLight(0xffb347, 0, 18, 2);
+  const viewFlash = new THREE.PointLight(0xffb347, 0, 3, 2);
+  scene.add(worldFlash);
+  viewScene.add(viewFlash);
+
+  const targets = new FPS.Targets(scene, { debris, smoke, sound, colliders: world.colliders });
+  const weapons = new FPS.WeaponSystem(viewScene, sound, { flash, casings, smoke: gunSmoke });
+
+  const raycaster = new THREE.Raycaster();
+  raycaster.far = 250;
+  const aim = new THREE.Quaternion();
+  let playing = false;
+  let elapsed = 0;
+  let smokeTimer = 0;
+  let freeze = 0;          // verbleibender Hitstop in Sekunden
+  const explosions = new FPS.Explosions(scene, { debris, smoke, decals });
+  const singularities = new FPS.Singularities({
+    scene, targets, world, debris, smoke, decals, explosions, sound, hud, rig, player, camera,
+    solids: () => world.solids.concat(targets.hittables()),
+    freeze: (seconds) => { freeze = Math.max(freeze, seconds); }
+  });
+
+  // Zeitlupe (RAGNARÖK-Finale): Echtzeit-Sekunden und Weltgeschwindigkeit.
+  let slowTime = 0;
+  let slowTotal = 1;
+  let slowScale = 1;
+
+  /** Punkt, auf den das Fadenkreuz gerade zeigt (für Ziellaser und Orbitallanze). */
+  const aimRay = new THREE.Raycaster();
+  const eyePosition = () => new THREE.Vector3(player.position.x, player.position.y + player.eye + rig.dip.x, player.position.z);
+  function aimPoint() {
+    rig.aimQuaternion(player, aim);
+    const origin = eyePosition();
+    const direction = new THREE.Vector3(0, 0, -1).applyQuaternion(aim);
+    aimRay.set(origin, direction);
+    aimRay.far = 220;
+    const hit = aimRay.intersectObjects(world.solids.concat(targets.hittables()), false)[0];
+    if (hit) return hit.point.clone();
+    // Blick in den Himmel: Punkt am Boden in Blickrichtung, weit draußen
+    if (direction.y < -0.02) return origin.addScaledVector(direction, Math.min(220, origin.y / -direction.y));
+    return origin.addScaledVector(direction.setY(0).normalize(), 150).setY(0);
+  }
+
+  const orbital = new FPS.Orbital({
+    scene, targets, world, debris, smoke, decals, explosions, sound, hud, rig, player, camera,
+    solids: () => world.solids.concat(targets.hittables()),
+    groundSolids: () => world.solids,
+    freeze: (seconds) => { freeze = Math.max(freeze, seconds); },
+    slowmo: (seconds, scale) => { slowTime = slowTotal = seconds; slowScale = scale; },
+    aimPoint: () => (playing ? aimPoint() : null)
+  });
+  weapons.isBusy = (w) => !!w.cfg.orbital && orbital.active;
+
+  // ---------- Gunship-Killstreak ----------
+  const gunship = new FPS.Gunship({ scene, camera, canvas, targets, world, debris, smoke, decals, explosions, tracers, sound, hud, player });
+  const streakNeeded = FPS.CONFIG.gunship.kills;
+  let streak = 0;
+  hud.setStreak(0, streakNeeded);
+  hud.onKills = (kills) => {
+    if (gunship.active || streak >= streakNeeded) return;   // Gunship-Abschüsse zählen nicht
+    streak = Math.min(streakNeeded, streak + kills);
+    hud.setStreak(streak, streakNeeded);
+    if (streak >= streakNeeded) sound.streakReady();
+  };
+
+  /** Gunship rufen/abbrechen und, solange es fliegt, statt des Spielers steuern. Liefert true, wenn es fliegt. */
+  function gunshipFrame(dt, realDt) {
+    if (input.pressed.has('KeyG')) {
+      if (gunship.active) {
+        gunship.exit();
+      } else if (streak >= streakNeeded) {
+        streak = 0;
+        hud.setStreak(0, streakNeeded);
+        weapons.cancelCharge();
+        gunship.enter();
+      }
+    }
+    if (!gunship.active) return false;
+    gunship.update(dt, input);
+    hud.update(realDt, { weapons, player, camera, rig });
+    return true;
+  }
+
+  // ---------- Schuss ----------
+  const muzzlePosition = () => weapons.current.model.muzzle.getWorldPosition(new THREE.Vector3());
+
+  weapons.onShot = (weapon, scale, heat) => {
+    const cfg = weapon.cfg;
+    const sniper = cfg.id === 'sniper';
+    const spread = weapons.spread(player);
+    rig.aimQuaternion(player, aim);
+
+    const angle = rand(0, Math.PI * 2);
+    const radius = Math.tan(spread) * Math.sqrt(Math.random());
+    const direction = new THREE.Vector3(Math.cos(angle) * radius, Math.sin(angle) * radius, -1).normalize().applyQuaternion(aim);
+    const origin = new THREE.Vector3(player.position.x, player.position.y + player.eye + rig.dip.x, player.position.z);
+
+    scene.updateMatrixWorld();
+    raycaster.set(origin, direction);
+    const hit = raycaster.intersectObjects(world.solids.concat(targets.hittables()), false)[0];
+    const reach = cfg.explosion ? cfg.explosion.missDistance : 120;
+    const end = hit ? hit.point.clone() : origin.clone().addScaledVector(direction, reach);
+
+    // Leuchtspur beginnt ungefähr an der sichtbaren Mündung.
+    const offset = new THREE.Vector3(0.16 * (1 - weapons.ads), -0.13 * (1 - weapons.ads) - 0.05, -0.9).applyQuaternion(aim);
+    const start = origin.clone().add(offset);
+
+    rig.addShot(cfg.recoil, scale * (1 - weapons.ads * (cfg.id === 'ar15' ? 0.25 : 0.1)), heat);
+
+    if (cfg.orbital) {
+      // RAGNARÖK: Uplink in den Himmel, die Lanze kommt am markierten Punkt herunter.
+      orbital.fire(origin, aimPoint(), cfg.orbital, weapon.power);
+    } else if (cfg.singularity) {
+      // Die Supernova verschießt ein fliegendes schwarzes Loch statt eines Strahls.
+      singularities.fire(origin.clone().addScaledVector(direction, 1.8), direction, cfg.singularity, weapon.power);
+    } else if (cfg.explosion) {
+      fireRail(cfg, start, end, hit, direction);
+    } else {
+      tracers.spawn(start, end, sniper ? 0.05 : 0.022, sniper ? 0.22 : 0.07);
+      if (hit) resolveHit(hit, direction, cfg);
+    }
+
+    if (cfg.launch) player.launch(direction, cfg.launch);
+    else player.applyKnockback(direction, cfg.recoil.knockback);
+
+    const rail = cfg.id === 'rail';
+    const nova = cfg.id === 'nova';
+    const ragnarok = !!cfg.orbital;
+    worldFlash.color.set(ragnarok ? 0xff3b1f : nova ? 0xb48cff : rail ? 0x6fe6ff : 0xffb347);
+    viewFlash.color.copy(worldFlash.color);
+    worldFlash.position.copy(origin).addScaledVector(direction, 1.2);
+    worldFlash.intensity = ragnarok ? 520 : nova ? 420 : rail ? 220 : sniper ? 90 : 45;
+    viewFlash.position.copy(muzzlePosition());
+    viewFlash.intensity = ragnarok ? 16 : nova ? 14 : rail ? 9 : sniper ? 5 : 2.5;
+
+    if (ragnarok) {
+      puffMuzzle(70, 3.6);
+      hud.flash(0.6, 5);
+    } else if (nova) puffMuzzle(60, 3.4);
+    else if (rail) puffMuzzle(30, 2.6);
+    else puffMuzzle(sniper ? 16 : 3, sniper ? 1.6 : 1);
+  };
+
+  /** Strahl, Schockwelle, Druckwelle, Aufblitzen und Freeze-Frame. */
+  function fireRail(cfg, start, end, hit, direction) {
+    const blast = cfg.explosion;
+    tracers.spawn(start, end, 0.2, 0.4, 0x35e8ff);
+    tracers.spawn(start, end, 0.07, 0.5, 0xffffff);
+    const length = start.distanceTo(end);
+    for (let d = 2.5; d < length; d += 1.6) {
+      const at = start.clone().lerp(end, d / length);
+      at.x += Math.cos(d * 2.4) * 0.22;
+      at.y += Math.sin(d * 2.4) * 0.22;
+      smoke.spawn(at, new THREE.Vector3(), { size: 0.09, life: 0.6, color: 0x35e8ff, opacity: 0.8, rise: 0.1 });
+    }
+
+    const normal = hit
+      ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld)
+      : direction.clone().negate();
+    const direct = hit && hit.object.userData.target;
+    const { count, points } = targets.blast(end, direction, blast, direct);
+    explosions.spawn(end, normal, blast);
+
+    if (count) {
+      hud.registerHit({ points, killed: true, head: true, kills: count, label: ` ${count}× WEGGESPRENGT` });
+      sound.hit(false);
+    }
+    const distance = end.distanceTo(camera.position);
+    sound.explosion(distance);
+    rig.addShake(blast.shake * Math.max(0, 1 - distance / 60));
+    hud.flash(blast.flash);
+    freeze = blast.hitstop;
+  }
+
+  function resolveHit(hit, direction, cfg) {
+    const target = hit.object.userData.target;
+    if (target) {
+      const result = target.hit({ damage: cfg.damage, point: hit.point, direction, mesh: hit.object, weapon: cfg });
+      hud.registerHit(result);
+      sound.hit(result.head);
+      for (let i = 0; i < 6; i++) {
+        const velocity = new THREE.Vector3(rand(-2, 2), rand(0, 4), rand(-2, 2));
+        debris.spawn(hit.point, velocity, rand(0.04, 0.08), hit.object.userData.color, rand(0.4, 0.8));
+      }
+      return;
+    }
+
+    const normal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+    const big = cfg.id === 'sniper';
+    decals.spawn(hit.point, normal, big ? 0.26 : 0.11);
+    for (let i = 0; i < (big ? 24 : 7); i++) {
+      const velocity = normal.clone().multiplyScalar(rand(1, big ? 7 : 4))
+        .add(new THREE.Vector3(rand(-2, 2), rand(-1, 3), rand(-2, 2)));
+      debris.spawn(hit.point, velocity, rand(0.025, big ? 0.11 : 0.06), i % 3 ? 0x9aa7b8 : 0xffd32a, rand(0.3, 0.9));
+    }
+    smoke.spawn(hit.point, normal.clone().multiplyScalar(1.5), { size: big ? 0.3 : 0.12, life: big ? 1 : 0.5 });
+  }
+
+  function puffMuzzle(count, size) {
+    const at = muzzlePosition();
+    for (let i = 0; i < count; i++) {
+      const velocity = new THREE.Vector3(rand(-0.25, 0.25), rand(-0.1, 0.3), rand(-0.9, -0.05)).multiplyScalar(size);
+      gunSmoke.spawn(at, velocity, { size: rand(0.016, 0.034) * size, life: rand(0.45, 1.0), opacity: 0.45, rise: 1.5 });
+    }
+  }
+
+  // ---------- Menü und Spielzustand ----------
+  const menu = new FPS.Menu({
+    onSelect: (id) => {
+      sound.unlock();
+      weapons.select(id);
+      sound.select();
+    },
+    onStart: async (id) => {
+      sound.unlock();
+      weapons.select(id);
+      if (debug) {
+        setPlaying(true);
+        return;
+      }
+      const ok = await input.lock();
+      // Direkt nach ESC sperrt der Browser die Maus etwa eine Sekunde lang nicht.
+      if (!ok) menu.message('Die Maus ließ sich noch nicht einfangen – bitte noch einmal klicken.');
+    }
+  });
+
+  function setPlaying(value) {
+    playing = value;
+    if (!value) {
+      weapons.cancelCharge();
+      gunship.exit();
+    }
+    menu.show(!value);
+    hud.show(value);
+    if (value) hud.setWeapon(weapons.current.cfg);
+  }
+
+  input.onLockChange = setPlaying;
+  document.addEventListener('pointerlockerror', () => menu.message('Maus konnte nicht eingefangen werden – bitte erneut klicken.'));
+
+  // Staub und Funken an der Wand, solange man daran entlangläuft.
+  let wallDust = 0;
+  function wallEffects(dt) {
+    const wall = player.wall;
+    if (!wall) return;
+    wallDust -= dt;
+    if (wallDust > 0) return;
+    wallDust = 0.035;
+    const at = new THREE.Vector3(wall.point.x, player.position.y + rand(0.2, 1.4), wall.point.z);
+    const back = new THREE.Vector3(-wall.tx * rand(1, 4), rand(0.3, 1.6), -wall.tz * rand(1, 4)).addScaledVector(new THREE.Vector3(wall.nx, 0, wall.nz), rand(0.3, 1.2));
+    smoke.spawn(at, back, { size: rand(0.1, 0.2), life: rand(0.35, 0.7), color: 0xd9dde5, opacity: 0.55, rise: 0.4 });
+    if (Math.random() < 0.5) debris.spawn(at, back.clone().multiplyScalar(1.6), rand(0.03, 0.06), Math.random() < 0.5 ? 0xffd32a : 0xff9a3d, rand(0.25, 0.5));
+  }
+
+  // ---------- Movement-Effekte ----------
+  const vec = (x, y, z) => new THREE.Vector3(x, y, z);
+
+  function dustRing(at, count, speed, size) {
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + rand(-0.1, 0.1);
+      const c = Math.cos(a);
+      const s = Math.sin(a);
+      smoke.spawn(vec(at.x + c * 0.4, at.y + 0.1, at.z + s * 0.4), vec(c * speed * rand(0.6, 1.2), rand(0.4, 1.8), s * speed * rand(0.6, 1.2)),
+        { size: rand(0.6, 1.1) * size, life: rand(0.45, 0.9), color: 0xcfd3da, opacity: 0.55, rise: 0.3 });
+    }
+  }
+
+  player.onEvent = (name, data) => {
+    const p = player.position;
+    if (name === 'dash') {
+      for (let i = 0; i < 16; i++) {
+        smoke.spawn(vec(p.x + rand(-0.4, 0.4), p.y + rand(0.2, 1.6), p.z + rand(-0.4, 0.4)),
+          vec(-data.x * rand(3, 9), rand(-0.5, 0.5), -data.z * rand(3, 9)),
+          { size: rand(0.08, 0.2), life: rand(0.2, 0.45), color: 0x8be9ff, opacity: 0.55, rise: 0 });
+      }
+    } else if (name === 'slam') {
+      const cfg = FPS.CONFIG.player.move.slam;
+      const strength = Math.min(1.3, data.speed / cfg.speed);
+      dustRing(p, 44, 11 * strength, 0.45);
+      for (let i = 0; i < 36; i++) {
+        const a = rand(0, Math.PI * 2);
+        debris.spawn(vec(p.x, p.y + 0.1, p.z), vec(Math.cos(a) * rand(3, 10), rand(3, 9), Math.sin(a) * rand(3, 10)),
+          rand(0.04, 0.14), i % 3 ? 0x9aa7b8 : 0xffd32a, rand(0.5, 1.2));
+      }
+      decals.spawn(vec(p.x, p.y + 0.01, p.z), vec(0, 1, 0), 1.6);
+      const { count, points } = targets.blast(vec(p.x, p.y + 0.5, p.z), vec(0, -1, 0), cfg, null);
+      if (count) {
+        hud.registerHit({ points, killed: true, head: false, kills: count, label: ` ${count}× SLAM` });
+        sound.hit(false);
+      }
+      rig.addShake(cfg.shake * strength);
+      rig.fovKick = Math.max(rig.fovKick, 10);
+    } else if (name === 'pad') {
+      dustRing(p, 18, 4, 0.3);
+      for (let i = 0; i < 20; i++) {
+        const a = rand(0, Math.PI * 2);
+        smoke.spawn(vec(p.x + Math.cos(a) * 0.8, p.y + 0.2, p.z + Math.sin(a) * 0.8), vec(Math.cos(a) * 0.5, rand(6, 12), Math.sin(a) * 0.5),
+          { size: rand(0.06, 0.14), life: rand(0.3, 0.6), color: 0x8be9ff, opacity: 0.7, rise: 0 });
+      }
+    } else if (name === 'doubleJump') {
+      dustRing(p, 14, 3, 0.25);
+    } else if (name === 'slide' && data.boost > 0) {
+      dustRing(p, 10, 2.5, 0.25);
+    }
+  };
+
+  // Funken und Staub unter den Füßen, solange man slidet.
+  let slideDust = 0;
+  function slideEffects(dt) {
+    if (!player.sliding) return;
+    slideDust -= dt;
+    if (slideDust > 0) return;
+    slideDust = 0.03;
+    const p = player.position;
+    const v = player.velocity;
+    const at = vec(p.x + rand(-0.25, 0.25), p.y + 0.05, p.z + rand(-0.25, 0.25));
+    const back = vec(-v.x * 0.25 + rand(-1, 1), rand(0.3, 1.2), -v.z * 0.25 + rand(-1, 1));
+    smoke.spawn(at, back, { size: rand(0.12, 0.24), life: rand(0.3, 0.6), color: 0xd9dde5, opacity: 0.45, rise: 0.4 });
+    if (Math.random() < 0.6) debris.spawn(at, back.clone().multiplyScalar(1.5).setY(rand(1, 3)), rand(0.02, 0.05), Math.random() < 0.5 ? 0xffd32a : 0xff9a3d, rand(0.2, 0.4));
+  }
+
+  // ---------- Schleife ----------
+  const gravity = new THREE.Vector3();
+  const inverse = new THREE.Quaternion();
+
+  function update(dt) {
+    // Zeitlupe: die Welt läuft langsamer, am Ende gleitet das Tempo zurück. Umsehen bleibt normal schnell.
+    const realDt = dt;   // HUD (Aufblitzen, Anzeigen) läuft in Echtzeit weiter
+    if (slowTime > 0) {
+      slowTime -= dt;
+      const back = FPS.util.smooth(FPS.util.clamp(1 - slowTime / (slowTotal * 0.4), 0, 1));
+      dt *= THREE.MathUtils.lerp(slowScale, 1, back);
+    }
+    // Hitstop: die Welt steht kurz still. Eingaben bleiben für danach erhalten.
+    if (freeze > 0) {
+      freeze -= dt;
+      // Umsehen geht auch im Hitstop weiter. Sonst sammelt sich die Mausbewegung an
+      // und wird danach auf einmal angewendet – die Kamera würde ruckartig wegspringen.
+      if (playing) {
+        rig.look(player, input.dx, input.dy, FPS.CONFIG.player.sensitivity * (camera.fov / FPS.CONFIG.camera.fov));
+        rig.apply(player, rig.lastFov || FPS.CONFIG.camera.fov);
+      }
+      input.dx = input.dy = 0;
+      return;
+    }
+    elapsed += dt;
+    world.update(dt);
+    targets.update(dt, player.position);
+    singularities.update(dt);
+    orbital.update(dt);
+    hud.pull = singularities.pullAmount;
+    hud.orbital = orbital.status;
+
+    if (playing && gunshipFrame(dt, realDt)) {
+      // Das Gunship steuert die Kamera, der Spieler wartet am Boden.
+    } else if (playing) {
+      rig.look(player, input.dx, input.dy, FPS.CONFIG.player.sensitivity * (camera.fov / FPS.CONFIG.camera.fov));
+      const current = weapons.current;
+      const slow = current.charging ? current.cfg.charge.slow : 1;
+      player.update(dt, input, weapons.ads > 0.5, (current.cfg.moveSpeedFactor || 1) * slow);
+      // Sprungpads
+      for (const pad of world.pads) {
+        const p = player.position;
+        if (player.onGround && p.y <= pad.y + 0.05 && Math.hypot(p.x - pad.x, p.z - pad.z) < pad.radius + 0.15) player.bounce(pad.power, pad.push);
+      }
+      weapons.update(dt, input, player);
+      rig.breathAmount = (weapons.current.cfg.breath || 0) * FPS.util.smooth(weapons.ads);
+      rig.update(dt, player);
+
+      // Aufladen der Supernova: Bild wackelt immer stärker, das Sichtfeld zieht sich zusammen.
+      const chargeCfg = weapons.current.cfg.charge;
+      const charge = weapons.chargeFraction;
+      if (chargeCfg && charge > 0) rig.trauma = Math.max(rig.trauma, charge * charge * chargeCfg.shake);
+      const pullFov = chargeCfg ? charge * charge * chargeCfg.fovPull : 0;
+
+      // RAGNARÖK: beim Aufladen zeigt ein Laser auf das Ziel, der Himmel färbt sich rot.
+      if (weapons.current.cfg.orbital && weapons.current.charging) {
+        rig.aimQuaternion(player, aim);
+        const ads = weapons.ads;
+        const from = eyePosition().add(new THREE.Vector3(0.16 * (1 - ads), -0.13 * (1 - ads) - 0.08, -0.9).applyQuaternion(aim));
+        orbital.designate(from, aimPoint(), charge);
+        orbital.chargeTint = charge * 0.35;
+      } else {
+        orbital.designate(null);
+        orbital.chargeTint = 0;
+      }
+
+      const ads = FPS.util.smooth(weapons.ads);
+      // Tempo weitet das Sichtfeld (beim Zielen nur wenig).
+      const mv = FPS.CONFIG.player.move;
+      const speedFov = (player.speedBlend * mv.speedFov + player.slideBlend * mv.slide.fov) * (1 - ads * 0.8);
+      rig.apply(player, THREE.MathUtils.lerp(FPS.CONFIG.camera.fov, weapons.current.cfg.adsFov, ads) + player.wallBlend * FPS.CONFIG.player.wallrun.fov + speedFov - pullFov);
+      wallEffects(dt);
+      slideEffects(dt);
+      viewCamera.fov = FPS.CONFIG.camera.viewFov - ads * 8 + rig.fovKick * 0.4;
+      viewCamera.updateProjectionMatrix();
+      hud.update(realDt, { weapons, player, camera, rig });
+
+      // Nach einer Salve raucht der Lauf noch nach.
+      smokeTimer -= dt;
+      const weapon = weapons.current;
+      if (smokeTimer <= 0 && weapon.sinceShot > 0.1 && weapon.sinceShot < 1.2 && !weapons.scoped) {
+        smokeTimer = 0.07;
+        puffMuzzle(1, 0.7);
+      }
+
+      // Dampf aus der offenen Kernkammer beim Nachladen.
+      if (weapon.model.venting && weapon.reloading > 0) {
+        const at = weapon.model.ventPoint.getWorldPosition(new THREE.Vector3());
+        const velocity = new THREE.Vector3(rand(-0.3, 0.3), rand(0.1, 0.4), rand(-0.2, 0.2));
+        gunSmoke.spawn(at, velocity, { size: rand(0.012, 0.028), life: rand(0.3, 0.7), opacity: 0.35, rise: 2 });
+      }
+    } else {
+      // Kamerafahrt durch die Arena hinter dem Menü.
+      const t = elapsed * 0.09 + 1.2;
+      camera.position.set(Math.cos(t) * 40, 17, Math.sin(t) * 40);
+      camera.lookAt(0, 1.5, -3);
+      camera.fov = 70;
+      camera.updateProjectionMatrix();
+    }
+
+    // Schwerkraft für Partikel an der Waffe: Welt-Unten in Kamerakoordinaten.
+    gravity.set(0, -1, 0).applyQuaternion(inverse.copy(camera.quaternion).invert());
+    debris.update(dt);
+    smoke.update(dt);
+    tracers.update(dt);
+    explosions.update(dt);
+    flash.update(dt);
+    casings.update(dt, gravity);
+    gunSmoke.update(dt, gravity);
+    worldFlash.intensity *= Math.exp(-28 * dt);
+    viewFlash.intensity *= Math.exp(-28 * dt);
+
+    input.endFrame();
+  }
+
+  function render() {
+    renderer.clear();
+    renderer.render(scene, camera);
+    if (playing && !gunship.active) {
+      renderer.clearDepth();
+      renderer.render(viewScene, viewCamera);
+    }
+  }
+
+  let last = performance.now();
+  renderer.setAnimationLoop((now) => {
+    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+    last = now;
+    if (debug && FPS.debug && FPS.debug.paused) return;   // Testzugang: Schleife anhalten, step() treibt dann allein
+    update(dt);
+    render();
+  });
+
+  setPlaying(false);
+
+  // Testzugang: index.html?debug startet ohne Pointer Lock.
+  if (debug) {
+    FPS.debug = {
+      input, player, weapons, rig, targets, camera, hud, world, singularities, orbital,
+      get slowTime() { return slowTime; },
+      gunship,
+      giveStreak() { hud.onKills(streakNeeded); },
+      get freeze() { return freeze; },
+      render,
+      step(frames = 1, dt = 1 / 60) {
+        for (let i = 0; i < frames; i++) update(dt);
+        render();
+      }
+    };
+  }
+})();

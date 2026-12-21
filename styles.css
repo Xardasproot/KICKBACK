@@ -1,0 +1,284 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #101722;
+  color: #fff;
+  font-family: "Bahnschrift", "Segoe UI", system-ui, sans-serif;
+  user-select: none;
+}
+
+#game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+.hidden { display: none !important; }
+
+/* ---------- HUD ---------- */
+#hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 2px 0 rgba(0, 0, 0, .55); }
+
+#crosshair { position: absolute; left: 50%; top: 50%; --gap: 8px; }
+#crosshair i { position: absolute; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .7); }
+.ch.top, .ch.bottom { width: 2px; height: 10px; left: -1px; }
+.ch.left, .ch.right { width: 10px; height: 2px; top: -1px; }
+.ch.top { bottom: var(--gap); }
+.ch.bottom { top: var(--gap); }
+.ch.left { right: var(--gap); }
+.ch.right { left: var(--gap); }
+.ch-dot { width: 2px; height: 2px; left: -1px; top: -1px; }
+
+#hitmarker { position: absolute; left: 50%; top: 50%; opacity: 0; }
+#hitmarker i { position: absolute; width: 12px; height: 3px; left: -6px; top: -1.5px; background: #fff; }
+#hitmarker i:nth-child(1) { transform: rotate(45deg) translateX(-14px); }
+#hitmarker i:nth-child(2) { transform: rotate(45deg) translateX(14px); }
+#hitmarker i:nth-child(3) { transform: rotate(-45deg) translateX(-14px); }
+#hitmarker i:nth-child(4) { transform: rotate(-45deg) translateX(14px); }
+#hitmarker.kill i { background: #ff4757; height: 4px; }
+
+#popups { position: absolute; left: calc(50% + 34px); top: calc(50% - 40px); }
+.popup {
+  position: absolute;
+  white-space: nowrap;
+  font-weight: 700;
+  font-size: 20px;
+  color: #ffd32a;
+  animation: popup .9s ease-out forwards;
+}
+.popup.head { color: #ff4757; font-size: 25px; }
+@keyframes popup {
+  0% { transform: translateY(8px) scale(1.5); opacity: 0; }
+  15% { transform: translateY(0) scale(1); opacity: 1; }
+  100% { transform: translateY(-46px); opacity: 0; }
+}
+
+#reload { position: absolute; left: 50%; top: calc(50% + 56px); transform: translateX(-50%); text-align: center; font-size: 13px; letter-spacing: 3px; }
+#reload .bar { width: 160px; height: 6px; margin-top: 6px; background: rgba(0, 0, 0, .5); }
+#reload b { display: block; height: 100%; width: 0; background: #ffd32a; }
+#wallrun { position: absolute; left: 50%; top: calc(50% + 86px); transform: translateX(-50%); text-align: center; font-size: 11px; letter-spacing: 4px; color: #8be9ff; }
+#wallrun .bar { width: 120px; height: 4px; margin-top: 5px; background: rgba(0, 0, 0, .45); }
+#wallrun b { display: block; height: 100%; width: 100%; background: #35e8ff; }
+
+/* Movement: Tempo, Dash-Ladungen, Zustand, Speedlines */
+#move { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); text-align: center; }
+#speedo { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#move small { font-size: 11px; opacity: .6; margin-left: 4px; letter-spacing: 2px; }
+#dash { display: flex; gap: 5px; justify-content: center; margin-top: 5px; }
+#dash i { width: 26px; height: 5px; background: rgba(0, 0, 0, .45); position: relative; overflow: hidden; }
+#dash i::after { content: ''; position: absolute; inset: 0; width: var(--fill, 100%); background: #8be9ff; }
+#dash i.ready::after { background: #35e8ff; box-shadow: 0 0 8px #35e8ff; }
+#move-state { display: block; font-style: normal; font-size: 11px; letter-spacing: 4px; color: #ffd32a; height: 14px; margin-top: 4px; }
+#speedlines {
+  position: absolute; inset: -20%; opacity: 0; visibility: hidden; pointer-events: none;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 255, 255, .55) 0deg .35deg, transparent .35deg 4.2deg);
+  -webkit-mask-image: radial-gradient(circle, transparent 0 34%, #000 62%);
+  mask-image: radial-gradient(circle, transparent 0 34%, #000 62%);
+}
+
+#score { position: absolute; left: 24px; top: 18px; }
+#points { display: block; font-size: 40px; font-weight: 700; }
+#score small { opacity: .8; font-size: 14px; }
+
+#ammo { position: absolute; right: 26px; bottom: 22px; text-align: right; }
+#ammo small { font-size: 15px; letter-spacing: 3px; opacity: .85; }
+#mag { font-size: 58px; font-weight: 700; line-height: 1; }
+#mag.low { color: #ff4757; }
+#ammo em { font-style: normal; opacity: .6; font-size: 22px; margin-left: 6px; }
+#pips { display: flex; gap: 2px; justify-content: flex-end; margin-top: 4px; }
+#pips i { width: 5px; height: 16px; background: #ffd32a; }
+#pips i.used { background: rgba(0, 0, 0, .45); }
+#pips.big i { width: 14px; height: 22px; }
+
+#help { position: absolute; left: 24px; bottom: 18px; font-size: 12px; opacity: .6; max-width: 36%; }
+
+/* ---------- Zielen: nur eine sanfte Vignette, das Fernrohr selbst ist 3D ---------- */
+#scope { position: absolute; inset: 0; opacity: 0; }
+#scope::after, .scope-blur { content: ''; position: absolute; inset: 0; }
+#scope::after {
+  background: radial-gradient(circle at 50% 50%, transparent 44vmin, rgba(4, 8, 14, .28) 62vmin, rgba(4, 8, 14, .55) 100vmax);
+}
+.scope-blur {
+  backdrop-filter: blur(2.5px);
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, transparent 46vmin, #000 68vmin);
+  mask-image: radial-gradient(circle at 50% 50%, transparent 46vmin, #000 68vmin);
+}
+
+/* ---------- Menü ---------- */
+#menu {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px;
+  overflow: auto;
+  background: linear-gradient(rgba(10, 16, 28, .45), rgba(10, 16, 28, .75));
+}
+.panel { width: min(1000px, 100%); margin: auto; text-align: center; }
+h1 { font-size: clamp(42px, 9vmin, 84px); letter-spacing: 6px; line-height: 1; text-shadow: 0 6px 0 rgba(0, 0, 0, .45); }
+h1 span { color: #ff7a3d; }
+.sub { margin: 8px 0 18px; opacity: .85; font-size: 17px; }
+.cards { display: flex; gap: 16px; }
+.card {
+  flex: 1;
+  cursor: pointer;
+  padding: 16px;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  background: rgba(20, 30, 48, .88);
+  border: 3px solid #33445f;
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+  transition: transform .12s, border-color .12s, background .12s;
+}
+.card:hover { transform: translateY(-4px); border-color: #7b92b5; }
+.card.selected { border-color: #ff7a3d; background: rgba(62, 40, 40, .94); }
+.card svg { width: 100%; height: 76px; fill: #cfd8e6; }
+.card.selected svg { fill: #ffd32a; }
+.card h2 { font-size: 28px; letter-spacing: 2px; margin: 4px 0; }
+.card p { font-size: 14px; opacity: .8; min-height: 40px; }
+.card ul { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 10px; }
+.card li { font-size: 12px; padding: 3px 8px; background: rgba(255, 255, 255, .1); }
+
+#start {
+  margin-top: 18px;
+  padding: 14px 46px;
+  font: 700 20px "Bahnschrift", "Segoe UI", sans-serif;
+  letter-spacing: 2px;
+  color: #101722;
+  background: #ffd32a;
+  border: 0;
+  cursor: pointer;
+  box-shadow: 0 6px 0 #a87f00;
+}
+#start:active:not(:disabled) { transform: translateY(4px); box-shadow: 0 2px 0 #a87f00; }
+#start:disabled { background: #55647c; color: #c4cede; box-shadow: 0 6px 0 #2c374a; cursor: default; }
+.panel.hidden { display: none; }
+.home-box { display: flex; flex-direction: column; gap: 14px; width: min(360px, 100%); margin: 10px auto 0; }
+.field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; letter-spacing: 3px; text-align: left; opacity: .9; }
+.home-box input {
+  padding: 12px 14px; font: 700 18px "Bahnschrift", "Segoe UI", sans-serif; letter-spacing: 2px;
+  color: #fff; background: rgba(20, 30, 48, .88); border: 3px solid #33445f; outline: none;
+}
+.home-box input:focus { border-color: #ff7a3d; }
+.big {
+  padding: 14px; font: 700 20px "Bahnschrift", "Segoe UI", sans-serif; letter-spacing: 2px;
+  color: #101722; background: #ffd32a; border: 0; cursor: pointer; box-shadow: 0 6px 0 #a87f00;
+}
+.big:active { transform: translateY(4px); box-shadow: 0 2px 0 #a87f00; }
+.big.alt { color: #fff; background: #33445f; box-shadow: 0 6px 0 #1c2638; }
+.big.alt:active { box-shadow: 0 2px 0 #1c2638; }
+.join { display: flex; gap: 10px; }
+.join input { width: 120px; text-align: center; text-transform: uppercase; }
+.join .big { flex: 1; }
+#home-hint { min-height: 20px; color: #ffd32a; font-size: 14px; }
+.link { margin-top: 10px; padding: 6px 12px; font: inherit; font-size: 14px; color: #cfd8e6; background: none; border: 0; cursor: pointer; opacity: .8; }
+.link:hover { opacity: 1; color: #ff7a3d; }
+#menu-hint { min-height: 20px; margin-top: 12px; color: #ffd32a; font-size: 14px; }
+.keys { margin-top: 6px; font-size: 12px; opacity: .7; }
+.setting { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 0 auto 18px; font-size: 13px; letter-spacing: 2px; }
+.setting input { width: 260px; accent-color: #ff7a3d; cursor: pointer; }
+.setting output { min-width: 44px; text-align: left; font-weight: 700; color: #ffd32a; font-variant-numeric: tabular-nums; }
+
+#error { position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 10; padding: 12px; background: #b3202e; font-size: 14px; }
+
+@media (max-width: 760px) { .cards { flex-direction: column; } }
+
+/* ---------- Rail-Cannon ---------- */
+.card.special h2 { color: #35e8ff; }
+.card.special.selected { border-color: #35e8ff; background: rgba(18, 52, 66, .94); }
+.card.special.selected svg { fill: #35e8ff; }
+#flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
+
+/* ---------- Supernova ---------- */
+.panel { width: min(1180px, 100%); }
+@media (max-width: 960px) { .cards { flex-direction: column; } }
+.card.nova h2 { color: #c9a8ff; }
+.card.nova.selected { border-color: #b48cff; background: rgba(40, 24, 72, .94); }
+.card.nova.selected svg { fill: #b48cff; }
+.card svg .ring { fill: none; stroke: #cfd8e6; stroke-width: 5; }
+.card.selected svg .ring { stroke: #ffd32a; }
+.card.nova.selected svg .ring { stroke: #fff; }
+.card .tag { margin-top: 6px; font-size: 11px; letter-spacing: 3px; color: #ff7a3d; }
+
+/* Sog-Vignette beim Aufladen und wenn eine Singularität zerrt */
+#pull {
+  position: absolute; inset: 0; opacity: 0; visibility: hidden;
+  background: radial-gradient(ellipse at center, transparent 28%, rgba(88, 32, 190, .55) 70%, rgba(14, 4, 40, .92) 100%);
+}
+#charge { position: absolute; left: 50%; top: calc(50% + 56px); transform: translateX(-50%); text-align: center; font-size: 13px; letter-spacing: 3px; color: #d9c4ff; }
+#charge .bar { width: 200px; height: 7px; margin-top: 6px; background: rgba(0, 0, 0, .55); }
+#charge b { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #7a3cff, #d8b8ff); }
+#charge.full b { background: #fff; animation: chargeBlink .12s infinite alternate; }
+#charge.full span { color: #fff; }
+@keyframes chargeBlink { from { opacity: 1; } to { opacity: .35; } }
+
+/* ---------- RAGNARÖK ---------- */
+.panel { width: min(1320px, 100%); }
+/* Fünf Karten: nebeneinander, bei wenig Platz umbrechen statt untereinander stapeln */
+.cards { flex-direction: row; flex-wrap: wrap; gap: 12px; }
+.card { flex: 1 1 170px; padding: 14px 10px; }
+.card svg { height: 64px; }
+.card h2 { font-size: 22px; }
+.card p { font-size: 13px; min-height: 54px; }
+.setting { margin-top: 18px; }
+.card.ragnarok h2 { color: #ff5a3d; }
+.card.ragnarok .beam { fill: rgba(255, 90, 61, .45); }
+.card.ragnarok.selected { border-color: #ff3b1f; background: rgba(70, 14, 10, .94); }
+.card.ragnarok.selected svg { fill: #ff7a5d; }
+.card.ragnarok.selected svg .beam { fill: #fff; }
+#pull.red { background: radial-gradient(ellipse at center, transparent 30%, rgba(190, 30, 16, .5) 70%, rgba(40, 4, 2, .9) 100%); }
+#charge.red { color: #ffb4a6; }
+#charge.red b { background: linear-gradient(90deg, #8a0f08, #ff5a3d); }
+#charge.red.full b { background: #fff; }
+#uplink { position: absolute; left: 50%; top: 14%; transform: translateX(-50%); text-align: center; font-size: 15px; letter-spacing: 4px; color: #ffcfc4; text-shadow: 0 0 12px #ff2a1a; }
+#uplink .bar { width: 320px; height: 6px; margin: 6px auto 0; background: rgba(0, 0, 0, .55); }
+/* ---------- Gunship-Killstreak ---------- */
+#streak { margin-top: 10px; font-size: 11px; letter-spacing: 3px; opacity: .85; }
+#streak .bar { width: 130px; height: 5px; margin: 4px 0; background: rgba(0, 0, 0, .5); }
+#streak b { display: block; height: 100%; width: 0; background: #9aa7b8; }
+#streak em { font-style: normal; font-size: 12px; }
+#streak.ready { opacity: 1; color: #ffd32a; animation: streakBlink .5s infinite alternate; }
+#streak.ready b { background: #ffd32a; }
+@keyframes streakBlink { from { opacity: 1; } to { opacity: .45; } }
+
+/* Im Gunship verschwindet das normale HUD, nur Punkte und Popups bleiben. */
+#hud.gunship > :not(#gunship):not(#popups):not(#flash):not(#score) { display: none !important; }
+#hud.gunship #score { top: auto; bottom: 70px; left: 50%; transform: translateX(-50%); text-align: center; color: #e8e8e8; }
+#hud.gunship #streak { display: none; }
+#hud.gunship .popup { color: #fff !important; }
+#gunship { position: absolute; inset: 0; color: #e9e9e9; font: 700 13px "Consolas", "Lucida Console", monospace; letter-spacing: 2px; text-shadow: none; }
+#gs-noise { position: absolute; inset: 0; opacity: .13; mix-blend-mode: screen; }
+.gs-scan { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .22) 0 1px, transparent 1px 3px); }
+.gs-vignette { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, .75) 100%); }
+.gs-corner { position: absolute; width: 60px; height: 60px; border: 0 solid rgba(255, 255, 255, .8); }
+.gs-corner.tl { left: 7%; top: 9%; border-width: 3px 0 0 3px; }
+.gs-corner.tr { right: 7%; top: 9%; border-width: 3px 3px 0 0; }
+.gs-corner.bl { left: 7%; bottom: 9%; border-width: 0 0 3px 3px; }
+.gs-corner.br { right: 7%; bottom: 9%; border-width: 0 3px 3px 0; }
+.gs-head { position: absolute; left: 7%; top: calc(9% - 26px); }
+.gs-head .rec { color: #fff; margin-left: 14px; animation: streakBlink .6s infinite alternate; }
+#gs-tele { position: absolute; left: calc(7% + 14px); top: calc(9% + 18px); line-height: 1.6; font-size: 12px; opacity: .9; }
+.gs-guns { position: absolute; right: calc(7% + 14px); top: calc(9% + 18px); text-align: right; }
+.gs-gun { position: relative; margin-bottom: 8px; padding: 3px 8px; opacity: .55; border: 2px solid transparent; }
+.gs-gun b { margin-right: 6px; }
+.gs-gun i { position: absolute; left: 0; bottom: -4px; height: 2px; width: var(--load, 100%); background: #fff; }
+.gs-gun.active { opacity: 1; border-color: #fff; }
+.gs-time { position: absolute; right: calc(7% + 14px); bottom: calc(9% + 14px); font-size: 34px; }
+.gs-time small { font-size: 12px; margin-left: 6px; }
+#gunship.ending .gs-time { animation: streakBlink .25s infinite alternate; }
+.gs-help { position: absolute; left: 50%; bottom: 3%; transform: translateX(-50%); font-size: 11px; opacity: .75; white-space: nowrap; }
+/* Fadenkreuze je Kanone */
+#gs-cross { position: absolute; left: 50%; top: 50%; }
+#gs-cross i { position: absolute; background: #fff; display: none; }
+#gs-cross .a, #gs-cross .b { width: 2px; height: 40px; left: -1px; }
+#gs-cross .a { top: -56px; } #gs-cross .b { top: 16px; }
+#gs-cross .c, #gs-cross .d { height: 2px; width: 40px; top: -1px; }
+#gs-cross .c { left: -56px; } #gs-cross .d { left: 16px; }
+#gs-cross .dot { width: 4px; height: 4px; left: -2px; top: -2px; }
+#gs-cross .box { background: none; border: 2px solid #fff; }
+.gs-cross-25 .a, .gs-cross-25 .b, .gs-cross-25 .c, .gs-cross-25 .d, .gs-cross-25 .dot { display: block !important; }
+.gs-cross-40 .a, .gs-cross-40 .b, .gs-cross-40 .c, .gs-cross-40 .d { display: block !important; }
+.gs-cross-40 .box { display: block !important; width: 34px; height: 34px; left: -17px; top: -17px; }
+.gs-cross-105 .box { display: block !important; width: 120px; height: 120px; left: -60px; top: -60px; }
+.gs-cross-105 .a, .gs-cross-105 .b, .gs-cross-105 .c, .gs-cross-105 .d { display: block !important; }
+.gs-cross-105 .a { top: -120px; height: 60px; } .gs-cross-105 .b { top: 60px; height: 60px; }
+.gs-cross-105 .c { left: -120px; width: 60px; } .gs-cross-105 .d { left: 60px; width: 60px; }
+.gs-cross-105 .dot { display: block !important; }
+
+#uplink b { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #ff2a1a, #ffd32a); }
