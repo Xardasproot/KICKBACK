@@ -724,6 +724,11 @@
   }
 
   input.onLockChange = setPlaying;
+  net.onLost = () => {
+    setPlaying(false);
+    if (document.pointerLockElement) document.exitPointerLock();
+    menu.quit('The host left – the room is closed.');
+  };
   document.addEventListener('pointerlockerror', () => menu.message('Could not capture the mouse – please click again.'));
 
   // Staub und Funken an der Wand, solange man daran entlangläuft.

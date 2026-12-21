@@ -157,10 +157,11 @@
       this.links.set(conn.peer, conn);
       conn.on('data', (msg) => this.receive(conn.peer, msg));
       conn.on('close', () => {
+        if (this.links.get(conn.peer) !== conn) return;   // selbst gegangen (leave)
         this.links.delete(conn.peer);
         if (this.session && this.session.mode === 'join') {
-          this.report('Lost connection to the host.');
           this.clearRemotes();
+          if (this.onLost) this.onLost();
         } else {
           this.drop(conn.peer);
           this.broadcast({ id: conn.peer, gone: true });
@@ -285,8 +286,9 @@
     leave() {
       clearInterval(this.sender);
       this.clearRemotes();
-      for (const conn of this.links.values()) conn.close();
+      const links = [...this.links.values()];
       this.links.clear();
+      for (const conn of links) conn.close();
       const peer = this.peer;
       this.peer = null;   // zuerst, damit der 'disconnected'-Handler beim destroy() nicht neu verbindet
       if (peer) peer.destroy();

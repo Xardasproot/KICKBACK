@@ -40,6 +40,7 @@ Haken = eingebaut **und** im Browser geprüft.
 - [x] Grafik: Auflösung, Schatten, FPS-Anzeige
 - [x] Minikarte (dreht sich mit, Norden markiert) und große Karte
 - [x] Punktetabelle, Killfeed
+- [x] Geht der Host, kommen Gäste mit Hinweis ins Startmenü (vorher blieben sie allein im Match hängen)
 - [x] Laufbahn: Kills, Siege, Level und Rang bleiben gespeichert
 - [x] Test-Menü mit Cheats (nur allein)
 

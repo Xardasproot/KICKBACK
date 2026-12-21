@@ -132,11 +132,7 @@
       for (const el of [this.botCount, this.botLevel]) el.addEventListener('change', () => { this.setBots(); el.blur(); });
       this.lobbyStart.addEventListener('click', () => onMatch(this.net.gameMode));
       document.getElementById('lobby-free').addEventListener('click', () => this.screen('loadout'));
-      document.getElementById('lobby-leave').addEventListener('click', () => {
-        this.net.leave();
-        this.setMatch(false);
-        this.screen('home');
-      });
+      document.getElementById('lobby-leave').addEventListener('click', () => this.quit());
 
       this.startButton = document.getElementById('start');
       this.hint = document.getElementById('menu-hint');
@@ -352,6 +348,14 @@
         this.startButton.textContent = 'Pick a weapon first';
       }
       if (running && !this.lobby.classList.contains('hidden')) this.screen('loadout');
+    }
+
+    /** Raum verlassen, zurück ins Startmenü. */
+    quit(text = '') {
+      this.net.leave();
+      this.setMatch(false);
+      this.screen('home');
+      this.homeHint.textContent = text;
     }
 
     screen(which) {
