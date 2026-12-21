@@ -1,125 +1,132 @@
-# KICKBACK – Low-Poly-FPS
+# KICKBACK – Low-Poly FPS
 
-## Starten
+## Play
 
-`index.html` doppelklicken. Kein Build, keine Installation. Für Three.js (CDN) wird eine Internetverbindung gebraucht.
+Online: **https://xardasproot.github.io/KICKBACK/**
 
-## Steuerung
+Locally: double-click `index.html`. No build, no install. Three.js (CDN) needs an internet connection.
 
-| Taste | Aktion |
+## Multiplayer
+
+One player clicks **CREATE ROOM** and shares the 5-character code, the others enter it and click **JOIN**. Everyone sees each other as figures with name tags. Browsers connect directly (WebRTC via PeerJS); the host relays position, view direction and name. Hits and damage are still local. Code: `src/net.js`.
+
+## Controls
+
+| Key | Action |
 |---|---|
-| WASD | Bewegen |
-| Shift (halten) | Sprint |
-| C | Am Boden mit Tempo: Slide · langsam: Ducken · in der Luft: Slam |
-| Q | Dash (2 Ladungen) |
-| Maus | Zielen |
-| Leertaste | Springen, in der Luft Doppelsprung; an einer Wand: Absprung vom Wallrun; halten = Bunnyhop |
-| Linksklick | Schießen (Supernova / RAGNARÖK: halten = aufladen, loslassen = feuern) |
-| Rechtsklick (halten) | ADS / Zielfernrohr |
-| R | Nachladen |
-| G | Gunship rufen (nach 10 Abschüssen) |
-| Tab / ESC | Zurück zur Waffenauswahl |
+| WASD | Move |
+| Shift (hold) | Sprint |
+| C | On the ground with speed: slide · slow: crouch · in the air: slam |
+| Q | Dash (2 charges) |
+| Mouse | Aim |
+| Space | Jump, in the air double jump; on a wall: jump off the wallrun; hold = bunny hop |
+| Left click | Fire (Supernova / RAGNARÖK: hold = charge, release = fire) |
+| Right click (hold) | ADS / scope |
+| R | Reload |
+| G | Call the gunship (after 10 kills) |
+| Tab / ESC | Back to weapon select |
 
-## Aufbau
+## Structure
 
-| Datei | Inhalt |
+| File | Contents |
 |---|---|
-| `src/config.js` | Alle Werte: Waffen, Recoil, Streuung, Bewegung |
-| `src/util.js` | Mathe-Helfer, Feder, Flat-Shading-Material |
-| `src/audio.js` | Synthetisierte Sounds (Web Audio) |
-| `src/input.js` | Tastatur, Maus, Pointer Lock |
-| `src/world.js` | Arena, Movement-Parcours, Sprungpads, Licht, Kollisionsboxen |
-| `src/effects.js` | Partikel, Rauch, Leuchtspur, Einschüsse, Mündungsfeuer |
-| `src/viewmodels.js` | Waffenmodelle |
-| `src/scope-optic.js` | 3D-Zielfernrohr der Sniper (Tubus, Linsen, Mil-Dot-Absehen) |
-| `src/rail-cannon.js` | Viewmodel und Nachlademechanik der Rail-Cannon |
-| `src/explosion.js` | Schockwelle, Trümmer und Feuer am Einschlag |
-| `src/supernova.js` | Viewmodel der Supernova (Gyro-Ringe, schwarzer Kern, Aufladeanimation) |
-| `src/singularity.js` | Geschoss der Supernova: Flug, Sog, Kollaps, Detonation |
-| `src/ragnarok.js` | Viewmodel von RAGNARÖK (Satellitenschüssel, Antenne, Klauen um die rote Linse) |
-| `src/orbital.js` | Orbitalschlag: Ziellaser, Uplink, Orbitallanze, Meteoriten, Finale |
-| `src/gunship.js` | Gunship-Killstreak: Kreisflug, Wärmebild, drei Bordkanonen |
-| `src/camera-rig.js` | Kamera-Kick, Shake, FOV-Punch |
-| `src/player.js` | Bewegung: Slide, Dash, Doppelsprung, Slam, Klettern, Wallrun, Kollision, Knockback |
-| `src/weapons.js` | Magazin, Feuerrate, Nachladen, Waffenanimation |
-| `src/targets.js` | Gegner und Zielscheiben |
-| `src/hud.js`, `src/menu.js` | Oberfläche |
-| `src/game.js` | Zusammenbau und Spielschleife |
+| `src/config.js` | All values: weapons, recoil, spread, movement |
+| `src/util.js` | Math helpers, spring, flat-shading material |
+| `src/audio.js` | Synthesized sounds (Web Audio) |
+| `src/input.js` | Keyboard, mouse, pointer lock |
+| `src/world.js` | Arena, movement course, jump pads, lights, collision boxes |
+| `src/effects.js` | Particles, smoke, tracers, bullet holes, muzzle flash |
+| `src/viewmodels.js` | Weapon models |
+| `src/scope-optic.js` | 3D sniper scope (tube, lenses, mil-dot reticle) |
+| `src/rail-cannon.js` | Rail-cannon viewmodel and reload mechanism |
+| `src/explosion.js` | Shockwave, debris and fire at the impact |
+| `src/supernova.js` | Supernova viewmodel (gyro rings, black core, charge animation) |
+| `src/singularity.js` | Supernova projectile: flight, pull, collapse, detonation |
+| `src/ragnarok.js` | RAGNARÖK viewmodel (satellite dish, antenna, claws around the red lens) |
+| `src/orbital.js` | Orbital strike: target laser, uplink, orbital lance, meteors, finale |
+| `src/gunship.js` | Gunship killstreak: circling flight, thermal view, three onboard guns |
+| `src/camera-rig.js` | Camera kick, shake, FOV punch |
+| `src/player.js` | Movement: slide, dash, double jump, slam, climbing, wallrun, collision, knockback |
+| `src/weapons.js` | Magazine, fire rate, reloading, weapon animation |
+| `src/targets.js` | Enemies and target boards |
+| `src/net.js` | Multiplayer: rooms, connections, other players' figures |
+| `src/hud.js`, `src/menu.js` | User interface |
+| `src/game.js` | Wiring and game loop |
 
-Die Dateien sind bewusst klassische Skripte (Namensraum `FPS`) statt ES-Module, weil Browser Module nicht über `file://` laden.
+The files are deliberately classic scripts (namespace `FPS`) instead of ES modules, because browsers don't load modules over `file://`.
 
-## Recoil anpassen
+## Tuning recoil
 
-In `src/config.js` unter `weapons.*.recoil` (Kamera) und `viewKick` (Waffe in der Hand).
+In `src/config.js` under `weapons.*.recoil` (camera) and `viewKick` (weapon in hand).
 
-## Testmodus
+## Test mode
 
-`index.html?debug` startet ohne Pointer Lock und stellt `FPS.debug` in der Konsole bereit.
+`index.html?debug` starts without pointer lock and exposes `FPS.debug` in the console.
 
 ## Rail-Cannon
 
-Die dritte Waffe: 2 Schuss, 4,6 s Nachladen (nach dem letzten Schuss automatisch). Jeder Einschlag sprengt und schleudert alles im Umkreis weg, und der Rückstoß wirft dich selbst durch die Luft. Schräg nach unten schießen und dabei springen ergibt den weitesten Flug.
+The third weapon: 2 rounds, 4.6 s reload (automatic after the last shot). Every impact explodes and flings everything nearby away, and the recoil launches you through the air. Shooting diagonally down while jumping gives the longest flight.
 
-Die Extremwerte stehen in `src/config.js` unter `weapons.rail`: `recoil` (Kamera), `launch` (Selbst-Schleuderung) und `explosion` (Radius, Hitstop, Trümmer, Schleudertempo).
+The extreme values are in `src/config.js` under `weapons.rail`: `recoil` (camera), `launch` (self-launch) and `explosion` (radius, hitstop, debris, launch speed).
 
 ## Movement
 
-KICKBACK ist ein Movement-Shooter. Tempo wird mitgenommen statt abgebremst:
+KICKBACK is a movement shooter. Speed is carried, not braked:
 
-- **Slide (C mit Tempo):** Schub nach vorn, kaum Reibung, lenkbar. **Slide-Jump** (Leertaste im Slide) nimmt das ganze Tempo mit in die Luft.
-- **Bunnyhop:** Wer direkt nach der Landung wieder springt (oder die Leertaste hält), verliert kein Tempo.
-- **Air-Strafing:** Bei hohem Tempo in der Luft A/D halten und mit der Maus mitdrehen – wie in Quake gewinnt man dabei Tempo.
-- **Doppelsprung:** ein zusätzlicher Sprung in der Luft, lenkt in die gedrückte Richtung um. Wird am Boden und an Wänden aufgefrischt.
-- **Dash (Q):** harter Schub in Laufrichtung (ohne Eingabe: Blickrichtung), auch in der Luft. Zwei Ladungen, die sich nachladen.
-- **Slam (C in der Luft):** senkrecht nach unten, Druckwelle beim Aufprall schleudert Gegner weg. C gehalten = direkt weiter in einen Slide mit Extra-Schub.
-- **Klettern:** Mit W in der Luft gegen eine Kante bis ca. 2 m Höhe – man zieht sich automatisch hoch.
-- **Ducken (C langsam):** kleiner und langsamer; unter Hindernissen bleibt man geduckt.
+- **Slide (C with speed):** forward boost, barely any friction, steerable. **Slide jump** (Space while sliding) carries all the speed into the air.
+- **Bunny hop:** Jump right after landing (or hold Space) and you lose no speed.
+- **Air strafing:** At high speed in the air, hold A/D and turn with the mouse – like in Quake, you gain speed.
+- **Double jump:** one extra jump in the air, redirects toward the held direction. Refreshed on the ground and on walls.
+- **Dash (Q):** hard push in the movement direction (no input: view direction), also in the air. Two charges that recharge.
+- **Slam (C in the air):** straight down, the shockwave on impact flings enemies away. Keep C held to go straight into a slide with extra boost.
+- **Climbing:** Push W against a ledge up to about 2 m high while in the air – you pull yourself up automatically.
+- **Crouch (C slowly):** smaller and slower; under obstacles you stay crouched.
 
-Sichtfeld, Speedlines und Tacho reagieren auf das Tempo. Alle Werte stehen in `src/config.js` unter `player.move`.
+Field of view, speed lines and speedometer react to speed. All values are in `src/config.js` under `player.move`.
 
-## Die Map
+## The map
 
-Die Arena ist 90 × 90 m groß. In der Mitte liegt die Schießbahn mit den Gegnern, außen herum ein Rundkurs (gelbe Pfeile auf dem Boden):
+The arena is 90 × 90 m. In the middle is the shooting range with the enemies, around it a circuit (yellow arrows on the ground):
 
-1. **Slide-Tunnel** (Südwesten): Dach auf 1,3 m – nur im Slide oder geduckt passierbar.
-2. **Kletterblöcke** (Westen): vier Blöcke, jeder 1,2 m höher, zum Hochspringen und Hochziehen.
-3. **Laufsteg** auf 4,8 m mit wachsenden Lücken: 1,5 m, 5 m (Sprung), 8 m (Doppelsprung oder Dash).
-4. **Turm und Brücke** (Norden) mit einer 6-m-Lücke, Gegner laufen oben mit.
-5. **Treppe** (Stufen 40 cm, man läuft sie ohne Springen hoch) hinunter nach Osten.
-6. **Wallrun-Gasse** (Osten): fünf 10 m hohe Wände abwechselnd links und rechts – von Wand zu Wand springen.
-7. **Slide-Balken** (Südosten): vier Querbalken auf 1,3 m, darunter durchsliden.
+1. **Slide tunnel** (southwest): roof at 1.3 m – only passable sliding or crouched.
+2. **Climbing blocks** (west): four blocks, each 1.2 m higher, to jump and pull yourself up.
+3. **Catwalk** at 4.8 m with growing gaps: 1.5 m, 5 m (jump), 8 m (double jump or dash).
+4. **Tower and bridge** (north) with a 6 m gap, enemies walk along the top.
+5. **Stairs** (40 cm steps, you walk up without jumping) down to the east.
+6. **Wallrun alley** (east): five 10 m high walls alternating left and right – jump from wall to wall.
+7. **Slide beams** (southeast): four crossbeams at 1.3 m, slide under them.
 
-Dazu im Mittelfeld ein **Kamin** aus zwei parallelen Wänden, eine Reihe **Hürden** mit Podest am Ende und fünf **Sprungpads** (leuchtend blau), darunter eines mitten über der Schießbahn für Slams auf die Gegner. Größe und Startpunkt stehen in `src/config.js` unter `arena`, der Parcours in `src/world.js` (`addCourse`).
+In the middle field there's also a **chimney** of two parallel walls, a row of **hurdles** with a platform at the end and five **jump pads** (glowing blue), one of them right above the shooting range for slams onto the enemies. Size and spawn point are in `src/config.js` under `arena`, the course in `src/world.js` (`addCourse`).
 
 ## Wallrunning
 
-In der Luft an eine Wand (Arenawand, Container, Kisten ab ca. 1,5 m Höhe) heranspringen, **W** halten und ungefähr parallel zur Wand blicken: Man läuft an der Wand entlang, die Kamera kippt, das Sichtfeld weitet sich, eine Leiste zeigt die Restzeit. **Leertaste** springt von der Wand ab, ein Absprung lässt sich mit Schüssen der Rail-Cannon oder Supernova kombinieren. Alle Werte stehen in `src/config.js` unter `player.wallrun`.
+Jump at a wall in the air (arena wall, containers, crates from about 1.5 m high), hold **W** and look roughly parallel to the wall: you run along the wall, the camera tilts, the field of view widens and a bar shows the time left. **Space** jumps off the wall; a jump-off combines well with Rail-Cannon or Supernova shots. All values are in `src/config.js` under `player.wallrun`.
 
 ## Supernova
 
-Noch massiver als die Rail-Cannon. **Linksklick halten** lädt auf (Ringe drehen hoch, Bild wackelt, Sichtfeld zieht sich zusammen, Sog-Vignette), Loslassen feuert eine fliegende Singularität. Zu kurzes Halten bricht ab, zu langes löst von selbst aus. Beim Einschlag saugt sie 1,7 s lang alles in 48 m Umkreis ein (Ziele kreisen spiralförmig, Trümmer stürzen hinein, der Himmel wird dunkel, auch der Spieler wird gezogen), kollabiert und detoniert als Supernova mit Lichtsäule, drei Druckwellen, Hitstop und Weißblitz über die ganze Arena. Wer nahe dabei steht, wird weggeschleudert. Alle Extremwerte stehen in `src/config.js` unter `weapons.nova`.
+Even more massive than the Rail-Cannon. **Hold left click** to charge (rings spin up, the screen shakes, the field of view narrows, pull vignette), release to fire a flying singularity. Holding too briefly cancels, holding too long fires on its own. On impact it pulls in everything within 48 m for 1.7 s (targets spiral in, debris falls in, the sky goes dark, the player gets pulled too), collapses and detonates as a supernova with a pillar of light, three shockwaves, hitstop and a white flash across the whole arena. Anyone standing close gets flung away. All extreme values are in `src/config.js` under `weapons.nova`.
 
 ## RAGNARÖK
 
-Über der Supernova. **Linksklick halten** richtet die Satelliten aus: Ein roter Ziellaser zeigt auf den Boden, eine Zielmarkierung zieht sich zusammen, ein Piepen wird immer schneller, der Himmel färbt sich rot. Bei voller Ladung steht „ZIEL ERFASST“. Loslassen schießt einen Uplink-Strahl senkrecht in den Himmel und schleudert dich nach hinten. Dann läuft der Weltuntergang in vier Phasen ab:
+Beyond the Supernova. **Hold left click** to align the satellites: a red target laser points at the ground, a target marker contracts, a beep gets faster and faster, the sky turns red. At full charge it says "TARGET LOCKED". Releasing shoots an uplink beam straight into the sky and throws you backward. Then the apocalypse plays out in four phases:
 
-1. **Orbitallanze:** Eine Lichtsäule schlägt am markierten Punkt ein und brennt gut 4 s lang. Nach einer halben Sekunde folgt sie deinem Fadenkreuz (bis 30 m/s). Alles in ihrer Nähe fliegt weg, sie hinterlässt eine schwarze Brandschneise, und alle 0,4 s explodiert der Boden. Kommst du ihr selbst zu nahe, wirft sie dich weg.
-2. **Meteoritenhagel:** 18 glühende Brocken stürzen über die Arena, die Hälfte rund um das Ende der Lanze.
-3. **Letzter Schlag:** Ein gleißender Faden, ein schriller Ton und dann die größte Detonation im Spiel: 46 m Radius, drei Druckwellen, Pilzwolke, Weißblitz.
-4. **Zeitlupe:** 1,4 s lang läuft die Welt auf 28 % Tempo. Umsehen bleibt normal schnell.
+1. **Orbital lance:** A pillar of light strikes the marked point and burns for a good 4 s. After half a second it follows your crosshair (up to 30 m/s). Everything near it flies away, it leaves a black scorched trail, and every 0.4 s the ground explodes. Get too close yourself and it throws you away.
+2. **Meteor shower:** 18 glowing rocks crash across the arena, half of them around the end of the lance.
+3. **Final strike:** A blinding thread, a shrill tone and then the biggest detonation in the game: 46 m radius, three shockwaves, mushroom cloud, white flash.
+4. **Slow motion:** For 1.4 s the world runs at 28 % speed. Looking around stays at normal speed.
 
-Solange der Schlag läuft, gibt es keinen zweiten. Danach wechselt die Waffe von selbst das Zielmodul. Alle Werte stehen in `src/config.js` unter `weapons.ragnarok`.
+While the strike is running, there's no second one. Afterwards the weapon swaps its target module on its own. All values are in `src/config.js` under `weapons.ragnarok`.
 
-## Gunship-Killstreak
+## Gunship killstreak
 
-Unter dem Punktestand zählt eine Leiste die Abschüsse mit. Nach **10 Abschüssen** steht dort „BEREIT – G DRÜCKEN“. **G** ruft das Gunship: Die Kamera kreist 40 Sekunden lang 80 m hoch über der Arena, das Bild wird zur Wärmebildkamera (Gegner leuchten weiß-heiß, die Welt ist kalt und grau, dazu Bildrauschen, Zeilen und Telemetrie). Die Maus schiebt den Zielpunkt, der trotz Kreisflug auf dem Boden stehen bleibt.
+Below the score, a bar counts your kills. After **10 kills** it says "READY – PRESS G". **G** calls the gunship: the camera circles 80 m above the arena for 40 seconds and the image turns into a thermal camera (enemies glow white-hot, the world is cold and grey, plus image noise, scanlines and telemetry). The mouse moves the aim point, which stays fixed on the ground despite the circling flight.
 
-| Taste | Funktion |
+| Key | Function |
 |---|---|
-| Linksklick | Feuer |
-| Rechtsklick (halten) | Zoom |
-| 1 / 2 / 3 | 25 mm (Dauerfeuer) / 40 mm / 105 mm (riesige Explosion, lange Ladezeit) |
-| F | Weiß-heiß / Schwarz-heiß |
-| G | Abbrechen |
+| Left click | Fire |
+| Right click (hold) | Zoom |
+| 1 / 2 / 3 | 25 mm (full auto) / 40 mm / 105 mm (huge explosion, long reload) |
+| F | White-hot / black-hot |
+| G | Abort |
 
-Eine Raute markiert den eigenen Spieler. Abschüsse aus dem Gunship zählen nicht für den nächsten Killstreak. Alle Werte stehen in `src/config.js` unter `gunship`.
+A diamond marks your own player. Kills from the gunship don't count toward the next killstreak. All values are in `src/config.js` under `gunship`.

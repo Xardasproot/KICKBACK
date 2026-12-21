@@ -13,7 +13,7 @@
       const script = document.createElement('script');
       script.src = PEERJS_URL;
       script.onload = resolve;
-      script.onerror = () => { peerjsLoading = null; reject(new Error('PeerJS konnte nicht geladen werden (Internet?)')); };
+      script.onerror = () => { peerjsLoading = null; reject(new Error('Could not load PeerJS (no internet?)')); };
       document.head.appendChild(script);
     });
     return peerjsLoading;
@@ -85,12 +85,12 @@
       await new Promise((resolve, reject) => {
         const fail = (err) => {
           const messages = {
-            'unavailable-id': 'Dieser Raum-Code ist schon vergeben – bitte neu erstellen.',
-            'peer-unavailable': `Raum ${session.room} nicht gefunden.`,
-            network: 'Keine Verbindung zum Vermittlungsserver.',
-            'server-error': 'Vermittlungsserver nicht erreichbar.'
+            'unavailable-id': 'This room code is already taken – please create a new one.',
+            'peer-unavailable': `Room ${session.room} not found.`,
+            network: 'No connection to the matchmaking server.',
+            'server-error': 'Matchmaking server unreachable.'
           };
-          reject(new Error(messages[err.type] || `Verbindungsfehler (${err.type || err.message})`));
+          reject(new Error(messages[err.type] || `Connection error (${err.type || err.message})`));
         };
         peer.on('error', fail);
         peer.on('open', () => {
@@ -106,7 +106,7 @@
       });
       // Nach dem Verbinden: Fehler nur noch melden, nicht mehr werfen.
       peer.off('error');
-      peer.on('error', (err) => this.report(`Netzwerkfehler: ${err.type}`));
+      peer.on('error', (err) => this.report(`Network error: ${err.type}`));
       // Vermittlungsserver weg → neu anmelden; laufende Verbindungen bleiben. Nicht nach leave(), sonst lebt der Raum weiter.
       peer.on('disconnected', () => { if (this.peer === peer) peer.reconnect(); });
       this.sender = setInterval(() => this.send(), SEND_RATE * 1000);
@@ -123,7 +123,7 @@
       conn.on('close', () => {
         this.links.delete(conn.peer);
         if (this.session && this.session.mode === 'join') {
-          this.report('Verbindung zum Host verloren.');
+          this.report('Lost connection to the host.');
           this.clearRemotes();
         } else {
           this.drop(conn.peer);
@@ -142,7 +142,7 @@
       if (msg.gone) {
         this.drop(id);
       } else if (Array.isArray(msg.p) && msg.p.length === 4 && msg.p.every(Number.isFinite)) {
-        this.place(id, String(msg.name || 'Spieler').slice(0, 16), msg.p);
+        this.place(id, String(msg.name || 'Player').slice(0, 16), msg.p);
       } else {
         return;
       }
@@ -224,9 +224,9 @@
     net.receive('a', { p: [1, 2, 'x', 0] });
     net.receive('b', { p: [NaN, 0, 0, 0] });
     net.receive('c', { p: [1, 2, 3] });
-    net.receive('d', 'kaputt');
+    net.receive('d', 'broken');
     net.receive('e', { p: [1, 2, 3, 0.5], name: 'X'.repeat(50) });
-    console.assert(net.remotes.size === 1 && net.remotes.has('e'), 'net: Eingangsprüfung');
+    console.assert(net.remotes.size === 1 && net.remotes.has('e'), 'net: input validation');
     net.clearRemotes();
   }
 

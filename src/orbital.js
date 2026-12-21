@@ -197,10 +197,10 @@
       else if (this.state === 'meteors') tint = this.updateMeteors(dt);
       else if (this.state === 'finale') tint = this.updateFinale(dt);
       this.status = this.state === 'beam'
-        ? { label: 'ORBITALLANZE – MIT DER MAUS STEUERN', fraction: 1 - this.t / this.beamTime }
-        : this.state === 'meteors' ? { label: 'METEORITENHAGEL', fraction: 1 - this.t / this.cfg.meteorTime }
-        : this.state === 'uplink' ? { label: 'UPLINK ZUM SATELLITEN', fraction: this.t / this.cfg.uplinkTime }
-        : this.state === 'finale' ? { label: this.fired ? 'RAGNARÖK' : 'LETZTER SCHLAG', fraction: this.fired ? 0 : 1 }
+        ? { label: 'ORBITAL LANCE – STEER WITH THE MOUSE', fraction: 1 - this.t / this.beamTime }
+        : this.state === 'meteors' ? { label: 'METEOR SHOWER', fraction: 1 - this.t / this.cfg.meteorTime }
+        : this.state === 'uplink' ? { label: 'SATELLITE UPLINK', fraction: this.t / this.cfg.uplinkTime }
+        : this.state === 'finale' ? { label: this.fired ? 'RAGNARÖK' : 'FINAL STRIKE', fraction: this.fired ? 0 : 1 }
         : null;
 
       this.updateMeteorBodies(dt);
@@ -258,7 +258,7 @@
     }
 
     /** Druckwelle an der Lanze; zählt Abschüsse für die Anzeige. */
-    hit(radius, label = 'ORBITALLANZE', power = this.cfg) {
+    hit(radius, label = 'ORBITAL LANCE', power = this.cfg) {
       const ctx = this.ctx;
       const at = this.point.clone().setY(this.point.y + 1);
       const { count, points } = ctx.targets.blast(at, DOWN, { radius, launchSpeed: power.launchSpeed, launchLift: power.launchLift }, null);

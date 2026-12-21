@@ -40,7 +40,7 @@
           this.selected = card.dataset.weapon;
           this.cards.forEach((c) => c.classList.toggle('selected', c === card));
           this.startButton.disabled = false;
-          this.startButton.textContent = 'KLICKEN & LOSBALLERN';
+          this.startButton.textContent = 'CLICK & OPEN FIRE';
           this.hint.textContent = '';
           onSelect(this.selected);
         });
@@ -64,7 +64,7 @@
 
     async choose(mode) {
       if (this.busy) return;
-      const name = cleanName(this.nameInput.value) || 'Spieler';
+      const name = cleanName(this.nameInput.value) || 'Player';
       this.nameInput.value = name;
       try { localStorage.setItem('kickback.name', name); } catch (err) { /* kein Speicher verfügbar */ }
 
@@ -73,7 +73,7 @@
       if (mode === 'join') {
         room = cleanCode(this.codeInput.value);
         if (room.length !== 5) {
-          this.homeHint.textContent = 'Bitte einen 5-stelligen Raum-Code eingeben.';
+          this.homeHint.textContent = 'Please enter a 5-character room code.';
           this.codeInput.focus();
           return;
         }
@@ -81,7 +81,7 @@
       this.session = { mode, name, room };
       if (mode !== 'solo') {
         this.busy = true;
-        this.homeHint.textContent = 'Verbinde …';
+        this.homeHint.textContent = 'Connecting …';
         try {
           await this.net.connect(this.session);
         } catch (err) {
@@ -101,8 +101,8 @@
       if (!mode) return;
       const error = this.net.lastError ? ` · ${this.net.lastError}` : '';
       this.sessionInfo.textContent = mode === 'solo'
-        ? `${name} · SOLO – wähle deine Waffe.`
-        : `${name} · RAUM ${room}${mode === 'host' ? ' (Host – gib den Code weiter)' : ''} · ${this.net.count} Spieler${error}`;
+        ? `${name} · SOLO – pick your weapon.`
+        : `${name} · ROOM ${room}${mode === 'host' ? ' (Host – share the code)' : ''} · ${this.net.count} ${this.net.count === 1 ? 'player' : 'players'}${error}`;
     }
 
     screen(which) {

@@ -215,7 +215,7 @@
     explosions.spawn(end, normal, blast);
 
     if (count) {
-      hud.registerHit({ points, killed: true, head: true, kills: count, label: ` ${count}× WEGGESPRENGT` });
+      hud.registerHit({ points, killed: true, head: true, kills: count, label: ` ${count}× BLOWN AWAY` });
       sound.hit(false);
     }
     const distance = end.distanceTo(camera.position);
@@ -276,7 +276,7 @@
       }
       const ok = await input.lock();
       // Direkt nach ESC sperrt der Browser die Maus etwa eine Sekunde lang nicht.
-      if (!ok) menu.message('Die Maus ließ sich noch nicht einfangen – bitte noch einmal klicken.');
+      if (!ok) menu.message('Could not capture the mouse yet – please click again.');
     }
   });
 
@@ -292,7 +292,7 @@
   }
 
   input.onLockChange = setPlaying;
-  document.addEventListener('pointerlockerror', () => menu.message('Maus konnte nicht eingefangen werden – bitte erneut klicken.'));
+  document.addEventListener('pointerlockerror', () => menu.message('Could not capture the mouse – please click again.'));
 
   // Staub und Funken an der Wand, solange man daran entlangläuft.
   let wallDust = 0;

@@ -131,7 +131,7 @@
 
     applyFilter() {
       this.ctx.canvas.style.filter = `grayscale(1) contrast(1.5) brightness(1.05)${this.blackHot ? ' invert(1)' : ''} blur(0.4px)`;
-      this.modeText.textContent = this.blackHot ? 'SCHWARZ-HEISS' : 'WEISS-HEISS';
+      this.modeText.textContent = this.blackHot ? 'BLACK-HOT' : 'WHITE-HOT';
     }
 
     selectGun(index) {
@@ -246,7 +246,7 @@
         { radius: gun.radius, launchSpeed: gun.launchSpeed, launchLift: gun.launchLift }, null);
       if (count) {
         this.kills += count;
-        ctx.hud.registerHit({ points, killed: true, head: true, kills: count, label: count > 1 ? ` ${count}× KILL BESTÄTIGT` : ' KILL BESTÄTIGT' });
+        ctx.hud.registerHit({ points, killed: true, head: true, kills: count, label: count > 1 ? ` ${count}× KILL CONFIRMED` : ' KILL CONFIRMED' });
         ctx.sound.hit(false);
       }
       if (gun.id === '25') {

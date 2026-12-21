@@ -49,7 +49,7 @@
       const ready = count >= needed;
       this.streakBox.classList.toggle('ready', ready);
       this.streakBar.style.width = `${Math.min(1, count / needed) * 100}%`;
-      this.streakText.textContent = ready ? 'BEREIT – G DRÜCKEN' : `${count} / ${needed}`;
+      this.streakText.textContent = ready ? 'READY – PRESS G' : `${count} / ${needed}`;
     }
 
     reset() {
@@ -78,7 +78,7 @@
       this.shownAmmo = -1;
     }
 
-    registerHit({ points, killed, head, kills = killed ? 1 : 0, label = head ? ' VOLLTREFFER' : '' }) {
+    registerHit({ points, killed, head, kills = killed ? 1 : 0, label = head ? ' HEADSHOT' : '' }) {
       this.score += points;
       this.killCount += kills;
       this.points.textContent = this.score;
@@ -127,7 +127,7 @@
       this.chargeBox.classList.toggle('red', orbital);
       if (charging) {
         this.chargeBar.style.width = `${charge * 100}%`;
-        const label = orbital ? (charge >= 1 ? 'ZIEL ERFASST – LOSLASSEN' : 'ZIELERFASSUNG') : 'SINGULARITÄT LÄDT';
+        const label = orbital ? (charge >= 1 ? 'TARGET LOCKED – RELEASE' : 'ACQUIRING TARGET') : 'SINGULARITY CHARGING';
         if (this.chargeLabel !== label) this.chargeBox.firstElementChild.textContent = this.chargeLabel = label;
       }
       const pull = Math.max(charge * charge * 0.9, this.pull);
@@ -159,8 +159,8 @@
         pip.style.setProperty('--fill', `${fill * 100}%`);
         pip.classList.toggle('ready', fill >= 1);
       });
-      const state = player.mantle ? 'KLETTERN' : player.slamming ? 'SLAM' : player.sliding ? 'SLIDE'
-        : player.dashTime > 0 ? 'DASH' : player.crouched ? 'GEDUCKT' : '';
+      const state = player.mantle ? 'CLIMB' : player.slamming ? 'SLAM' : player.sliding ? 'SLIDE'
+        : player.dashTime > 0 ? 'DASH' : player.crouched ? 'CROUCH' : '';
       if (state !== this.shownState) {
         this.shownState = state;
         this.moveState.textContent = state;
@@ -181,8 +181,8 @@
       // Solange der Orbitalschlag läuft, ist "leer" kein Hinweis wert.
       const empty = weapon.ammo === 0 && progress === 0 && !(weapon.cfg.orbital && status);
       this.reload.classList.toggle('hidden', progress === 0 && !empty);
-      const loading = { rail: 'ENERGIEKERNE LADEN', nova: 'SINGULARITÄTSZELLE LADEN', ragnarok: 'ZIELMODUL WECHSELN' }[weapon.cfg.id] || 'NACHLADEN';
-      this.reload.firstElementChild.textContent = empty ? 'LEER – R DRÜCKEN' : loading;
+      const loading = { rail: 'LOADING ENERGY CORES', nova: 'LOADING SINGULARITY CELL', ragnarok: 'SWAPPING TARGET MODULE' }[weapon.cfg.id] || 'RELOADING';
+      this.reload.firstElementChild.textContent = empty ? 'EMPTY – PRESS R' : loading;
       this.reloadBar.style.width = `${progress * 100}%`;
     }
   }
