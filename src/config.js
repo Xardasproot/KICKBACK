@@ -92,7 +92,7 @@ FPS.CONFIG = {
         pull: 5,             // wie hart er anzieht
         release: 2.4,        // löst sich so nah am Ziel
         maxTime: 2.4,
-        cooldown: 4,
+        cooldown: 1.5,
         jump: 9.5            // Leertaste: Absprung vom Seil
       },
       // Tritt (V): kurze Reichweite, schleudert alles davon; an der Wand ein Abstoß.
@@ -166,7 +166,7 @@ FPS.CONFIG = {
       damage: 11,              // Schaden pro Kugel
       headMultiplier: 1.5,
       falloff: [9, 34],        // voller Schaden bis …, nur noch 10 % ab … (Meter)
-      push: { speed: 26, lift: 8 },   // schleudert Getroffene weg (volle Garbe)
+      push: { speed: 58, lift: 20 },  // schleudert Getroffene weg (volle Garbe)
       adsFov: 62,
       adsTime: 0.17,
       spread: { base: 0.092, ads: 0.07, perShot: 0.012, max: 0.03, recover: 0.12, move: 0.006, air: 0.006 },
@@ -180,9 +180,10 @@ FPS.CONFIG = {
         shake: 0.95,
         fovKick: 13,
         roll: 0.07,
-        knockback: 16          // nach unten geschossen: Shotgun-Jump
+        knockback: 0           // ersetzt durch "launch" unten
       },
-      viewKick: { back: 0.2, up: 0.05, rise: 0.55, roll: 0.22, side: 0.03 }
+      viewKick: { back: 0.2, up: 0.05, rise: 0.55, roll: 0.22, side: 0.03 },
+      launch: { impulse: 36, lift: 6, maxRise: 28 }   // schleudert den Schützen entgegen der Schussrichtung (Shotgun-Jump)
     },
 
     sniper: {

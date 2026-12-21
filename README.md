@@ -104,7 +104,7 @@ The extreme values are in `src/config.js` under `weapons.rail`: `recoil` (camera
 
 ## Super Shotgun
 
-Four barrels, two shots, 16 pellets each: deadly up to about 9 m, almost harmless beyond 34 m. Hits fling enemies away, a shot at the floor throws you into the air. Values: `weapons.shotgun`.
+Four barrels, two shots, 16 pellets each: deadly up to about 9 m, almost harmless beyond 34 m. Hits fling enemies away, and every shot launches you the other way (aim at the floor to fly). Values: `weapons.shotgun`.
 
 ## Movement
 
