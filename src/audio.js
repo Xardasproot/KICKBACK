@@ -3,6 +3,12 @@
   class Sound {
     constructor() {
       this.ctx = null;
+      this.volume = 1;   // 0..1 aus dem Settings-Menü
+    }
+
+    setVolume(value) {
+      this.volume = value;
+      if (this.master) this.master.gain.value = 0.55 * value;
     }
 
     /** Muss aus einer Nutzeraktion heraus aufgerufen werden. */
@@ -21,7 +27,7 @@
       compressor.ratio.value = 6;
       compressor.connect(ctx.destination);
       this.master = ctx.createGain();
-      this.master.gain.value = 0.55;
+      this.master.gain.value = 0.55 * this.volume;
       this.master.connect(compressor);
 
       this.noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);

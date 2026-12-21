@@ -10,7 +10,7 @@
       this.colliders = [];  // THREE.Box3, die den Spieler aufhalten
       this.clouds = [];
       this.pads = [];       // Sprungpads: { x, y, z, radius, power, push, ring }
-      this.pits = [];       // Senken im Boden (Minen): [x0, z0, x1, z1, Tiefe]
+      this.pits = [];       // Senken im Boden (Minen): [x0, z0, x1, z1, Tiefe, offen = ohne Bodenfliese darüber]
       this.time = 0;
       this.root = null;     // alles, was zur aktuellen Map gehört
       this.mapId = null;
@@ -84,7 +84,7 @@
           const x1 = x0 + size;
           const z1 = z0 + size;
           const cx = x0 + size / 2, cz = z0 + size / 2;
-          if (this.pits.some((r) => cx > r[0] && cx < r[2] && cz > r[1] && cz < r[3])) continue;   // Loch über der Mine
+          if (this.pits.some((r) => r[5] && cx > r[0] && cx < r[2] && cz > r[1] && cz < r[3])) continue;   // Loch über der Mine
           const triangles = [[x0, z0, x0, z1, x1, z1], [x0, z0, x1, z1, x1, z0]];
           for (const t of triangles) {
             color.set((i + j) % 2 ? colorA : colorB).multiplyScalar(rand(0.92, 1.08));

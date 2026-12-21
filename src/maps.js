@@ -56,8 +56,6 @@
     w.block(14 * s, 7 * s, 0.6, 4, 2.4, 0x9c7b5b, trim);
     w.block(-26 * s, 6 * s, 0.6, 4, 2.4, 0x9c7b5b, trim);
     w.block(26 * s, 12 * s, 0.6, 4, 2.4, 0x9c7b5b, trim);
-
-    mine(w, s);
   }
 
   const WOOD = 0x8a5424;
@@ -68,34 +66,105 @@
   };
 
   /**
-   * Minensystem unter der Erde: L-förmiger Stollen in der hinteren Ecke, vom eigenen Spawn bis unter den Säulengang des Gegners.
-   * Treppenrampen an beiden Enden, darüber eine begehbare Decke auf Bodenhöhe.
-   * Alle Rechtecke liegen auf dem 3-m-Raster der Bodenfliesen, damit addFloor dort genau Löcher lässt.
+   * Stollennetz unter der Süd-Hälfte (z 0..45, Zeile für Zeile). Jedes Zeichen ist eine 3-m-Bodenfliese, links x -45, rechts x 45.
+   * # Stollen · N/S/E/W Treppenrampe (3 Fliesen lang), die in diese Richtung zur Oberfläche ansteigt.
+   * Die Nord-Hälfte ist dieselbe, um die Mitte gedreht. Rampen nicht unter Häuser, Wände oder Kisten legen: sie sind offene Löcher.
    */
-  function mine(w, s) {
-    const D = 3.4;   // Tiefe des Stollenbodens
-    const deco = { collide: false };
-    // Rechteck [x0, z0, x1, z1] der Süd-Hälfte, für s = -1 um die Mitte gedreht
-    const rect = (x0, z0, x1, z1) => [Math.min(x0 * s, x1 * s), Math.min(z0 * s, z1 * s), Math.max(x0 * s, x1 * s), Math.max(z0 * s, z1 * s)];
+  const MINE = [
+    '.############################.',   // z 0..3    Mittelstollen unter dem Hügel (mit der Nord-Hälfte 6 m breit)
+    '.#...S........#.........S...#.',   // z 3..6    Rampen ins Mittelfeld
+    '.#...S........#.........S...#.',   // z 6..9
+    '.#...S........#.........S...#.',   // z 9..12
+    '.#............#.............#.',   // z 12..15
+    '.#............#.............#.',   // z 15..18
+    '.#............#.............#.',   // z 18..21
+    '.#EEE.........#..........WWW#.',   // z 21..24  Rampen von den Flankenstollen
+    '.#............#.............#.',   // z 24..27
+    '.#............#.............#.',   // z 27..30
+    '.#.........N..#...N.........#.',   // z 30..33  Rampen neben dem Spawn
+    '.#.........N..#...N.........#.',   // z 33..36
+    '.#.........N..#...N.........#.',   // z 36..39
+    '.############################.',   // z 39..42  hinterer Stollen
+    '..............................'    // z 42..45
+  ];
+  const FLIP = { '#': '#', N: 'S', S: 'N', E: 'W', W: 'E' };
+  const STEP = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] };
+
+  /** Baut das Stollennetz: Böden, Decken (begehbar, 1 cm unter den Bodenfliesen), Treppenrampen, Erdwände, Lampen, etwas Deckung. */
+  function mine(w) {
+    const D = 3.4, C = 3, N = 30;   // Tiefe des Stollenbodens, Fliesengröße, Fliesen pro Seite
+    const grid = Array.from({ length: N }, () => Array(N).fill(null));   // grid[j][i]
+    MINE.forEach((row, r) => [...row].forEach((ch, i) => {
+      if (ch === '.') return;
+      grid[15 + r][i] = ch;
+      grid[14 - r][N - 1 - i] = FLIP[ch];
+    }));
+    const at = (i, j) => (grid[j] && grid[j][i]) || null;
+    const edge = (k) => -45 + k * C;
     const fill = ([x0, z0, x1, z1], y, h, color, opts) => w.box((x0 + x1) / 2, y, (z0 + z1) / 2, x1 - x0, h, z1 - z0, color, opts);
+    // Zusammenhängende Abschnitte a..b-1 einer Zeile/Spalte, damit nicht jede Fliese eigene Boxen bekommt.
+    const runs = (test, emit) => {
+      for (let a = 0; a < N;) {
+        if (!test(a)) { a++; continue; }
+        let b = a + 1;
+        while (b < N && test(b)) b++;
+        emit(a, b);
+        a = b;
+      }
+    };
+    const deco = { collide: false };
 
-    const tunnels = [rect(-39, 39, -9, 45), rect(-45, 15, -39, 45)];   // Ost-West, Nord-Süd
-    for (const r of [...tunnels, rect(-15, 30, -9, 39), rect(-45, 6, -39, 15)]) w.pits.push([...r, D]);
-
-    for (const r of tunnels) {
-      fill(r, -0.4, 0.4, 0xcdb98c);        // Decke, oben Boden
-      fill(r, -D - 0.2, 0.2, WOOD, deco);  // Stollenboden (Höhe hält der Spieler selbst über w.pits)
+    for (let j = 0; j < N; j++) {
+      runs((i) => at(i, j) === '#', (a, b) => {
+        const r = [edge(a), edge(j), edge(b), edge(j + 1)];
+        w.pits.push([...r, D]);
+        fill(r, -0.41, 0.4, 0x5a4632);       // Decke
+        fill(r, -D - 0.2, 0.2, WOOD, deco);  // Boden (die Höhe hält der Spieler selbst über w.pits)
+      });
+      for (let i = 0; i < N; i++) {
+        const ch = at(i, j);
+        if (!STEP[ch]) {
+          if (ch && (i + j) % 4 === 0) lamp(w, edge(i) + 1.5, -0.55, edge(j) + 1.5);
+          continue;
+        }
+        const [di, dj] = STEP[ch];
+        let k = 0;   // wievielte Fliese der Rampe, von unten gezählt
+        while (at(i - di * (k + 1), j - dj * (k + 1)) === ch) k++;
+        console.assert(k < 3, 'Minen-Rampe länger als 3 Fliesen', i, j);
+        const [x0, z0, x1, z1] = [edge(i), edge(j), edge(i + 1), edge(j + 1)];
+        w.pits.push([x0, z0, x1, z1, D, true]);   // offen: keine Bodenfliese darüber
+        for (let m = 0; m < 3; m++) {
+          const n = k * 3 + m;   // 9 Stufen à 0,38 m, die der Spieler ohne Springen hochläuft
+          const lo = di ? (di > 0 ? x0 + m : x1 - m - 1) : (dj > 0 ? z0 + m : z1 - m - 1);
+          fill(di ? [lo, z0, lo + 1, z1] : [x0, lo, x1, lo + 1], -D, (D * (n + 1)) / 9, n % 2 ? 0x9c7b5b : 0x8a6a4c);
+        }
+      }
     }
-    // Rampen: 10 Stufen à 0,34 m, die der Spieler ohne Springen hochläuft. Eingang am Spawn, Ausgang unter dem gegnerischen Säulengang.
-    for (const [x0, x1, z] of [[-15, -9, 39], [-45, -39, 15]]) {
-      for (let k = 0; k < 10; k++) fill(rect(x0, z - 0.9 * (k + 1), x1, z - 0.9 * k), -D, 0.34 * (k + 1), k % 2 ? 0x9c7b5b : 0x8a6a4c);
-    }
-    // Erdwände rund um den Stollen, damit niemand seitlich unter den Boden läuft
-    for (const r of [rect(-39, 38.6, -15, 39), rect(-9, 30, -8.6, 45), rect(-15.4, 30, -15, 39),
-      rect(-39, 6, -38.6, 39), rect(-45, 45, -9, 45.4), rect(-45.4, 6, -45, 45.4)]) fill(r, -D, D - 0.01, 0x7d5f42);
 
-    for (let x = -12; x >= -36; x -= 6) lamp(w, x * s, -0.55, 42 * s);
-    for (let z = 18; z <= 36; z += 6) lamp(w, -42 * s, -0.55, z * s);
+    // Erdwände an jeder Stollenkante, an die keine weitere Fliese grenzt. Nur das obere Ende einer Rampe bleibt offen.
+    const T = 0.4;
+    const wall = (i, j, d) => at(i, j) && !at(i + d[0], j + d[1]) && STEP[at(i, j)] !== d;
+    const earth = (r) => fill(r, -D, D - 0.01, 0x7d5f42);
+    for (const d of [STEP.N, STEP.S]) {
+      for (let j = 0; j < N; j++) {
+        const z = d[1] < 0 ? edge(j) - T : edge(j + 1);
+        runs((i) => wall(i, j, d), (a, b) => earth([edge(a), z, edge(b), z + T]));
+      }
+    }
+    for (const d of [STEP.W, STEP.E]) {
+      for (let i = 0; i < N; i++) {
+        const x = d[0] < 0 ? edge(i) - T : edge(i + 1);
+        runs((j) => wall(i, j, d), (a, b) => earth([x, edge(a), x + T, edge(b)]));
+      }
+    }
+
+    // Etwas Deckung im Stollen (Süd-Hälfte, gespiegelt): Kisten an der Wand, eine halbhohe Mauer im Mittelstollen.
+    for (const s of [1, -1]) {
+      w.crate(-24 * s, 41.3 * s, 1.2, -D);
+      w.crate(21 * s, 39.7 * s, 1.2, -D);
+      w.crate(-41.3 * s, 30 * s, 1.2, -D);
+      w.box(-22 * s, -D, 1.5 * s, 2.6, 1.15, 0.5, 0x9c7b5b);
+    }
   }
 
   /**
@@ -164,32 +233,25 @@
     hill(w);
     outpostHalf(w, 1);
     outpostHalf(w, -1);
+    mine(w);
     w.addFloor(0xd9c89e, 0xcdb98c, 0x9bbf6a);   // erst nach den Minen: die Löcher kommen aus w.pits
     w.addScenery([0xc9a27a, 0xb88d66]);
   }
 
-  // Ziele auf freien Flächen, punktsymmetrisch wie die Map.
-  const half = (s) => [
-    { from: [-6 * s, 13 * s], to: [6 * s, 13 * s], speed: 2.6, color: 0xff4757 },
-    { from: [-28 * s, -6 * s], to: [-28 * s, 6 * s], speed: 3, color: 0x1e90ff },
-    { from: [-24 * s, 14 * s], to: [-16 * s, 14 * s], speed: 2.2, color: 0xa55eea }
-  ];
-
   FPS.MAPS = {
     outpost: {
       name: 'OUTPOST',
-      info: 'Symmetric desert outpost: hill with a tunnel, mine shafts for fast flanks, roofs everywhere against the gunship.',
+      info: 'Symmetric desert outpost: hill with a tunnel, a network of mine shafts under the whole map, roofs everywhere against the gunship.',
       spawns: [[0, 41, 0], [0, -41, Math.PI]],
+      zone: [0, 0, 4.5, 3.6],   // King of the Hill: [x, z, Boden-y, Radius] – oben auf dem Hügel
       build: buildOutpost,
-      targets: {
-        enemies: [...half(1), ...half(-1), { from: [-2.5, 0], to: [2.5, 0], y: 4.8, speed: 1.6, color: 0xffd32a }],   // einer auf der Hügelkuppe
-        boards: [{ x: 30, z: 20 }, { x: -30, z: -20 }, { x: -30, z: 20 }, { x: 30, z: -20 }]
-      }
+      targets: {}   // keine Dummys und Zielscheiben: reine PvP-Map
     },
     test: {
       name: 'TEST PLACE',
       info: 'Shooting range and movement course.',
       spawns: [[0, 30, 0]],
+      zone: [0, 0, 0, 5],
       build: (w) => w.buildTest(),
       targets: {
         enemies: [

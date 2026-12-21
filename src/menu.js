@@ -6,8 +6,37 @@
   const cleanCode = (text) => text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
   console.assert(cleanCode(' ab-1c2 ') === 'AB1C2' && cleanName('<b>Dan</b>') === 'bDanb' && randomCode().length === 5, 'menu helpers');
 
+  // Einstellungen: das Menü baut daraus die Regler, Werte bleiben im Browser (localStorage 'kickback.<id>').
+  // range: Schieberegler · toggle: Haken · options: Auswahlliste. apply(wert, sound) setzt den Wert im Spiel.
+  const BASE_SENS = FPS.CONFIG.player.sensitivity;
+  const times = (v) => `${v.toFixed(2)}×`;
+  const SETTINGS = [
+    { id: 'sens', label: 'Mouse sensitivity', range: [0.1, 3, 0.05], value: 1, show: times, apply: (v) => { FPS.CONFIG.player.sensitivity = BASE_SENS * v; } },
+    { id: 'ads', label: 'Aim (ADS) sensitivity', range: [0.2, 1.5, 0.05], value: 1, show: times, apply: (v) => { FPS.CONFIG.player.adsSensitivity = v; } },
+    { id: 'invert', label: 'Invert mouse Y', toggle: true, value: false, apply: (v) => { FPS.CONFIG.player.invertY = v; } },
+    { id: 'fov', label: 'Field of view (FOV)', range: [60, 120, 1], value: FPS.CONFIG.camera.fov, show: (v) => `${v}°`, apply: (v) => { FPS.CONFIG.camera.fov = v; } },
+    { id: 'volume', label: 'Volume', range: [0, 100, 5], value: 100, show: (v) => `${v}%`, apply: (v, sound) => sound.setVolume(v / 100) },
+    {
+      id: 'crosshair', label: 'Crosshair color', value: '#ffffff',
+      options: { White: '#ffffff', Green: '#3dff7a', Yellow: '#ffd32a', Cyan: '#35e8ff', Pink: '#ff5ce1' },
+      apply: (v) => document.getElementById('crosshair').style.setProperty('--ch-color', v)
+    }
+  ];
+
+  /** Gespeicherten Wert lesen; alles Unpassende (alt, kaputt, außerhalb des Bereichs) fällt auf den Standard zurück. */
+  function loadSetting(s) {
+    let raw = null;
+    try { raw = localStorage.getItem(`kickback.${s.id}`); } catch (err) { /* kein Speicher verfügbar */ }
+    if (raw === null) return s.value;
+    if (s.toggle) return raw === 'true';
+    if (s.options) return Object.values(s.options).includes(raw) ? raw : s.value;
+    const v = Number(raw);
+    return Number.isFinite(v) && v >= s.range[0] && v <= s.range[1] ? v : s.value;
+  }
+  console.assert(loadSetting({ id: '__test', value: 7 }) === 7, 'loadSetting default');
+
   class Menu {
-    constructor({ net, onSelect, onStart, onMap }) {
+    constructor({ net, sound, onSelect, onStart, onMap, onMatch }) {
       this.net = net;
       net.onChange = () => this.info();
       this.root = document.getElementById('menu');
@@ -43,7 +72,32 @@
         button.addEventListener('click', () => this.choose(button.dataset.mode));
       }
       document.getElementById('back').addEventListener('click', () => {
+        if (this.session.mode !== 'solo') return this.screen('lobby');
         this.net.leave();
+        this.screen('home');
+      });
+
+      // Lobby: Spielerliste, Modus (wählt nur der Host), Start
+      this.lobby = document.getElementById('lobby');
+      this.lobbyInfo = document.getElementById('lobby-info');
+      this.lobbyPlayers = document.getElementById('lobby-players');
+      this.modeInfo = document.getElementById('mode-info');
+      this.lobbyStart = document.getElementById('lobby-start');
+      this.modeButtons = Object.entries(FPS.MODES).map(([id, mode]) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('role', 'radio');
+        button.dataset.mode = id;
+        button.textContent = mode.name;
+        button.addEventListener('click', () => { this.net.gameMode = id; this.info(); });
+        document.getElementById('modes').appendChild(button);
+        return button;
+      });
+      this.lobbyStart.addEventListener('click', () => onMatch(this.net.gameMode));
+      document.getElementById('lobby-free').addEventListener('click', () => this.screen('loadout'));
+      document.getElementById('lobby-leave').addEventListener('click', () => {
+        this.net.leave();
+        this.setMatch(false);
         this.screen('home');
       });
 
@@ -62,15 +116,7 @@
           onSelect(this.selected);
         });
       }
-      // Sichtfeld-Regler: ändert das Grund-FOV (Zielen, Tempo und Rückstoß bauen darauf auf)
-      // und merkt sich den Wert im Browser.
-      this.fov = document.getElementById('fov');
-      this.fovValue = document.getElementById('fov-value');
-      let saved = NaN;
-      try { saved = Number(localStorage.getItem('kickback.fov')); } catch (err) { /* kein Speicher verfügbar */ }
-      this.setFov(saved >= 60 && saved <= 120 ? saved : FPS.CONFIG.camera.fov);
-      this.fov.addEventListener('input', () => this.setFov(Number(this.fov.value), true));
-      this.fov.addEventListener('change', () => this.fov.blur());
+      this.buildSettings(sound);
 
       this.startButton.addEventListener('click', () => {
         if (!this.selected) return;
@@ -122,7 +168,7 @@
         }
       }
       this.onMap(this.map);   // neu laden: Spawnpunkt hängt davon ab, ob man Host oder Gast ist
-      this.screen('loadout');
+      this.screen(mode === 'solo' ? 'loadout' : 'lobby');
       this.info();
     }
 
@@ -134,22 +180,84 @@
       this.sessionInfo.textContent = mode === 'solo'
         ? `${name} · SOLO · ${map} – pick your weapon.`
         : `${name} · ROOM ${room}${mode === 'host' ? ' (Host – share the code)' : ''} · ${map} · ${this.net.count} ${this.net.count === 1 ? 'player' : 'players'}${error}`;
+      if (mode === 'solo') return;
+
+      const host = mode === 'host';
+      this.lobbyInfo.textContent = `ROOM ${room}${host ? ' – share the code' : ''} · ${map}${error}`;
+      this.lobbyPlayers.replaceChildren(...[`${name} (you)`, ...[...this.net.remotes.values()].map((r) => r.name)].map((text) => {
+        const li = document.createElement('li');
+        li.textContent = text;
+        return li;
+      }));
+      for (const b of this.modeButtons) {
+        b.setAttribute('aria-checked', String(b.dataset.mode === this.net.gameMode));
+        b.disabled = !host;
+      }
+      this.modeInfo.textContent = FPS.MODES[this.net.gameMode].info + (host ? '' : ' · Waiting for the host to start …');
+      this.lobbyStart.classList.toggle('hidden', !host);
+    }
+
+    /** Match läuft (oder nicht mehr): Super-Waffen sperren, aus der Lobby direkt zur Waffenwahl. */
+    setMatch(running) {
+      for (const card of this.cards) card.disabled = running && !FPS.MATCH_WEAPONS.includes(card.dataset.weapon);
+      if (running && !FPS.MATCH_WEAPONS.includes(this.selected)) {
+        this.selected = null;
+        this.cards.forEach((c) => c.classList.remove('selected'));
+        this.startButton.disabled = true;
+        this.startButton.textContent = 'Pick a weapon first';
+      }
+      if (running && !this.lobby.classList.contains('hidden')) this.screen('loadout');
     }
 
     screen(which) {
+      if (which === 'settings') this.returnTo = this.home.classList.contains('hidden') ? 'loadout' : 'home';
       this.home.classList.toggle('hidden', which !== 'home');
+      this.lobby.classList.toggle('hidden', which !== 'lobby');
       this.loadout.classList.toggle('hidden', which !== 'loadout');
+      this.settings.classList.toggle('hidden', which !== 'settings');
       this.homeHint.textContent = '';
       this.hint.textContent = '';
     }
 
-    setFov(value, save = false) {
-      FPS.CONFIG.camera.fov = value;
-      this.fov.value = value;
-      this.fovValue.textContent = `${value}°`;
-      if (save) {
-        try { localStorage.setItem('kickback.fov', String(value)); } catch (err) { /* kein Speicher verfügbar */ }
-      }
+    /** Baut die Einstellungs-Seite aus SETTINGS und wendet die gespeicherten Werte sofort an. */
+    buildSettings(sound) {
+      this.settings = document.getElementById('settings');
+      const list = document.getElementById('settings-list');
+      const controls = SETTINGS.map((s) => {
+        const row = document.createElement('label');
+        const name = document.createElement('span');
+        name.textContent = s.label;
+        let input;
+        if (s.options) {
+          input = document.createElement('select');
+          for (const [text, value] of Object.entries(s.options)) input.add(new Option(text, value));
+        } else {
+          input = document.createElement('input');
+          input.type = s.toggle ? 'checkbox' : 'range';
+          if (s.range) [input.min, input.max, input.step] = s.range;
+        }
+        const out = document.createElement('output');
+        row.append(name, input, out);
+        list.appendChild(row);
+
+        const set = (value, save) => {
+          if (s.toggle) input.checked = value; else input.value = value;
+          out.textContent = s.show ? s.show(value) : '';
+          s.apply(value, sound);
+          if (save) {
+            try { localStorage.setItem(`kickback.${s.id}`, String(value)); } catch (err) { /* kein Speicher verfügbar */ }
+          }
+        };
+        const read = () => (s.toggle ? input.checked : s.options ? input.value : Number(input.value));
+        input.addEventListener(s.range ? 'input' : 'change', () => set(read(), true));
+        input.addEventListener('change', () => input.blur());   // sonst steuern Leertaste/Pfeile im Spiel noch den Regler
+        set(loadSetting(s), false);
+        return { s, set };
+      });
+
+      document.getElementById('settings-reset').addEventListener('click', () => controls.forEach(({ s, set }) => set(s.value, true)));
+      document.getElementById('settings-back').addEventListener('click', () => this.screen(this.returnTo));
+      for (const button of this.root.querySelectorAll('[data-open-settings]')) button.addEventListener('click', () => this.screen('settings'));
     }
 
     show(visible) {

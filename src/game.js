@@ -150,7 +150,7 @@
 
     scene.updateMatrixWorld();
     raycaster.set(origin, direction);
-    const hit = raycaster.intersectObjects(world.solids.concat(targets.hittables()), false)[0];
+    const hit = raycaster.intersectObjects(world.solids.concat(targets.hittables(), net.hittables()), false)[0];
     const reach = cfg.explosion ? cfg.explosion.missDistance : 120;
     const end = hit ? hit.point.clone() : origin.clone().addScaledVector(direction, reach);
 
@@ -226,6 +226,8 @@
   }
 
   function resolveHit(hit, direction, cfg) {
+    const { remote, head } = hit.object.userData;
+    if (remote) return match.shoot(remote, cfg, !!head);
     const target = hit.object.userData.target;
     if (target) {
       const result = target.hit({ damage: cfg.damage, point: hit.point, direction, mesh: hit.object, weapon: cfg });
@@ -273,9 +275,22 @@
   }
   net.onMap = (id) => menu.pickMap(id, false);   // der Host gibt die Map vor
 
+  const match = new FPS.Match({ net, player, hud, sound, scene });
+  match.onStart = () => menu.setMatch(true);
+  match.onEnd = () => {
+    menu.setMatch(false);
+    menu.screen('lobby');
+    if (document.pointerLockElement) document.exitPointerLock(); else setPlaying(false);
+  };
+
   const menu = new FPS.Menu({
+    sound,
     net,
     onMap: loadMap,
+    onMatch: (mode) => {
+      net.event({ e: 'start', g: mode });
+      match.start(mode);
+    },
     onSelect: (id) => {
       sound.unlock();
       weapons.select(id);
@@ -417,6 +432,7 @@
     world.update(dt);
     targets.update(dt, player.position);
     net.update(dt);
+    match.update(dt);
     singularities.update(dt);
     orbital.update(dt);
     hud.pull = singularities.pullAmount;
@@ -425,7 +441,8 @@
     if (playing && gunshipFrame(dt, realDt)) {
       // Das Gunship steuert die Kamera, der Spieler wartet am Boden.
     } else if (playing) {
-      rig.look(player, input.dx, input.dy, FPS.CONFIG.player.sensitivity * (camera.fov / FPS.CONFIG.camera.fov));
+      const adsSens = THREE.MathUtils.lerp(1, FPS.CONFIG.player.adsSensitivity, weapons.ads);
+      rig.look(player, input.dx, input.dy, FPS.CONFIG.player.sensitivity * adsSens * (camera.fov / FPS.CONFIG.camera.fov));
       const current = weapons.current;
       const slow = current.charging ? current.cfg.charge.slow : 1;
       player.update(dt, input, weapons.ads > 0.5, (current.cfg.moveSpeedFactor || 1) * slow);
@@ -528,7 +545,7 @@
   // Testzugang: index.html?debug startet ohne Pointer Lock.
   if (debug) {
     FPS.debug = {
-      input, player, weapons, rig, targets, camera, hud, world, singularities, orbital, net,
+      input, player, weapons, rig, targets, camera, hud, world, singularities, orbital, net, match, menu,
       get slowTime() { return slowTime; },
       gunship,
       giveStreak() { hud.onKills(streakNeeded); },

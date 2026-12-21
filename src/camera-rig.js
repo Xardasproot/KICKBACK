@@ -49,7 +49,7 @@
     /** Mausbewegung. Gegensteuern baut zuerst den zurückfedernden Kick ab. */
     look(player, dx, dy, sensitivity) {
       let yaw = -dx * sensitivity;
-      let pitch = -dy * sensitivity;
+      let pitch = -dy * sensitivity * (FPS.CONFIG.player.invertY ? -1 : 1);
       if (pitch < 0 && this.offPitch > 0) {
         const used = Math.min(this.offPitch, -pitch);
         this.offPitch -= used;

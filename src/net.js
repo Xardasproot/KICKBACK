@@ -71,6 +71,21 @@
       this.lastError = '';
       this.map = null;            // aktuelle Map-ID; der Host schickt sie mit, Gäste übernehmen sie
       this.onMap = null;          // (id) => {} wenn der Host eine andere Map spielt
+      this.gameMode = 'dm';       // in der Lobby gewählter Spielmodus; der Host schickt ihn mit
+      this.score = 0;             // eigene Punkte im Match, gehen mit jedem Positionspaket raus
+      this.onEvent = null;        // (id, msg) => {} für Match-Nachrichten (hit, died, start, end)
+    }
+
+    /** Match-Nachricht an alle (Gäste schicken sie an den Host, der verteilt sie weiter). */
+    event(msg) {
+      if (this.peer) this.broadcast({ ...msg, id: this.peer.id });
+    }
+
+    /** Treffbare Teile der Mitspieler (ohne Namensschild: Sprites brauchen beim Raycast eine Kamera). */
+    hittables() {
+      const list = [];
+      for (const remote of this.remotes.values()) remote.group.traverse((o) => { if (o.isMesh) list.push(o); });
+      return list;
     }
 
     get count() { return this.remotes.size + 1; }
@@ -116,8 +131,8 @@
 
     send() {
       const p = this.player.position;
-      const m = this.session.mode === 'host' ? this.map : undefined;
-      this.broadcast({ id: this.peer.id, name: this.session.name, p: [p.x, p.y, p.z, this.player.yaw], m });
+      const host = this.session.mode === 'host';
+      this.broadcast({ id: this.peer.id, name: this.session.name, p: [p.x, p.y, p.z, this.player.yaw], s: this.score, m: host ? this.map : undefined, g: host ? this.gameMode : undefined });
     }
 
     attach(conn) {
@@ -142,31 +157,47 @@
       // Der Host stempelt die Absender-ID selbst, damit niemand fremde Figuren steuert.
       const id = isHost ? from : String(msg.id || '');
       if (!id || id === this.peer.id) return;
-      // Map nur vom Host übernehmen (Gäste reden nur mit dem Host, und der leitet kein m weiter).
+      if (typeof msg.e === 'string') {
+        // Start und Ende eines Matches nur vom Host; der stempelt weitergeleitete Nachrichten mit der echten Absender-ID.
+        const hostOnly = msg.e === 'start' || msg.e === 'end';
+        if (hostOnly && (isHost || id !== roomId(this.session.room))) return;
+        if (this.onEvent) this.onEvent(id, msg);
+        if (isHost) this.broadcast({ id, e: msg.e, to: msg.to, d: msg.d, by: msg.by }, from);
+        return;
+      }
+      // Map und Modus nur vom Host übernehmen (Gäste reden nur mit dem Host, und der leitet kein m/g weiter).
       if (!isHost && typeof msg.m === 'string' && msg.m !== this.map && FPS.MAPS && Object.hasOwn(FPS.MAPS, msg.m) && this.onMap) this.onMap(msg.m);
+      if (!isHost && typeof msg.g === 'string' && msg.g !== this.gameMode && FPS.MODES && Object.hasOwn(FPS.MODES, msg.g)) {
+        this.gameMode = msg.g;
+        if (this.onChange) this.onChange();
+      }
       if (msg.gone) {
         this.drop(id);
       } else if (Array.isArray(msg.p) && msg.p.length === 4 && msg.p.every(Number.isFinite)) {
-        this.place(id, String(msg.name || 'Player').slice(0, 16), msg.p);
+        this.place(id, String(msg.name || 'Player').slice(0, 16), msg.p, Number.isInteger(msg.s) && msg.s >= 0 && msg.s < 1000 ? msg.s : 0);
       } else {
         return;
       }
       if (isHost) {
-        const { m, ...rest } = msg;   // nur der Host selbst darf eine Map vorgeben
+        const { m, g, ...rest } = msg;   // nur der Host selbst darf Map und Modus vorgeben
         this.broadcast({ ...rest, id }, from);
       }
     }
 
-    place(id, name, [x, y, z, yaw]) {
+    place(id, name, [x, y, z, yaw], score = 0) {
       let remote = this.remotes.get(id);
       if (!remote) {
-        remote = { group: avatar(name, id), target: new THREE.Vector3(x, y, z), yaw, seen: 0 };
+        remote = { group: avatar(name, id), name, target: new THREE.Vector3(x, y, z), yaw, seen: 0 };
+        remote.group.traverse((o) => { o.userData.remote = id; });
+        remote.group.children[1].userData.head = remote.group.children[2].userData.head = true;   // Kopf und Visier
         remote.group.position.set(x, y, z);
         this.scene.add(remote.group);
         this.remotes.set(id, remote);
         if (this.onChange) this.onChange();
       }
-      remote.target.set(x, y, z);
+      remote.score = score;
+      // Großer Sprung (Respawn) → sofort hin statt quer durch die Map gleiten
+      if (remote.group.position.distanceTo(remote.target.set(x, y, z)) > 8) remote.group.position.copy(remote.target);
       remote.yaw = yaw;
       remote.seen = 0;
     }
@@ -245,6 +276,16 @@
     net.receive('h', { id: 'h', p: [0, 0, 0, 0], m: 'test' });
     console.assert(maps.length === 1 && maps[0] === 'test', 'net: map validation');
     net.clearRemotes();
+    // Match-Start/-Ende nur vom Host; Treffer kommen durch.
+    const events = [];
+    net.onEvent = (id, msg) => events.push(`${id}:${msg.e}`);
+    net.session = { mode: 'join', room: 'ABCDE' };
+    net.receive('x', { id: 'guest', e: 'start', g: 'dm' });
+    net.receive('x', { id: roomId('ABCDE'), e: 'start', g: 'dm' });
+    net.receive('x', { id: 'guest', e: 'hit', to: 'me', d: 26 });
+    net.session = { mode: 'host', room: 'ABCDE' };
+    net.receive('guest', { e: 'end', w: 'cheater' });
+    console.assert(events.join() === `${roomId('ABCDE')}:start,guest:hit`, 'net: host-only events');
   }
 
   FPS.Net = Net;

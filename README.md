@@ -8,7 +8,13 @@ Locally: double-click `index.html`. No build, no install. Three.js (CDN) needs a
 
 ## Multiplayer
 
-One player clicks **CREATE ROOM** and shares the 5-character code, the others enter it and click **JOIN**. Everyone sees each other as figures with name tags. Browsers connect directly (WebRTC via PeerJS); the host relays position, view direction and name. Hits and damage are still local. Code: `src/net.js`.
+One player clicks **CREATE ROOM** and shares the 5-character code, the others enter it and click **JOIN**. Everyone lands in the **lobby**: player list, game mode (the host picks) and **START MATCH** (host only). **FREE ROAM** just runs around without a match. Browsers connect directly (WebRTC via PeerJS); the host relays everything.
+
+Game modes (100 HP, only AR-15 and Sniper; the super weapons are locked during a match):
+- **Deathmatch** – free for all, first to 10 kills wins.
+- **King of the Hill** – stand in the glowing ring (OUTPOST: on top of the hill) to score, first to 60 seconds wins.
+
+The shooter reports the hit, the victim takes the damage and reports the kill; the host decides the winner. Everyone then returns to the lobby. Code: `src/net.js`, `src/match.js`.
 
 ## Controls
 
@@ -25,6 +31,10 @@ One player clicks **CREATE ROOM** and shares the 5-character code, the others en
 | R | Reload |
 | G | Call the gunship (after 10 kills) |
 | Tab / ESC | Back to weapon select |
+
+## Settings
+
+**⚙ Settings** in the main menu and on the weapon screen (also reachable in game via TAB/ESC): mouse sensitivity, aim (ADS) sensitivity, invert mouse Y, field of view, volume and crosshair color. Values are saved in the browser. To add one, add an entry to `SETTINGS` in `src/menu.js`.
 
 ## Structure
 
@@ -51,6 +61,7 @@ One player clicks **CREATE ROOM** and shares the 5-character code, the others en
 | `src/weapons.js` | Magazine, fire rate, reloading, weapon animation |
 | `src/targets.js` | Enemies and target boards |
 | `src/net.js` | Multiplayer: rooms, connections, other players' figures |
+| `src/match.js` | Game modes: HP, hits on players, scores, King-of-the-Hill zone, winner |
 | `src/hud.js`, `src/menu.js` | User interface |
 | `src/game.js` | Wiring and game loop |
 
@@ -89,7 +100,7 @@ Field of view, speed lines and speedometer react to speed. All values are in `sr
 
 Pick the map on the start screen before choosing Solo, Create room or Join (in a room the host's map is used, guests spawn on the opposite side).
 
-**OUTPOST** – a point-symmetric low-poly desert outpost: roofed spawn shelters, four huts, roofed arcades on both flanks, a terraced hill in the middle with a tunnel through it, a few cover walls in the midfield, and an underground L-shaped mine shaft per team: down the ramp next to your spawn, up again under the enemy arcade. Every roof, the tunnel and the mines block the gunship.
+**OUTPOST** – a point-symmetric low-poly desert outpost: roofed spawn shelters, four huts, roofed arcades on both flanks, a terraced hill in the middle with a tunnel through it, a few cover walls in the midfield, and a network of underground mine shafts: a back shaft behind each spawn, shafts along both flanks, a wide shaft under the hill and one through the middle, with 12 stair ramps up to the spawns, flanks and midfield. A few crates and a low wall give cover underground. No dummies or target boards: OUTPOST is for PvP. Every roof, the tunnel and the mines block the gunship.
 
 ### TEST PLACE
 

@@ -111,8 +111,10 @@
         const tx = p.x + fx * (radius + 0.55);
         const tz = p.z + fz * (radius + 0.55);
         if (!this.fits(tx, top + 0.01, tz)) continue;
-        // Auf dem Weg nach oben darf nichts im Weg sein.
-        if (!this.fits(p.x, top + 0.01, p.z)) continue;
+        // Auf dem ganzen Weg nach oben darf nichts im Weg sein, sonst zieht man sich durch eine Decke (Minen).
+        let clear = true;
+        for (let y = p.y + 0.25; y < top && clear; y += 0.25) clear = this.fits(p.x, y, p.z);
+        if (!clear || !this.fits(p.x, top + 0.01, p.z)) continue;
         return new THREE.Vector3(tx, top + 0.01, tz);
       }
       return null;
@@ -658,7 +660,7 @@
         this.knock[axis] = 0;
       }
 
-      const pit = axis === 'y' && this.pits.find((r) => p.x > r[0] && p.x < r[2] && p.z > r[1] && p.z < r[3]);
+      const pit = axis === 'y' && this.pits.find((r) => p.x >= r[0] && p.x <= r[2] && p.z >= r[1] && p.z <= r[3]);   // Ränder zählen mit, sonst Lücke zwischen zwei Stollenstücken
       const floor = pit ? -pit[4] : 0;
       if (axis === 'y' && p.y <= floor) {
         p.y = floor;
@@ -678,7 +680,8 @@
             p.y = box.max.y;
             this.onGround = true;
           } else {
-            p.y = box.min.y - height;
+            // Kleiner Abstand, sonst steckt der Kopf durch Rundung minimal in der Decke und der nächste Seitenschritt schiebt einen ans Ende der Box (durch die Minendecke).
+            p.y = box.min.y - height - 0.002;
           }
           this.velocity.y = 0;
         } else if (amount !== 0) {

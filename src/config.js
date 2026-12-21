@@ -13,7 +13,9 @@ FPS.CONFIG = {
     adsSpeedFactor: 0.55,
     jumpVelocity: 7.4,
     gravity: 20,
-    sensitivity: 0.0022,
+    sensitivity: 0.0022,     // Grundwert; das Settings-Menü multipliziert ihn
+    adsSensitivity: 1,       // Faktor beim Zielen (Settings-Menü)
+    invertY: false,          // Maus-Y umkehren (Settings-Menü)
     // Wallrunning: in der Luft an einer Wand entlanglaufen (W gedrückt halten, Wand im Blick).
     wallrun: {
       speed: 10,           // Lauftempo an der Wand (m/s)
