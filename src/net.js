@@ -91,6 +91,7 @@
       this.score = 0;             // eigene Punkte im Match, gehen mit jedem Positionspaket raus
       this.weapon = 'ar15';       // eigene Waffe, damit die anderen sie an der Figur sehen
       this.onEvent = null;        // (id, msg) => {} für Match-Nachrichten (hit, died, start, end)
+      this.onJoin = null;         // (id) => {} wenn ein neuer Mitspieler auftaucht
     }
 
     /** Match-Nachricht an alle (Gäste schicken sie an den Host, der verteilt sie weiter). */
@@ -216,6 +217,7 @@
         this.scene.add(remote.group);
         this.remotes.set(id, remote);
         if (this.onChange) this.onChange();
+        if (this.onJoin) this.onJoin(id);
       }
       remote.score = score;
       // Großer Sprung (Respawn) → sofort hin statt quer durch die Map gleiten

@@ -66,6 +66,10 @@
       scene.add(this.zone);
 
       net.onEvent = (id, msg) => this.event(id, msg);
+      // Host: wer während eines Matches dazukommt, steigt sofort ein (neues Team-Mitglied: Blau)
+      net.onJoin = (id) => {
+        if (this.mode && !this.ending && net.session && net.session.mode === 'host') net.event({ e: 'start', g: this.mode, t: [...this.red], to: id });
+      };
     }
 
     /** Gun Game: diese Waffe muss man gerade tragen (sonst null). */
@@ -81,7 +85,8 @@
     /** Nachrichten anderer Spieler. Start/Ende lässt das Netz nur vom Host durch. */
     event(id, msg) {
       const me = this.net.peer && this.net.peer.id;
-      if (msg.e === 'start' && Object.hasOwn(MODES, msg.g)) return this.start(msg.g, msg.t);
+      // Start mit "to": nur für einen Nachzügler gedacht, der Rest spielt weiter
+      if (msg.e === 'start' && Object.hasOwn(MODES, msg.g) && (!msg.to || msg.to === me)) return this.start(msg.g, msg.t);
       if (msg.e === 'end' && this.mode && !this.ending) return this.end(String(msg.w || '?').slice(0, 16));
       if (msg.e === 'hit' && msg.to === me) {
         // Wegschleudern geht auch ohne Match – Freunde durch die Gegend schießen macht auch im Free Roam Spaß.
