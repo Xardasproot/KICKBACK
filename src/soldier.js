@@ -157,7 +157,7 @@
       // Verbinden (H halten)
       const need = input.down('KeyH') && player.onGround && !this.sprinting ? body.need : null;
       if (input.pressed.has('KeyH') && !body.need) this.say(body.bleed > 0 ? 'NO BANDAGES LEFT' : body.hp < 70 ? 'NO MEDICAL KIT LEFT' : 'NOTHING TO TREAT');
-      if (need !== this.treating) { this.treating = need; this.held = 0; if (need) sound.cloth(); }
+      if (need !== this.treating) { this.treating = need; this.held = 0; if (need) { sound.cloth(); w.reloading = 0; } }   // eine Hand für die Binde: Nachladen bricht ab
       if (this.treating) {
         this.held += dt;
         if (Math.floor(this.held / 0.9) !== Math.floor((this.held - dt) / 0.9)) sound.cloth();
