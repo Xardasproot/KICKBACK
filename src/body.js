@@ -30,14 +30,15 @@
       const z = gun && CFG.zones[zone];
       let stopped = false;
       if (z) {
-        const energy = Math.min(1.3, d / gun.damage);
-        d *= zone === 1 && gun.headMultiplier && gun.pellets ? gun.headMultiplier : z.damage;
+        const slug = gun.pellets && d > gun.damage * 1.5;   // Flintenlaufgeschoss (Aufsatz): eine einzelne Schrotkugel macht nie so viel Schaden
+        const energy = slug ? 1 : Math.min(1.3, d / gun.damage);
+        d *= zone === 1 && gun.headMultiplier && gun.pellets && !slug ? gun.headMultiplier : z.damage;
         if (z.armor && this[z.armor] > 0) {
-          const pen = gun.pen * Math.sqrt(energy);
+          const pen = gun.pen * (slug ? 5.2 : 1) * Math.sqrt(energy);
           const wall = CFG.armor[z.armor] * (0.3 + 0.7 * this[z.armor]);
           stopped = pen < wall;
           d *= stopped ? z.blunt : 1 - 0.5 * wall / pen;
-          this[z.armor] = Math.max(0, this[z.armor] - CFG.armor.wear * Math.min(1, pen / CFG.armor[z.armor]) * (gun.pellets ? 0.25 : 1));
+          this[z.armor] = Math.max(0, this[z.armor] - CFG.armor.wear * Math.min(1, pen / CFG.armor[z.armor]) * (gun.pellets && !slug ? 0.25 : 1));
         }
         this.hits[zone]++;
         if (zone === 3) this.arm += d;
@@ -80,6 +81,8 @@
       return n;
     };
     console.assert(shots('ar15', 2) === 3 && shots('ar15', 1) === 1 && shots('sniper', 2) === 1 && shots('dmr', 2) === 2 && shots('smg', 5) === 3 && shots('smg', 2) > shots('ar15', 2), 'body: shots to kill');
+    const chest = new Body(), taken = chest.hit(97, 2, 'pump');   // Slug: durch die Weste schwer, aber ein zweiter ist nötig
+    console.assert(taken > 25 && chest.hp > 0 && new Body().hit(97, 1, 'pump') > 100, 'body: slug');
     const b = new Body();
     b.hit(58, 4, 'ar15', 'x');
     console.assert(b.legHurt && b.bleed > 0 && b.need === 'bandage' && b.foe === 'x', 'body: leg wound');

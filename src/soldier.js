@@ -246,7 +246,7 @@
     get sway() {
       const s = CFG.sway;
       const { player } = this.ctx;
-      let v = s.base * FPS.milsim.role.sway * this.cfg.handling * (s[this.stance] || 1);
+      let v = s.base * FPS.milsim.role.sway * this.cfg.handling * (this.cfg.steady || 1) * (s[this.stance] || 1);
       if (this.rested) v *= this.cfg.bipod ? s.bipod * 0.6 : s.bipod;
       v *= 1 + (1 - this.stamina) * (s.tired - 1);
       if (this.body.armHurt) v *= s.arm;
@@ -358,23 +358,24 @@
       let dir = null;
       for (let i = 0; i < (cfg.pellets || 1); i++) {
         dir = aimed();
-        ballistics.fire({ gun: cfg, origin, dir, by: 'me', start, tracer: cfg.quiet ? false : null, zero: this.ranged || cfg.zero });
+        ballistics.fire({ gun: cfg, origin, dir, by: 'me', start, tracer: cfg.quiet && !cfg.pin ? false : null, zero: this.ranged || cfg.zero });
       }
-      net.event({ e: 'shot', a: [...start.toArray(), ...start.clone().addScaledVector(dir, 100).toArray()].map((v) => Math.round(v * 100) / 100), w: cfg.id, n: cfg.quiet ? 1 : undefined });
+      net.event({ e: 'shot', a: [...start.toArray(), ...start.clone().addScaledVector(dir, 100).toArray()].map((v) => Math.round(v * 100) / 100), w: cfg.id, n: (cfg.quiet ? 1 : 0) | (cfg.pellets === 1 ? 2 : 0) | (cfg.hidden ? 4 : 0) | (cfg.pin ? 8 : 0) || undefined });
       rig.addShot(cfg.recoil, 1, 0, this.recoil(w));
       this.tire(0.002 * cfg.weight / 4);
     }
 
-    /** Schuss eines echten Mitspielers: Kugel nur zum Ansehen, Knall nach Entfernung. */
-    remoteShot(start, dir, id, quiet, from) {
+    /** Schuss eines echten Mitspielers: Kugel nur zum Ansehen, Knall nach Entfernung. marks: 1 leise, 2 Flintenlaufgeschoss, 4 kein Mündungsfeuer, 8 Leuchtspur. */
+    remoteShot(start, dir, id, marks, from) {
       const { ballistics } = this.ctx;
-      const gun = FPS.milsim.GUNS[id];
+      const quiet = !!(marks & 1), parts = [marks & 2 && 'slug', marks & 8 && 'tracer'].filter(Boolean);
+      const gun = parts.length ? FPS.attachments.apply(FPS.milsim.GUNS[id], parts) : FPS.milsim.GUNS[id];
       if (gun.flame) return this.ctx.fire.jet(start, dir, gun, from);
       for (let i = 0; i < Math.min(5, gun.pellets || 1); i++) {
         const d = gun.pellets ? dir.clone().add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(gun.spread.ads)) : dir;
-        ballistics.fire({ gun, origin: start, dir: d, by: null, tracer: quiet ? false : null });
+        ballistics.fire({ gun, origin: start, dir: d, by: null, tracer: quiet && !(marks & 8) ? false : null });
       }
-      ballistics.report(gun, start, dir, quiet);
+      ballistics.report(gun, start, dir, quiet, !!(marks & 4));
     }
 
     switchMode(w) {

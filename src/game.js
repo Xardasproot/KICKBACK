@@ -259,9 +259,9 @@
     worldFlash.color.set(0xffb347);
     viewFlash.color.copy(worldFlash.color);
     worldFlash.position.copy(start);
-    worldFlash.intensity = cfg.quiet ? 6 : big ? 80 : 40;
+    worldFlash.intensity = cfg.quiet || cfg.hidden ? 6 : big ? 80 : 40;
     viewFlash.position.copy(muzzlePosition());
-    viewFlash.intensity = cfg.quiet ? 0.6 : big ? 5 : 2.5;
+    viewFlash.intensity = cfg.quiet || cfg.hidden ? 0.6 : big ? 5 : 2.5;
     puffMuzzle(big ? 14 : 4, big ? 1.6 : 1);
     // Liegend wirbelt die Mündung Staub auf und verrät die Stellung
     if (player.prone && !cfg.quiet) smoke.spawn(start.clone().setY(player.position.y + 0.1), vec(rand(-1, 1), rand(0.3, 0.9), rand(-1, 1)), { size: rand(0.25, 0.5), life: rand(0.5, 1), color: 0xa8957a, opacity: 0.4, rise: 0.3 });
@@ -595,7 +595,7 @@
     const known = Object.hasOwn(FPS.milsim.GUNS, msg.w) ? msg.w : 'ar15';
     if (match.sim && FPS.milsim.GUNS[known].velocity) {   // fliegt hier als Kugel zum Ansehen mit, der Knall kommt nach der Entfernung
       if (known === 'mg' || known === 'flak' || known === 'fort') turrets.fired(id);
-      return soldier.remoteShot(start, end.sub(start).normalize(), known, msg.n === 1, id);
+      return soldier.remoteShot(start, end.sub(start).normalize(), known, msg.n | 0, id);
     }
     const gun = gunshipGun(msg.w);
     if (gun) {   // Gunship-Einschlag eines Mitspielers
@@ -859,6 +859,11 @@
   match.undead = new FPS.Undead({ match, player, bots: () => bots, camera, sound, explosions, mayhem });
   sound.ear = camera;
   match.senses = new FPS.Senses({ world, net, match, player, get soldier() { return soldier; }, sound, camera });
+  artillery.onSpecial = (at, sort) => {
+    if (sort === 'STAR') return night.star(at);
+    sound.place(at, () => sound.thump(at.distanceTo(camera.position)));
+    projectiles.cloud(at, 1.8);
+  };
   const avalanche = new FPS.Avalanche({ scene, world, player, match, artillery, mayhem, smoke, debris, sound, rig, camera });
   const mountain = match.mountain = new FPS.Mountain({ world, net, match, player, smoke, sound, rig, camera, bots: () => bots });
   const frost = new FPS.Frost({ scene, world, net, match, player, soldier: () => soldier, weapons, smoke, camera });

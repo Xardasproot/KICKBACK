@@ -265,7 +265,7 @@
         if (msg.k && !(bot.dead > 0)) this.ctx.match.knock(msg.k, bot.player);
         if (msg.d > 0) this.hurt(bot, me, msg.d, msg.w, msg.n === 1, msg.n);
       }
-      if (msg.e === 'shot' && this.ctx.match.sim) this.tactics.hear(me, this.ctx.player.position, msg.n === 1 ? 0.25 : Object.hasOwn(FPS.milsim.GUNS, msg.w) ? FPS.milsim.GUNS[msg.w].loud : 1);
+      if (msg.e === 'shot' && this.ctx.match.sim) this.tactics.hear(me, this.ctx.player.position, msg.n & 1 ? 0.25 : Object.hasOwn(FPS.milsim.GUNS, msg.w) ? FPS.milsim.GUNS[msg.w].loud : 1, !(msg.n & 5));
       if (msg.e === 'died' && msg.by) this.credit(this.byId(msg.by));
       if (msg.e === 'aid') this.aided(this.byId(msg.to), me, msg.n);
       if (msg.e === 'end') for (const bot of this.list) this.tell(bot, { e: 'stats', a: [bot.kills, bot.deaths, 0, 0, bot.best] });

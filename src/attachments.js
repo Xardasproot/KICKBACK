@@ -41,6 +41,10 @@
     bayonet: { slot: 'muzzle', war: true, name: 'BAYONET', info: 'Stabs further and harder, even without a run-up.', plus: 'LONG, DEADLY STAB', for: ['ar15', 'ak', 'kar', 'garand', 'stg', 'svd', 'pump'], set: { bayonet: true }, mods: { adsTime: 1.1 } },
     ap: { slot: 'mag', war: true, name: 'AP ROUNDS', info: 'Go through nearly twice as much wood, brick and sheet metal.', for: LONG.concat('smg', 'p90', 'ppsh'), mods: { wall: 1.8, damage: 0.88 } },
     hollow: { slot: 'mag', war: true, name: 'HOLLOW POINT', info: 'Terrible wounds, but any plank stops them.', for: LONG.concat('smg', 'mp40', 'thompson', 'p90', 'ppsh', 'pistol', 'deagle', 'luger', 'revolver', 'g18'), mods: { wall: 0.35, damage: 1.2 } },
+    slug: { slot: 'mag', war: true, name: 'SLUGS', info: 'One heavy lead slug instead of buckshot. Reaches across a valley and through planks, but you have to aim.', plus: 'ONE SLUG, FAR REACH', for: ['pump', 'aa12', 'coach'], set: { pellets: 1, caliber: '12 GA SLUG' }, mods: { damage: 3.6, pen: 5.2, wall: 3.5, drag: 0.35, 'spread.base': 0.5, 'spread.ads': 0.12, 'recoil.pitch': 1.15 } },
+    tracer: { slot: 'mag', war: true, name: 'TRACER BELT', info: 'Every round glows. Keeps heads down twice as well – and draws a line back to you.', plus: 'PINS ENEMIES DOWN', minus: 'EVERYBODY SEES THE LINE', for: ['ar15', 'ak', 'scar', 'famas', 'stg', 'lmg', 'mg42', 'bar', 'pkm'], set: { tracer: 1, pin: 2 }, mods: {} },
+    hider: { slot: 'muzzle', war: true, name: 'FLASH HIDER', info: 'Hardly any muzzle flash, so shots do not give you away as easily. Just as loud.', plus: 'HARD TO SPOT WHEN FIRING', for: LONG.filter((id) => id !== 'val').concat('smg', 'mp40', 'thompson', 'ppsh', 'p90'), set: { hidden: true }, mods: { 'recoil.pitch': 0.94 } },
+    cheek: { slot: 'stock', war: true, name: 'CHEEK REST', info: 'Holds the sight picture still. Heavier to swing around.', plus: 'HALF THE SWAY', for: LONG.filter((id) => id !== 'lmg'), set: { steady: 0.5 }, mods: { adsTime: 1.15 } },
     grip: { slot: 'under', war: true, name: 'FOREGRIP', info: 'Keeps the muzzle from wandering, a bit slower to aim.', for: RIFLES, mods: { 'recoil.yaw': 0.55, 'recoil.pitch': 0.85, adsTime: 1.12 } },
     bipod: { slot: 'under', war: true, name: 'BIPOD', info: 'Hardly any kick when lying down or resting on cover, awkward standing up.', plus: 'ROCK STEADY WHEN RESTED', minus: 'KICKS HARD STANDING', for: LONG.filter((id) => !GUNS[id].bipod), set: { bipod: true }, mods: { moveSpeedFactor: 0.96 } },
     launcher: { slot: 'under', war: true, name: 'M203 LAUNCHER', info: 'Three 40 mm grenades under the barrel. Switch to it with the fire mode key. Heavy.', plus: '3 GRENADES – FIRE MODE KEY', for: ['ar15', 'ak', 'scar', 'famas', 'stg'], set: { launcher: 3 }, mods: { adsTime: 1.3, moveSpeedFactor: 0.94, 'spread.base': 1.15 } },
@@ -203,6 +207,17 @@
       box(kit.muzzle, 0xb9c0c8, 0.007, 0.026, 0.2, 0, -0.032, -0.11);
       box(kit.muzzle, 0xb9c0c8, 0.006, 0.014, 0.05, 0, -0.029, -0.23);
       return 0;
+    },
+    slug: (kit, m) => box(kit.mag, 0x9aa3ad, m[3] + 0.002, 0.022, m[4] + 0.002, m[0], m[1] + 0.03, m[2], m[5]),
+    tracer: (kit, m) => box(kit.mag, 0xff6a2a, m[3] + 0.002, 0.014, m[4] + 0.002, m[0], m[1] + 0.03, m[2], m[5]),
+    hider: (kit) => {
+      tube(kit.muzzle, BLACK, 0.02, 0.05, 0, 0, -0.01);
+      for (let i = 0; i < 3; i++) box(kit.muzzle, BLACK, 0.007, 0.007, 0.055, Math.cos(i * 2.09 + 0.5) * 0.015, Math.sin(i * 2.09 + 0.5) * 0.015, -0.055);
+      return 0.075;
+    },
+    cheek: (kit, [x, y, z, w, h, d]) => {
+      box(kit.body, 0x3a3128, w * 0.8, 0.035, d * 1.5, x, y + h / 2 + 0.035, z - d * 0.2);
+      box(kit.body, BLACK, w * 0.84, 0.012, 0.02, x, y + h / 2 + 0.03, z - d * 0.2);
     },
     ap: (kit, m) => box(kit.mag, 0x20242c, m[3] + 0.002, 0.022, m[4] + 0.002, m[0], m[1] + 0.03, m[2], m[5]),
     hollow: (kit, m) => box(kit.mag, 0xb8732e, m[3] + 0.002, 0.022, m[4] + 0.002, m[0], m[1] + 0.03, m[2], m[5]),

@@ -38,9 +38,9 @@
 
     // ---------- Wahrnehmen ----------
     /** Schuss gehört: Feinde des Schützen wissen ungefähr, wo er steht. */
-    hear(by, at, loud) {
+    hear(by, at, loud, flash = true) {
       const { match } = this.ctx;
-      this.fired.set(by, match.since);
+      if (flash) this.fired.set(by, match.since);   // Mündungsfeuer verrät den Schützen
       for (const bot of this.bots.list) {
         if (bot.dead > 0 || bot.id === by || this.bots.friends(bot.id, by)) continue;
         const d = bot.player.position.distanceTo(at);

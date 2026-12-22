@@ -1,7 +1,7 @@
 // Nachtgefecht auf Maps mit night (WHITEOUT): Dunkelheit, Leuchtraketen und Nachtsichtgerät (L). Nur wenn match.sim gilt.
 (() => {
   const { clamp, damp, segment } = FPS.util;
-  const CYCLE = 46, START = 14, BURN = 17;   // alle 46 s steigt eine Leuchtrakete auf und brennt 17 s
+  const CYCLE = 46, START = 14, BURN = 17, STAR = 32;   // alle 46 s steigt eine Leuchtrakete auf und brennt 17 s
   const LIT = 0.12;                           // so dunkel bleibt es unter der Leuchtrakete
 
   /** Helligkeit der Leuchtrakete zur Matchzeit t: 0 = dunkel, 1 = voll. */
@@ -22,6 +22,7 @@
       this.box = document.getElementById('nvg');
       this.flare = new THREE.Mesh(new THREE.IcosahedronGeometry(0.7, 0), new THREE.MeshBasicMaterial({ color: 0xfff3c4, fog: false }));
       this.flare.visible = false;
+      this.stars = [0, 1, 2].map(() => { const m = this.flare.clone(); m.left = 0; ctx.scene.add(m); return m; });   // Leuchtgranaten der Artillerie
       this.torch = new THREE.SpotLight(0xfff0d0, 0, 60, 0.36, 0.6, 1.3);
       ctx.scene.add(this.flare, this.torch);
       this.sky = new FPS.NightSky(ctx.scene, ctx.camera);
@@ -33,8 +34,23 @@
       this.thick = false;
       this.clear = [this.ctx.scene.fog.near, this.ctx.scene.fog.far];   // world.load hat den Nebel der Map gerade neu gesetzt
       this.flare.visible = false;
+      for (const s of this.stars) { s.left = 0; s.visible = false; }
       this.dim = map.night || 0;
       this.was = 1;
+    }
+
+    /** Leuchtgranate: platzt hoch über dem Ziel und sinkt am Fallschirm. */
+    star(at) {
+      const star = [...this.stars].sort((a, b) => a.left - b.left)[0];
+      star.left = STAR;
+      star.position.copy(at).setY(at.y + 58);
+      this.ctx.sound.flare();
+    }
+
+    /** Helligkeit durch Leuchtraketen und Leuchtgranaten, 0..1. */
+    get light() {
+      const { match } = this.ctx;
+      return !match.sim || !match.mode ? 0 : Math.max(glow(match.since || 0), ...this.stars.map((s) => segment(s.left, 0, 4)));
     }
 
     /** Grunddunkelheit: von der Map oder durch die Regel „Night battle“. */
@@ -43,7 +59,7 @@
     /** Steht man in einem Stollen ohne Strom? */
     get blackout() { return this.ctx.match.mountain.power.out(this.ctx.camera.position); }
     /** Wie schlecht man sieht, für die Bots: 0 = Tag. */
-    get dark() { return (this.level > 0 && this.active ? this.level * (1 - glow(this.ctx.match.since)) : 0) + (this.thick ? 0.8 : 0.6 * this.ctx.match.mountain.storm); }
+    get dark() { return (this.level > 0 && this.active ? this.level * (1 - this.light) : 0) + (this.thick ? 0.8 : 0.6 * this.ctx.match.mountain.storm); }
 
     /** Regel „Thick fog“: Sicht nur rund 50 m; danach gilt wieder der Nebel der Map. */
     mist() {
@@ -89,6 +105,12 @@
       const { match, sound } = this.ctx;
       this.shine();
       this.mist();
+      for (const s of this.stars) {
+        s.left = Math.max(0, s.left - dt);
+        s.position.y -= dt * 1.7;
+        s.visible = s.left > 0;
+        s.scale.setScalar(0.9 + Math.sin(s.left * 31) * 0.2);
+      }
       const { level } = this;
       this.sky.update(match.since || 0, this.map.dusk ? level : 0, match.mountain.storm);
       if (playing && this.map.dusk && level > this.was && !this.was) match.announce('NIGHT IS FALLING');
@@ -97,11 +119,11 @@
       if (!level && !cut && this.dim < 0.01) { this.dim = 0; this.flare.visible = false; if (this.goggles) this.wear(false); return; }
       if (this.goggles && (!playing || !this.active || match.dead > 0)) this.wear(false);
       const t = match.since || 0;
-      const light = match.sim && match.mode ? glow(t) : 0;
+      const { light } = this;
       const base = cut ? 0.93 : level + Math.min(0, LIT - level) * light;
       this.dim = damp(this.dim, this.goggles ? base * 0.25 : base, 10, dt);
       const phase = t % CYCLE - START;
-      const up = light > 0 && this.active && level > 0;
+      const up = glow(t) > 0 && !!match.sim && !!match.mode && this.active && level > 0;
       if (up && !this.flare.visible) sound.flare();
       this.flare.visible = up;
       if (up) {   // jede Rakete steigt woanders auf, aber bei allen Spielern an derselben Stelle

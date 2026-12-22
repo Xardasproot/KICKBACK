@@ -107,10 +107,10 @@
     }
 
     /** Knall: kommt mit Schallgeschwindigkeit an, dazu kurzes Aufblitzen an der Mündung. */
-    report(gun, start, dir, quiet) {
+    report(gun, start, dir, quiet, hidden = false) {
       const { sound, camera, tracers } = this.ctx;
       const distance = start.distanceTo(camera.position);
-      if (!quiet) tracers.spawn(start, start.clone().addScaledVector(dir, 0.35), 0.09, 0.05, 0xffb347);
+      if (!quiet && !hidden) tracers.spawn(start, start.clone().addScaledVector(dir, 0.35), 0.09, 0.05, 0xffb347);
       sound.place(start, () => sound.gunshot(gun, distance, quiet));
       this.ctx.match.crows.noise(start, gun.loud * (quiet ? 0.35 : 1));
     }
@@ -286,7 +286,7 @@
       const id = b.by === 'me' ? this.ctx.net.peer.id : b.by.id;
       if (bot.dead > 0 || bot.id === id || (b.scared && b.scared.has(bot)) || this.ctx.bots().friends(bot.id, id) || !passes(b.at, dir, length, bot.player.position, 2.6)) return;
       (b.scared ||= new Set()).add(bot);
-      this.ctx.bots().tactics.suppress(bot, clamp(b.gun.damage / 58, 0.3, 2) * 0.13, b.from);
+      this.ctx.bots().tactics.suppress(bot, clamp(b.gun.damage / 58, 0.3, 2) * 0.13 * (b.gun.pin || 1), b.from);
     }
 
     /** Fremde Kugel nahe am Kopf: Überschallknall und Unterdrückung. */
@@ -303,7 +303,7 @@
       b.heard = true;
       sound.crack(gap, b.v.length() > 343);
       if (!this.ctx.playing() || match.dead > 0) return;
-      const power = (1 - gap / radius) * clamp(b.gun.damage / 58, 0.5, 2);
+      const power = (1 - gap / radius) * clamp(b.gun.damage / 58, 0.5, 2) * (b.gun.pin || 1);
       FPS.suppression = Math.min(1, FPS.suppression + gain * power * FPS.milsim.role.suppress);
       rig.addShake(0.1 + 0.18 * power);
     }

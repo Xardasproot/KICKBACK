@@ -158,9 +158,11 @@
     }
 
     // ---------- Rauch ----------
-    cloud(at) {
+    /** size: 1 = Handgranate, Nebelgranaten der Artillerie sind größer. */
+    cloud(at, size = 1) {
       const group = new THREE.Group();
       group.position.copy(at);
+      group.scale.setScalar(size);
       const puffs = Array.from({ length: 13 }, (_, i) => {
         const mesh = new THREE.Mesh(this.cloudGeometry, this.cloudMaterial);
         const a = i * 2.4, r = Math.sqrt(i / 13) * SMOKE_SIZE * 0.8;
@@ -171,7 +173,7 @@
         return mesh;
       });
       this.ctx.scene.add(group);
-      this.clouds.push({ group, puffs, at: at.clone().setY(at.y + 1.4), age: 0 });
+      this.clouds.push({ group, puffs, at: at.clone().setY(at.y + 1.4 * size), age: 0, reach: SMOKE_SIZE * 0.8 * size });
       if (this.clouds.length > 6) this.clouds.shift().group.removeFromParent();
     }
 
@@ -181,7 +183,7 @@
         if (c.age < 1 || c.age > SMOKE_TIME - 1.5) return false;
         const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
         const t = clamp(((c.at.x - a.x) * dx + (c.at.y - a.y) * dy + (c.at.z - a.z) * dz) / (dx * dx + dy * dy + dz * dz || 1), 0, 1);
-        return Math.hypot(a.x + dx * t - c.at.x, a.y + dy * t - c.at.y, a.z + dz * t - c.at.z) < SMOKE_SIZE * 0.8;
+        return Math.hypot(a.x + dx * t - c.at.x, a.y + dy * t - c.at.y, a.z + dz * t - c.at.z) < c.reach;
       });
     }
 

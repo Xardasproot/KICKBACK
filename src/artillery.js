@@ -120,6 +120,9 @@
     FPS.util.compact(root);
     return { root, top, barrel, tube, muzzle };
   }
+  // Granatsorten, Wechsel mit X. Nummer = Kennung im Netz. Nur Sprenggranaten machen Schaden.
+  const LOADS = [['HE', 'HIGH EXPLOSIVE'], ['SMOKE', 'SMOKE SCREEN'], ['STAR', 'STAR SHELL']];
+
   const BUILD = { gun: build, mortar: buildMortar, siege: buildSiege };
 
   class Artillery {
@@ -127,6 +130,7 @@
     constructor(ctx) {
       this.ctx = ctx;
       this.guns = [];
+      this.sort = 0;        // gewählte Granatsorte (LOADS)
       this.shells = [];
       this.active = null;
       this.aim = new THREE.Vector3();
@@ -226,6 +230,7 @@
       weapons.ads = 0;
       player.halt();
       this.active = gun;
+      this.sort = 0;
       const [x, , z, yaw] = gun.at;
       const reach = Math.min(110, gun.cfg.maxRange * 0.7);
       this.aim.set(x - Math.sin(yaw) * reach, 0, z - Math.cos(yaw) * reach);
@@ -250,7 +255,7 @@
     /** Hinweis fürs Visier, ob der Beobachtungsposten besetzt ist. */
     spotting() {
       const { spotter } = FPS.MAPS[this.ctx.world.mapId];
-      return !spotter || !this.ctx.match.teams ? '' : this.spotted(this.ctx.net.peer.id) ? 'SPOTTER: PRECISE · ' : `NO SPOTTER ON THE ${spotter.name} · `;
+      return !spotter || !this.ctx.match.teams ? '' : this.spotted(this.ctx.net.peer.id) ? 'SPOTTER: PRECISE · ' : `NO SPOTTER · `;
     }
 
     /** Boden oder Dach an dieser Stelle, von oben gesehen. */
@@ -285,9 +290,10 @@
       const { cfg } = gun;
       this.point(gun, this.aim);
       this.aim.y = this.surface(this.aim.x, this.aim.z).y;
+      if (input.pressed.has('KeyX') && gun.kind !== 'siege') { this.sort = (this.sort + 1) % LOADS.length; sound.selector(); }
       if (input.firePressed) {
         if (gun.cooldown > 0 || !inRange || gun.ammo < 1) sound.empty();
-        else this.fire(gun, this.aim);
+        else this.fire(gun, this.aim, null, this.sort);
       }
       this.ring.visible = true;
       const loaded = gun.cooldown <= 0 && gun.ammo > 0;
@@ -315,7 +321,7 @@
       const rounds = '▮'.repeat(gun.ammo) + '▯'.repeat(cfg.shells - gun.ammo);
       if (this.rounds.textContent !== rounds) this.rounds.textContent = rounds;
       const range = away.length();
-      this.text = `${cfg.name} · ${!inRange ? (range < cfg.minRange ? 'TOO CLOSE' : 'TOO FAR') : gun.ammo < 1 ? `NO SHELLS ${Math.ceil(gun.refill)}s` : gun.cooldown > 0 ? 'LOADING' : 'READY · LMB FIRE'} · ${Math.round(range)} m · ${this.spotting()}RMB ZOOM · ${FPS.keys.name('KeyF')} LEAVE`;
+      this.text = `${cfg.name} · ${!inRange ? (range < cfg.minRange ? 'TOO CLOSE' : 'TOO FAR') : gun.ammo < 1 ? `NO SHELLS ${Math.ceil(gun.refill)}s` : gun.cooldown > 0 ? 'LOADING' : 'READY · LMB FIRE'} · ${Math.round(range)} m · ${this.spotting()}${gun.kind === 'siege' ? '' : `${FPS.keys.name('KeyX')} SHELL: ${LOADS[this.sort][0]} · `}RMB ZOOM · ${FPS.keys.name('KeyF')} LEAVE`;
       return true;
     }
 
@@ -348,8 +354,8 @@
       return [...net.remotes].some(([other, remote]) => match.teamOf(other) === team && there(remote.group.position));
     }
 
-    /** Granate abfeuern. bot = Schütze, wenn es nicht der Spieler ist. */
-    fire(gun, target, bot = null) {
+    /** Granate abfeuern. bot = Schütze, wenn es nicht der Spieler ist. sort: siehe LOADS. */
+    fire(gun, target, bot = null, sort = 0) {
       const { net } = this.ctx;
       const { cfg } = gun;
       this.spend(gun);
@@ -357,8 +363,8 @@
       const off = (this.spotted(bot ? bot.id : net.peer.id) ? 0.35 : 1) * (cfg.spread + cfg.scatter * Math.hypot(target.x - gun.at[0], target.z - gun.at[2]));   // weit weg = ungenau
       const at = this.surface(target.x + rand(-off, off), target.z + rand(-off, off));
       const a = at.toArray().map((v) => Math.round(v * 10) / 10);
-      this.drop(at, cfg.flight, bot || 'me', gun);
-      if (!bot) net.event({ e: 'shell', a, d: cfg.flight, n: this.guns.indexOf(gun) });
+      this.drop(at, cfg.flight, bot || 'me', gun, sort);
+      if (!bot) net.event({ e: 'shell', a, d: cfg.flight, n: this.guns.indexOf(gun), k: sort || undefined });
       this.recoil(gun);
     }
 
@@ -387,18 +393,19 @@
       if (!Array.isArray(msg.a) || msg.a.length !== 3 || !msg.a.every(Number.isFinite) || !Number.isFinite(msg.d)) return;
       const gun = this.guns[msg.n];   // ohne gültige Nummer: Sperrfeuer von außerhalb
       const at = new THREE.Vector3(...msg.a);
-      this.drop(at, clamp(msg.d, 0.5, 10), null, gun);
+      this.drop(at, clamp(msg.d, 0.5, 10), null, gun, LOADS[msg.k] ? msg.k : 0);
       if (gun) { this.spend(gun); this.point(gun, at); this.recoil(gun); }
     }
 
     /** by: 'me', ein Bot oder null (nur ansehen). gun: Geschütz, aus dem sie kommt (sonst fällt sie senkrecht). */
-    drop(at, time, by, gun = null) {
+    drop(at, time, by, gun = null, sort = 0) {
       if (this.shells.length > 60) return;
-      this.shells.push({ at, time, by, total: time, from: gun && new THREE.Vector3(gun.at[0], gun.at[1] + 1.5, gun.at[2]), cfg: gun ? gun.cfg : CFG, whistle: false });
+      this.shells.push({ at, time, by, total: time, from: gun && new THREE.Vector3(gun.at[0], gun.at[1] + 1.5, gun.at[2]), cfg: gun ? gun.cfg : CFG, whistle: false, sort });
     }
 
-    burst({ at, by, cfg }) {
+    burst({ at, by, cfg, sort }) {
       const { explosions, sound, camera, rig, match } = this.ctx;
+      if (sort) return this.onSpecial(at, LOADS[sort][0]);
       const point = at.clone().setY(at.y + 0.7);
       explosions.spawn(at, new THREE.Vector3(0, 1, 0), cfg);
       if (this.active) this.jolt = Math.max(this.jolt, 0.8 * Math.max(0, 1 - at.distanceTo(this.shown3d) / 60));
@@ -437,7 +444,7 @@
       let shown = 0, marked = 0;
       for (const shell of [...this.shells]) {
         shell.time -= dt;
-        if (!this.active && shell.time < 1.9 && shell.by !== 'me' && shell.at.distanceTo(here) < shell.cfg.radius + 7) this.danger = true;
+        if (!this.active && !shell.sort && shell.time < 1.9 && shell.by !== 'me' && shell.at.distanceTo(here) < shell.cfg.radius + 7) this.danger = true;
         if (!shell.whistle && shell.time < 1.9) {
           shell.whistle = true;
           this.ctx.sound.meteorWhistle(shell.at.distanceTo(this.ctx.camera.position));

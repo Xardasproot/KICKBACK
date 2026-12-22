@@ -343,7 +343,7 @@
         if (w.burst > 0 && --w.burst === 0) w.cooldown += cfg.burstPause;
       }
       const flashSize = cfg.flash || { ar15: 1.1, lmg: 1.5, rocket: 3.2, deagle: 2, shotgun: 3, sniper: 2.1, rail: 4, nova: 8, ragnarok: 9, moon: 8 }[cfg.id];
-      this.fx.flash.trigger(flashSize * (cfg.quiet ? 0.3 : 1), { rail: 0x6fe6ff, nova: 0xc9a8ff, ragnarok: 0xff4a2a, moon: 0xffd98a, bigbang: 0xd8b8ff }[cfg.id]);
+      this.fx.flash.trigger(flashSize * (cfg.quiet || cfg.hidden ? 0.3 : 1), { rail: 0x6fe6ff, nova: 0xc9a8ff, ragnarok: 0xff4a2a, moon: 0xffd98a, bigbang: 0xd8b8ff }[cfg.id]);
       if (cfg.sound) this.sound[cfg.sound](0); else if (cfg.caliber) this.sound.gunshot(cfg, 0, cfg.quiet); else this.sound.shot(cfg.id, cfg.quiet);
 
       if (cfg.id === 'ar15' || cfg.id === 'lmg') this.eject(w, 0xf2b134, 0.018);
