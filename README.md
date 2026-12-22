@@ -152,6 +152,7 @@ Numbers of all weapons: `SCHOOL_REPORT.md`.
 | `src/blast-doors.js` | Blast doors in the tunnels of COLD SUMMIT |
 | `src/alpine.js` | Clouds and snow plumes around the peaks of COLD SUMMIT |
 | `src/ammo-dump.js` | Shell stores of COLD SUMMIT |
+| `src/ice.js` | Frozen lake: shells and tanks break the ice, the water kills |
 | `src/skis.js` | Skis on COLD SUMMIT |
 | `src/summit-signs.js` | Signs in the tunnels of COLD SUMMIT |
 | `src/power.js` | Generators and tunnel lights of COLD SUMMIT |

@@ -102,6 +102,7 @@
       debris.spawn(at, push.clone().add(new THREE.Vector3(rand(-3, 3), rand(1, 7), rand(-3, 3))), rand(0.08, wall ? 0.4 : 0.2), item.color, rand(1.2, 2.6));
       if (wall && i % 3 === 0) smoke.spawn(at, new THREE.Vector3(rand(-1, 1), rand(0.4, 1.6), rand(-1, 1)), { size: rand(0.6, 1.3), life: rand(0.8, 1.8), color: 0xb5a994, opacity: 0.5, rise: 0.4 });
     }
+    if (item.kind === 'ice') for (let i = 0; i < 3; i++) smoke.spawn(item.at.clone().add(new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1))), new THREE.Vector3(rand(-1, 1), rand(3, 6), rand(-1, 1)), { size: rand(0.5, 1.1), life: rand(0.5, 1), color: 0xdcebf2, opacity: 0.6, rise: -6 });   // Wasserfontäne
     sound.crumble(near, wall);
   };
   // Druckwellen von Supernova und Ragnarök: Ziele fliegen weg, Mitspieler im Radius sterben.

@@ -126,6 +126,7 @@
       if (!player.skis) return;
       const p = player.position;
       if (!playing || match.dead > 0 || player.prone || match.vehicles.mine || match.mountain.on || match.mountain.rope || world.space.cave(p.x, p.z, p.y + 0.5)) return this.set(false);
+      if (match.mountain.ice.wet(p)) return this.set(false);
       this.place('me', p, player.yaw, player.onGround ? player.speed : 0, dt);
       if (player.onGround && player.speed > 3 && (this.swish = (this.swish || 0) - dt) <= 0) { this.swish = 0.1; sound.slideLoop(Math.min(1, player.speed / 20)); }
       if (this.fast > 11 && player.speed < this.fast * CRASH) {   // gegen Fels, Baum oder Mauer

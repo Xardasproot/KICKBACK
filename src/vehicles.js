@@ -616,7 +616,9 @@
     /** Boden unter einem Fahrzeug. Ohne Geländemodell (FRONTLINE im Modus MAYHEM) zählt die Oberkante der Erdquader, nicht die Grabensohle. */
     floor(x, z) {
       const { space, terrain } = this.ctx.world;
-      return terrain ? space.floor(x, z) : space.ground(x, 1.6, z);
+      if (!terrain) return space.ground(x, 1.6, z);
+      const y = space.floor(x, z);
+      return y < -0.2 ? space.ground(x, 0.1, z) : y;   // zugefrorener See: das Eis trägt, solange es ganz ist
     }
 
     /** Auf den Boden stellen und an den Hang legen. */

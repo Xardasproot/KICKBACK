@@ -28,7 +28,7 @@
     }
 
     /**
-     * kind: 'wall' | 'tree'. parts: [{ shape, color, matrix }], hits: Meshes für Kugeln (unsichtbar), boxes: Kollision.
+     * kind: 'wall' | 'tree' | 'ice'. parts: [{ shape, color, matrix }], hits: Meshes für Kugeln (unsichtbar), boxes: Kollision.
      * at: Mittelpunkt, size: halbe Ausdehnung (für die Druckwelle), tough: nur Explosionen ab diesem Radius.
      */
     add({ kind, parts, boxes, at, size = 1, tough = 0, color = parts[0].color }) {
@@ -136,7 +136,7 @@
     /** Fahrzeuge walzen nieder, was im Umkreis steht. power 0: nur Zäune, 1: auch Bäume, 2: auch Hauswände. */
     crush(x, y, z, r, power) {
       for (const item of this.list) {
-        if (item.broken || (!item.soft && (item.kind === 'tree' ? power < 1 : power < 2 || item.tough > 4))) continue;
+        if (item.broken || (!item.soft && (item.kind === 'tree' || item.kind === 'ice' ? power < 1 : power < 2 || item.tough > 4))) continue;
         if (Math.hypot(item.at.x - x, item.at.z - z) < r + item.size && Math.abs(item.at.y - y) < 3) this.break(item, new THREE.Vector3(x, y, z));
       }
     }

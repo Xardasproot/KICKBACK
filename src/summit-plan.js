@@ -178,7 +178,8 @@
     return [Math.hypot(x - x0 - dx * t, z - z0 - dz * t), t];
   }
   // Ebene Plätze: [x, z, Radius, Höhe, Übergang]
-  const PADS = [[0, 0, 30, TOP, 16], [0, 236, 30, 0, 26], [-40, 65, 12, G2, 7], [-52, 158, 16, 1, 16], [54, 150, 13, 2, 15], [0, 128, 13, 0, 14], [-37.5, 156, 5, 0, 7], [-135, 0, 13, 22, 13], [150, 176, 12, 6, 14]];
+  const LAKES = [[18, 174, 10], [30, 173, 9]];   // zugefrorener See im Tal: [x, z, Radius], Grund 1,5 m tief
+  const PADS = [...LAKES.map(([x, z, r]) => [x, z, r, -1.5, 5]), [0, 0, 30, TOP, 16], [0, 236, 30, 0, 26], [-40, 65, 12, G2, 7], [-52, 158, 16, 1, 16], [54, 150, 13, 2, 15], [0, 128, 13, 0, 14], [-37.5, 156, 5, 0, 7], [-135, 0, 13, 22, 13], [150, 176, 12, 6, 14]];
   // Wege: [x, z, Höhe]
   const PATHS = [
     [[0, 236, 0], [0, 190, 0], [6, 160, 0], [0, 128, 0], [0, 95, 0]],
@@ -280,5 +281,5 @@
     return h;
   }
 
-  FPS.summitPlan = { HALF, EDGE, CELL, TOP, G1, G2, SAP, cells, CAVES, RUNS, STAIRS, GATES, PORTS, ROOMS, PADS, DITCHES, PEAKS, gap, path, shape };
+  FPS.summitPlan = { HALF, EDGE, CELL, TOP, G1, G2, SAP, cells, CAVES, RUNS, STAIRS, GATES, PORTS, ROOMS, PADS, DITCHES, PEAKS, LAKES, gap, path, shape };
 })();

@@ -3,7 +3,7 @@
 (() => {
   const { kit, drums } = FPS.warkit;
   const { clamp } = FPS.util;
-  const { HALF, EDGE, CELL, TOP, G1, G2, SAP, cells, CAVES, RUNS, STAIRS, GATES, PORTS, ROOMS, PADS, DITCHES, PEAKS, gap, path, shape } = FPS.summitPlan;
+  const { HALF, EDGE, CELL, TOP, G1, G2, SAP, cells, CAVES, RUNS, STAIRS, GATES, PORTS, ROOMS, PADS, DITCHES, PEAKS, LAKES, gap, path, shape } = FPS.summitPlan;
   const noise = FPS.terrainNoise;
   const CONCRETE = 0x73777a, WALL = 0x6a6e71, DARK = 0x4d5154, ROCK = 0x5b5f64, STONE = 0x54585d, STEEL = 0x4a5058, WOOD = 0x6d5236, BEAM = 0x4c3a27, SNOW = 0xe6edf3, OLIVE = 0x55613f, SHELL = 0xb98a3a;
   const LITS = [0, 1].map(() => new THREE.MeshBasicMaterial({ color: 0xffe2a8 }));   // je Stromkreis: Ost (x > 0) und West
@@ -465,10 +465,11 @@
     const mirror = (f) => { f(1); f(-1); };
     const post = (x, z, y, yaw, side) => w.posts.push([x, z, y, yaw, side]);
 
-    const INK = [0xb9b4ab, 0xe9f0f5, 0xc3cdd6, 0x7b828b, 0x646a71, 0xa4aeb8, 0xf0f5f9, SNOW].map((c) => new THREE.Color(c));   // einmal umrechnen statt pro Dreieck
+    const INK = [0xb9b4ab, 0xe9f0f5, 0xc3cdd6, 0x7b828b, 0x646a71, 0xa4aeb8, 0xf0f5f9, SNOW, 0x3d4c52].map((c) => new THREE.Color(c));   // einmal umrechnen statt pro Dreieck
     for (const mesh of T.meshes((x, z, h, slope, color) => {
       const n = noise(x, z, 6, 15), m = noise(x, z, 22, 18);
-      if (slope < 0.8 && path(x, z)[0] < 2.2 + n * 0.8) color.copy(INK[0]);
+      if (h < -0.5 && Math.abs(z) > 150) color.copy(INK[8]);   // Seegrund
+      else if (slope < 0.8 && path(x, z)[0] < 2.2 + n * 0.8) color.copy(INK[0]);
       else if (slope > 1.3 + n * 0.3 - Math.max(0, h - 45) * 0.004) {   // blanker Fels: schräge Schichten; hoch oben liegt Schnee in Rinnen und auf den Graten
         const high = clamp((h - 34) / 60, 0, 1), vein = noise(x, z, 9, 41) + noise(x, z, 4, 42) * 0.5;
         if (vein > 0.62 - high * 0.75 && slope < 2 + high * 2.2) color.copy(vein > 0.8 - high * 0.6 ? INK[1] : INK[2]);
@@ -482,6 +483,7 @@
       w.solids.push(mesh);
     }
     line(w);
+    FPS.freezeLakes(w, FPS.MAPS.summit.lakes);
     portals(w, k);
     furnish(w, k);
     dress(w, k);
@@ -651,11 +653,11 @@
 
   FPS.MAPS.summit = {
     name: 'COLD SUMMIT', sim: true, step: 'snow', old: true,
-    info: 'The biggest map: 640 × 640 m of jagged mountains with a fortress inside. Winding tunnels on four levels, casemates with guns and machine guns that fire out of the rock, batteries, two passes and a cable car to the summit. Ski down the slopes, ride the ropes and the mine train, burn the enemy shell store. Watch out for blizzards and avalanches.',
+    info: 'The biggest map: 640 × 640 m of jagged mountains with a fortress inside. Winding tunnels on four levels, casemates with guns and machine guns that fire out of the rock, batteries, two passes and a cable car to the summit. Ski down the slopes, ride the ropes and the mine train, burn the enemy shell store, break the ice under a tank. Watch out for blizzards and avalanches.',
     half: HALF, sky: 0xb4c3d1, dusk: true, fog: [90, 470], sides: true, weather: 'snow', roof: 230, not: ['convoy'], front: 105, blizzard: true, skis: true,
     spawns: [[0, 146, 0], [0, -146, Math.PI], [-20, 148, 0], [20, -148, Math.PI], [22, 150, 0], [-22, -150, Math.PI], [-10, 156, 0], [10, -156, Math.PI], [12, 158, 0], [-12, -158, Math.PI], [40, 162, 0], [-40, -162, Math.PI]],
     zone: [0, 0, TOP, 8], stand: [0, 128, 0],
-    flags: FLAGS, peaks: PEAKS.flatMap(([x, z]) => [[x, z], [-x, -z]]),
+    flags: FLAGS, lakes: LAKES.flatMap(([x, z, r]) => [[x, z, r], [-x, -z, r]]), peaks: PEAKS.flatMap(([x, z]) => [[x, z], [-x, -z]]),
     rooms: ROOMS.flatMap((r) => [1, -1].map((s) => [r.name.toUpperCase(), (r.x0 + r.x1) / 2 * s, (r.z0 + r.z1) / 2 * s, r.y])).filter(([name], i) => name !== 'GUARD' && (name !== 'HALL' || i === 0)),
     names: [['SUMMIT', 0, 16], ['WEST PASS', -135, 0], ['EAST PASS', 135, 0], ['RED HQ', 0, 266], ['BLUE HQ', 0, -266], ['RED VILLAGE', 62, 172], ['BLUE VILLAGE', -62, -172]],
     spotter: { name: 'SUMMIT', x: 0, y: TOP, z: 0, r: 30 },   // wer hier jemanden stehen hat, schießt genauer mit Haubitze und Mörser

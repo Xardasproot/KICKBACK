@@ -61,6 +61,7 @@
       this.power = new FPS.Power(ctx);
       this.dumps = new FPS.AmmoDumps(ctx);
       this.skis = new FPS.Skis(ctx);
+      this.ice = new FPS.Ice(ctx);
       this.storm = 0;
       this.shake = 0;       // Lampen flackern so lange
       this.next = 20;
@@ -212,6 +213,7 @@
       sound.cave = under ? world.space.cave(camera.position.x, camera.position.z, camera.position.y) : null;
       sound.inside = under ? (at) => world.space.cave(at.x, at.z, at.y + 0.5) : null;
       this.skis.update(dt, playing);
+      this.ice.update(dt, playing);
       if (!this.rides.length) { sound.wind(0); if (this.shown) this.show(''); return; }
       this.move();
       this.doors.update(dt);
