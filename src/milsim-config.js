@@ -16,6 +16,8 @@
     fun: { deathTime: 4, skip: 1.5, push: 0.7, move: { speed: 5.2, jumpVelocity: 6.6, adsSpeedFactor: 0.7, move: { sprint: 8.6, crouchSpeed: 0.6, mantle: { time: 0.4, exitSpeed: 3 } } } },
     // Modus ONE LIFE (onelife.js): Siege bis zum Ende, Sekunden je Runde, Pause, Ruhe nach dem Aufstellen
     rounds: { wins: 4, time: 180, pause: 6, settle: 4, watch: 4 },
+    // Modus SABOTAGE (sabotage.js): Sekunden zum Legen, Entschärfen und bis zur Explosion
+    sabotage: { plant: 4, defuse: 6, fuse: 40, reach: 2.8, points: 2 },
     // Messer: behind = Schaden von hinten, charge = Bajonett aus dem Lauf
     knife: { range: 1.9, damage: 70, behind: 200, charge: 160, reach: 2.6, cooldown: 0.85, stamina: 0.09 },
     // Heißer Lauf: heat je Schuss, cool je Sekunde; ab limit klemmt die Waffe mit chance × Überschuss je Schuss

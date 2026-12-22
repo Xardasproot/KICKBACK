@@ -194,7 +194,7 @@
       if (bot.goal && bot.goal.hurry !== undefined && (bot.goal.hurry -= dt) <= 0 && !bot.climbing) bot.goal = null;
       if (!bot.goal && !bots.busy && p.onGround) {
         bots.busy = true;
-        const goal = this.ctx.squad.goal(bot) || this.ctx.stand.goal(bot) || this.ctx.missions.goal(bot) || bots.choose(bot);
+        const goal = this.ctx.squad.goal(bot) || this.ctx.stand.goal(bot) || match.charge.goal(bot) || this.ctx.missions.goal(bot) || bots.choose(bot);
         if (this.go(bot, goal.at, goal)) bot.wait = goal.wait || 0;
         else if (++bot.stuck > 5) return bots.spawn(bot);
       }

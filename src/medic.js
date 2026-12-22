@@ -40,7 +40,7 @@
     /** Sekunden, bis man mit der Leertaste neu einsteigen darf. */
     get left() {
       const { match } = this.ctx;
-      if (match.mode === 'elim') return 1e6;   // kein Wiedereinstieg in der Runde
+      if (match.byRounds) return 1e6;   // kein Wiedereinstieg in der Runde
       const { deathTime, skip } = match.mode === 'wave' ? { deathTime: match.deathTime(this.me), skip: FPS.CONFIG.milsim.skip } : match.fun ? FPS.CONFIG.milsim.fun : match.sim ? FPS.CONFIG.milsim : { deathTime: FPS.CONFIG.realism.deathTime, skip: CFG.skip };
       return match.dead - (deathTime - skip);
     }
@@ -162,18 +162,19 @@
         let mate = Infinity;
         for (const [id, r] of net.remotes) if (own && r.target.y > -50 && this.friend(id)) mate = Math.min(mate, r.target.distanceTo(own.at));
         text = this.helper ? `${match.nameOf(this.helper.id)} IS REVIVING YOU`
-          : `${mate < CFG.show ? `NEAREST MATE ${Math.round(mate)} m · ` : ''}${match.mode === 'elim' ? `OUT FOR THIS ROUND · ${key('Space')} NEXT CAMERA` : this.left <= 0 ? `${key('Space')} DEPLOY NOW` : `DEPLOY IN ${Math.ceil(this.left)} s`}`;
+          : `${mate < CFG.show ? `NEAREST MATE ${Math.round(mate)} m · ` : ''}${match.byRounds ? `OUT FOR THIS ROUND · ${key('Space')} NEXT CAMERA` : this.left <= 0 ? `${key('Space')} DEPLOY NOW` : `DEPLOY IN ${Math.ceil(this.left)} s`}`;
       } else if (this.active && !this.ctx.vehicles.mine) {
         const f = this.mate || this.near(this.me, player.position, CFG.reach);
         if (f && !f.done) text = this.mate ? `REVIVING ${match.nameOf(f.id)}` : `HOLD ${key('KeyF')} · REVIVE ${match.nameOf(f.id)}`;
+        else if (match.sim) text = match.charge.prompt;
       }
-      const progress = this.helper ? this.helper.age / CFG.time : this.mate ? this.time / CFG.time : 0;
+      const progress = this.helper ? this.helper.age / CFG.time : this.mate ? this.time / CFG.time : match.sim ? match.charge.progress : 0;
       this.bar.style.width = `${Math.min(1, progress) * 100}%`;
       if (text === this.shown) return;
       this.shown = text;
       this.label.textContent = text;
       this.box.classList.toggle('hidden', !text);
-      this.bar.parentElement.classList.toggle('hidden', !(this.helper || this.mate));
+      this.bar.parentElement.classList.toggle('hidden', !(this.helper || this.mate || progress > 0));
     }
   }
 

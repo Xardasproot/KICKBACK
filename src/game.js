@@ -500,6 +500,7 @@
     if (msg.e === 'spot' || msg.e === 'uav' || msg.e === 'plane') return tactics.receive(id, msg);
     if (msg.e === 'chaos' || msg.e === 'infect') return match.party.receive(msg);
     if (msg.e === 'round') return rounds.receive(msg);
+    if (msg.e === 'charge') return charge.receive(id, msg);
     if (msg.e === 'crate' || msg.e === 'intel') return missions.receive(id, msg);
     if (msg.e === 'drone' || msg.e === 'dhit') return equipment.receive(id, msg);
     if (msg.e === 'aid' || msg.e === 'up') return medic.receive(id, msg);
@@ -745,6 +746,7 @@
   const night = match.night = new FPS.Night({ scene, match, sound, canvas: renderer.domElement });
   const missions = match.missions = bots.ctx.missions = new FPS.Missions({ scene, world, net, match, player, bots: () => bots, sound });
   const stand = match.stand = bots.ctx.stand = new FPS.LastStand({ scene, world, net, match, player, bots: () => bots, artillery, projectiles, sound });
+  const charge = match.charge = new FPS.Sabotage({ scene, world, net, match, player, bots: () => bots, artillery, sound, camera });
   const rounds = match.rounds = new FPS.OneLife({ net, match, player, bots: () => bots, sound, projectiles });
   const squad = match.squad = bots.ctx.squad = new FPS.Squad({ net, match, player, bots: () => bots, sound, aimPoint });
   // Modus MAYHEM: Feuer und Kriegsereignisse
@@ -1025,6 +1027,7 @@
       missions.update(dt);
       stand.update(dt);
       rounds.update(dt);
+      match.charge.update(dt);
       fire.update(dt);
       mayhem.update(dt);
       tactics.update(dt);
@@ -1091,6 +1094,7 @@
       gadgets.control(dt, input);
       swapWeapon();
       medic.control(dt, input);
+      match.charge.control(dt, input);
       turrets.control(input);
       artillery.control(input);
       weapons.update(dt, input, player);

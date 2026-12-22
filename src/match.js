@@ -15,7 +15,8 @@
     mad: { name: 'REALISTIC: MAYHEM', info: 'The war simulation without common sense: every weapon in the game unlocked, plus flamethrower, minigun, chicken cannon and a pocket nuke. A new war event every half minute. First team to 40 kills wins.', limit: 40, unit: ' kills', map: 'frontline', real: true, sim: true, fun: true, teams: true }
   };
   MODES.wave = { name: 'REALISTIC: LAST STAND', info: 'You and up to four squad mates hold a position against eight waves. Attackers come with smoke, artillery and body armor. Ammo, armor and support points between the waves, only a few reinforcements. War simulation rules. Solo vs bots.', limit: 0, unit: ' kills', map: 'frontline', real: true, sim: true, solo: true, teams: true };
-  MODES.elim = { name: 'REALISTIC: ONE LIFE', info: 'Red vs Blue in rounds. No respawn: whoever falls watches until the round is over, unless a mate revives them in time. Three minutes per round, first team to win 4 rounds. War simulation rules.', limit: 0, unit: ' kills', map: 'city', real: true, sim: true, teams: true };
+  MODES.elim = { name: 'REALISTIC: ONE LIFE', info: 'Red vs Blue in rounds. No respawn: whoever falls watches until the round is over, unless a mate revives them in time. Three minutes per round, first team to win 4 rounds. War simulation rules.', limit: 0, unit: ' kills', map: 'city', real: true, sim: true, teams: true, rounds: true };
+  MODES.sab = { name: 'REALISTIC: SABOTAGE', info: 'Rounds without respawn. Attackers plant a charge at ammo depot A or B (hold F), defenders stop them or defuse it. Teams swap roles every round, first to win 4 rounds. War simulation rules.', limit: 0, unit: ' points', map: 'jungle', real: true, sim: true, teams: true, rounds: true };
   const REAL_WEAPONS = ['ar15', 'lmg', 'shotgun', 'sniper', 'rocket', 'deagle'];
   // Party-Regeln, die der Host in der Lobby einschaltet (als Buchstaben-String übers Netz)
   const RULES = { b: 'Big heads', l: 'Low gravity', i: 'Instagib (one hit kills)', h: 'Short match (half the score limit)', c: 'CHAOS (a new random rule every 35 s)', n: 'Night battle (REALISTIC: flares and night vision)', f: 'Thick fog (REALISTIC)' };
@@ -236,7 +237,7 @@
 
     /** Sekunden bis zum Wiedereinstieg. Verteidiger in BREAKTHROUGH warten länger, sonst steht der Graben sofort wieder voll. */
     deathTime(id) {
-      if (this.mode === 'elim') return 1e6;   // bis onelife.js die nächste Runde aufstellt
+      if (this.byRounds) return 1e6;   // bis onelife.js die nächste Runde aufstellt
       if (this.mode === 'wave') return id === this.net.peer.id ? FPS.CONFIG.milsim.stand.death : 1e6;   // Bots holt laststand.js zurück
       if (this.sim) return (this.fun ? FPS.CONFIG.milsim.fun : FPS.CONFIG.milsim).deathTime;
       return this.real ? FPS.CONFIG.realism.deathTime + (this.conquest.push && this.teamOf(id) === 1 ? this.conquest.rate.hold : 0) : DEATH_TIME;
@@ -449,11 +450,14 @@
       });
       if (this.conquest.active) this.conquest.start(); else this.conquest.stop();
       if (mode === 'wave') this.stand.start();
-      if (mode === 'elim') this.rounds.start();
+      if (this.byRounds) this.rounds.start();
       this.respawn();
       if (this.forced && this.onWeapon) this.onWeapon(this.forced);
       if (this.onStart) this.onStart();
     }
+
+    /** Modus mit Runden ohne Wiedereinstieg (onelife.js)? */
+    get byRounds() { return !!this.mode && !!MODES[this.mode].rounds; }
 
     /** Punktetafel oben rechts; end() zeigt sie als Endstand im Siegerbanner. */
     drawBoard(all = this.scores()) {
@@ -828,7 +832,7 @@
 
     /** Kamera während des Todesbildschirms: hinter dem eigenen Ragdoll, in Richtung Killer. */
     deathView(camera, skip) {
-      const mate = this.mode === 'elim' && this.dead < 1e6 - FPS.CONFIG.milsim.rounds.watch && this.rounds.watch(skip);
+      const mate = this.byRounds && this.dead < 1e6 - FPS.CONFIG.milsim.rounds.watch && this.rounds.watch(skip);
       if (mate) {   // ONE LIFE: einem Kameraden über die Schulter schauen
         const { x, y, z } = mate.group.position, yaw = mate.group.rotation.y;
         const eye = new THREE.Vector3(x, y + 1.7, z), back = new THREE.Vector3(Math.sin(yaw) * 2.6 + Math.cos(yaw) * 0.6, 0.5, Math.cos(yaw) * 2.6 - Math.sin(yaw) * 0.6);
@@ -954,7 +958,7 @@
         : this.mode === 'brk' ? (myTeam ? ' · DEFEND THE SECTOR' : ' · ATTACK THE SECTOR')
         : this.mode === 'inf' ? ''
         : this.mode === 'wave' ? this.stand.text
-        : this.mode === 'elim' ? this.rounds.text
+        : this.byRounds ? this.rounds.text
         : teams ? ` · RED ${teamScore[0]} : ${teamScore[1]} BLUE · YOU ARE ${TEAMS[myTeam].name}` : '';
       this.status.textContent = `${cfg.name} · YOU ${this.net.score}${limit ? `/${limit}` : ''}${cfg.unit}${extra}${this.party.text}${this.safe > 0 ? ' · SPAWN PROTECTION' : ''}${this.xray > 0 ? ` · WALLHACK ${Math.ceil(this.xray)}s` : ''}`;
       this.hpBar.style.width = `${Math.min(100, Math.max(0, this.hp))}%`;

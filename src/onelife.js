@@ -17,9 +17,10 @@
       this.start();
     }
 
-    get active() { return this.ctx.match.mode === 'elim'; }
+    get active() { return this.ctx.match.byRounds; }
+    get charge() { return this.ctx.match.charge; }   // Munitionslager im Modus SABOTAGE
 
-    start() { Object.assign(this, { wins: [0, 0], round: 1, time: CFG.time, pause: 0, gap: 0, watching: null }); }
+    start() { Object.assign(this, { wins: [0, 0], round: 1, time: CFG.time, pause: 0, gap: 0, watching: null }); this.charge.begin(); }
 
     /** Lebende je Team: [Rot, Blau]. */
     get alive() {
@@ -42,7 +43,7 @@
       if (Math.ceil(this.time) !== before && [60, 30, 10].includes(before - 1)) match.log(`${before - 1} SECONDS LEFT`);
       this.gap += dt;
       if (net.session.mode !== 'host' || this.gap < CFG.settle) return;   // Aufstellen dauert übers Netz einen Moment
-      const winner = verdict(this.alive, this.time <= 0);
+      const winner = this.charge.active ? this.charge.judge(this.alive, this.time <= 0) : verdict(this.alive, this.time <= 0);
       if (winner === null) return;
       const wins = [...this.wins];
       if (winner < 2) wins[winner]++;
@@ -62,6 +63,7 @@
     finish(winner, wins) {
       const { match } = this.ctx;
       this.wins = wins;
+      this.charge.over(winner);
       this.pause = CFG.pause;
       match.announce(winner === 2 ? 'ROUND DRAW' : `${NAMES[winner]} WINS THE ROUND`);
       match.log(`RED ${wins[0]} : ${wins[1]} BLUE · FIRST TO ${CFG.wins}`, true);
@@ -74,6 +76,7 @@
       this.time = CFG.time;
       this.watching = null;
       projectiles.clear();
+      this.charge.begin();
       match.respawn();
       if (this.ctx.net.session.local) for (const bot of bots().list) bots().spawn(bot);
       match.announce(`ROUND ${this.round}`);
@@ -92,7 +95,7 @@
 
     get text() {
       const [r, b] = this.alive, t = Math.max(0, Math.ceil(this.time));
-      return ` · ROUND ${this.round} · RED ${this.wins[0]} : ${this.wins[1]} BLUE · STANDING ${r} v ${b} · ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')} · YOU ARE ${NAMES[this.ctx.match.teamOf(this.ctx.net.peer.id)]}`;
+      return `\nROUND ${this.round} · RED ${this.wins[0]} : ${this.wins[1]} BLUE · ${r} v ${b} ALIVE · ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}${this.charge.active ? this.charge.text : ` · YOU ARE ${NAMES[this.ctx.match.teamOf(this.ctx.net.peer.id)]}`}`;
     }
   }
 

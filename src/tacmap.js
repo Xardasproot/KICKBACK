@@ -114,6 +114,11 @@
         const [px, py] = edge(at.x, at.z);
         pen.strokeStyle = '#ffd32a'; pen.lineWidth = 2.5; pen.strokeRect(px - 6, py - 6, 12, 12);
       }
+      for (const s of match.charge.sites) {   // SABOTAGE: Munitionslager
+        const [px, py] = edge(s.at.x, s.at.z);
+        pen.fillStyle = '#000b'; pen.fillRect(px - 8 * k, py - 8 * k, 16 * k, 16 * k); pen.strokeStyle = pen.fillStyle = '#ffd32a'; pen.lineWidth = 2; pen.strokeRect(px - 8 * k, py - 8 * k, 16 * k, 16 * k);
+        pen.font = `bold ${12 * k}px Bahnschrift, sans-serif`; pen.textAlign = 'center'; pen.textBaseline = 'middle'; pen.fillText(s.name, px, py + 1);
+      }
       for (const v of vehicles.list) {
         if (v.dead > 0) continue;
         const crew = vehicles.crewTeam(v);

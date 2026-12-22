@@ -97,7 +97,7 @@
       const { match } = this.ctx;
       if (!this.active) { if (this.crates.size || this.case.visible) this.clear(); return; }
       this.drops(dt);
-      if (match.mode !== 'wave') this.intel(dt);
+      if (match.mode !== 'wave' && match.mode !== 'sab') this.intel(dt);
     }
 
     spot(n) {

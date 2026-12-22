@@ -82,6 +82,7 @@
     trainRoll(distance) { const g = Math.max(0, 1 - distance / 110); if (g > 0.04) { this.noise({ duration: 0.12, gain: 0.7 * g, from: 420, to: 90 }); this.click(900, 0.06, 0.3 * g); } }
     howl(distance) { const g = Math.max(0, 1 - distance / 110); if (g > 0.04) this.noise({ duration: 0.7, gain: 0.55 * g, type: 'bandpass', from: 260 + Math.random() * 160, to: 520, attack: 0.25 }); }
     abduct(distance) { const g = Math.max(0, 1 - distance / 120); if (g > 0.04) for (let i = 0; i < 9; i++) this.tone({ wave: 'sine', from: i % 2 ? 640 : 420, to: i % 2 ? 420 : 640, duration: 0.36, gain: 0.3 * g, delay: i * 0.35, wet: 0.5 }); }
+    bombBeep(distance) { const g = Math.max(0, 1 - distance / 60); if (g > 0.03) this.tone({ wave: 'square', from: 1750, duration: 0.07, gain: 0.16 * g }); }
     clink(distance) { const g = Math.max(0, 1 - distance / 40); if (g > 0.05) this.click(1900 + Math.random() * 500, 0, 0.4 * g); }
     fizz(distance) { const g = Math.max(0, 1 - distance / 70); if (g > 0.03) this.noise({ duration: 2.2, gain: 0.35 * g, type: 'bandpass', from: 3200, to: 1500, attack: 0.1 }); }
     boing(distance) { const g = Math.max(0, 1 - distance / 90); if (g > 0.03) { this.tone({ wave: 'triangle', from: 180, to: 760, duration: 0.28, gain: 0.8 * g }); this.tone({ wave: 'square', from: 90, to: 380, duration: 0.3, gain: 0.25 * g, delay: 0.03 }); } }
