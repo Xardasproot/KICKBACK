@@ -6,11 +6,17 @@
   const cleanCode = (text) => text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
   console.assert(cleanCode(' ab-1c2 ') === 'AB1C2' && cleanName('<b>Dan</b>') === 'bDanb' && randomCode().length === 5, 'menu helpers');
 
+  // Das Menü trennt zwei Spiele: Movement-Shooter und Krieg (alle Modi mit real). Jede Map gehört zu einem davon.
+  const isWar = (mode) => !!FPS.MODES[mode].real;
+  const isWarMap = (id) => !!FPS.MAPS[id].sim || id === 'frontline' || id === 'valley';
   /** Passt diese Map zu diesem Modus? only: eigener Modus (Schießplatz), not: dafür ist kein Platz (Zug). */
   const fits = (mode, id) => {
     const { sim, only, not = [] } = FPS.MAPS[id];
-    return mode === 'drill' ? only === 'drill' : (!sim || !!FPS.MODES[mode].sim) && !only && !not.includes(mode);
+    return mode === 'drill' ? only === 'drill' : isWarMap(id) === isWar(mode) && (!sim || !!FPS.MODES[mode].sim) && !only && !not.includes(mode);
   };
+  console.assert(fits('dm', 'rush') && !fits('dm', 'frontline') && fits('conq', 'valley') && !fits('conq', 'city') && !fits('real', 'rush')
+    && Object.entries(FPS.MODES).every(([id, mode]) => !mode.map || fits(id, mode.map)), 'menu: fits');
+  const modeGroup = ({ real, solo, fun }) => (!real ? '' : solo ? 'ONLY VS BOTS' : fun ? 'PURE CHAOS' : 'BATTLES');
 
   // Einstellungen: das Menü baut daraus die Regler, Werte bleiben im Browser (localStorage 'kickback.<id>').
   // range: Schieberegler · toggle: Haken · options: Auswahlliste. apply(wert, sound) setzt den Wert im Spiel.
@@ -68,8 +74,8 @@
       // Map-Auswahl: ein Knopf pro Map aus dem Pool, die Welt hinter dem Menü wechselt sofort mit.
       this.onMap = onMap;
       this.mapInfo = document.getElementById('map-info');
-      // Maps mit sim gibt es nur in der Lobby und nur für die Kriegssimulation
-      this.mapButtons = ['maps', 'lobby-maps'].flatMap((box) => Object.entries(FPS.MAPS).filter(([, map]) => !map.sim || box === 'lobby-maps').map(([id, map]) => {
+      // Kriegsmaps gibt es nur in der Lobby
+      this.mapButtons = ['maps', 'lobby-maps'].flatMap((box) => Object.entries(FPS.MAPS).filter(([id]) => !isWarMap(id) || box === 'lobby-maps').map(([id, map]) => {
         const button = document.createElement('button');
         button.type = 'button';
         button.setAttribute('role', 'radio');
@@ -82,15 +88,25 @@
       this.buildLook();
       let savedMap = null;
       try { savedMap = localStorage.getItem('kickback.map'); } catch (err) { /* kein Speicher verfügbar */ }
-      this.homeMap = FPS.MAPS[savedMap] ? savedMap : Object.keys(FPS.MAPS)[0];
-      this.pickMap(this.homeMap, false);
+      this.homeMap = FPS.MAPS[savedMap] && !isWarMap(savedMap) ? savedMap : Object.keys(FPS.MAPS)[0];
+      // Spielwahl (oben im Startmenü und in der Lobby): ergibt sich immer aus dem gewählten Modus
+      this.gameButtons = [...this.root.querySelectorAll('[data-game]')];
+      for (const button of this.gameButtons) {
+        button.addEventListener('click', () => {
+          const { game } = button.dataset;
+          if ((game === 'war') === isWar(net.gameMode)) return;
+          try { localStorage.setItem('kickback.game', game); } catch (err) { /* kein Speicher verfügbar */ }
+          this.setMode(game === 'war' ? 'real' : 'dm');
+        });
+      }
+      try { if (localStorage.getItem('kickback.game') === 'war') net.gameMode = 'real'; } catch (err) { /* kein Speicher verfügbar */ }
+      this.pickMap(FPS.MODES[net.gameMode].map || this.homeMap, false);
       for (const button of this.home.querySelectorAll('[data-mode]')) {
         button.addEventListener('click', () => this.choose(button.dataset.mode));
       }
       document.getElementById('back').addEventListener('click', () => {
         if (this.session.mode !== 'solo') return this.screen('lobby');
-        this.net.leave();
-        this.screen('home');
+        this.quit();
       });
 
       // Lobby: Spielerliste, Modus (wählt nur der Host), Start
@@ -99,22 +115,24 @@
       this.lobbyPlayers = document.getElementById('lobby-players');
       this.modeInfo = document.getElementById('mode-info');
       this.lobbyStart = document.getElementById('lobby-start');
-      this.modeButtons = Object.entries(FPS.MODES).map(([id, mode]) => {
+      const modes = document.getElementById('modes');
+      const groups = ['', 'BATTLES', 'ONLY VS BOTS', 'PURE CHAOS'];
+      let group = '';
+      this.modeButtons = Object.entries(FPS.MODES).sort(([, a], [, b]) => groups.indexOf(modeGroup(a)) - groups.indexOf(modeGroup(b))).map(([id, mode]) => {
+        if (modeGroup(mode) !== group) {
+          group = modeGroup(mode);
+          const title = document.createElement('small');
+          title.dataset.group = group;
+          title.textContent = group;
+          modes.appendChild(title);
+        }
         const button = document.createElement('button');
         button.type = 'button';
         button.setAttribute('role', 'radio');
         button.dataset.mode = id;
-        button.textContent = mode.name;
-        button.addEventListener('click', () => {
-          this.net.gameMode = id;
-          const war = FPS.MAPS[this.map].sim && fits(id, this.map);
-          if (!this.running && !(war && mode.sim)) {
-            if (mode.map) this.pickMap(mode.map, false);   // dafür ist die Map gebaut, andere bleiben wählbar
-            else if (FPS.MAPS[this.map].sim) this.pickMap(this.homeMap, false);
-          }
-          this.info();
-        });
-        document.getElementById('modes').appendChild(button);
+        button.textContent = mode.name.replace('REALISTIC: ', '');
+        button.addEventListener('click', () => this.setMode(id));
+        modes.appendChild(button);
         return button;
       });
       this.ruleBoxes = Object.entries(FPS.RULES).map(([key, text]) => {
@@ -358,10 +376,21 @@
       if (this.onLook) this.onLook(this.hat, this.color);
     }
 
+    /** Modus wählen und, wenn nötig, eine passende Map dazu. */
+    setMode(id) {
+      this.net.gameMode = id;
+      const { map } = FPS.MODES[id];
+      if (!this.running && !(FPS.MAPS[this.map].sim && fits(id, this.map))) {
+        if (map) this.pickMap(map, false);   // dafür ist die Map gebaut, andere bleiben wählbar
+        else if (!fits(id, this.map)) this.pickMap(this.homeMap, false);
+      }
+      this.info();
+    }
+
     /** Markiert die Map im Menü und lädt sie (save = Auswahl im Browser merken). Wird auch aufgerufen, wenn der Host die Map vorgibt. */
     pickMap(id, save = true) {
       this.map = id;
-      if (!FPS.MAPS[id].sim) this.homeMap = id; else save = false;
+      if (!isWarMap(id)) this.homeMap = id; else save = false;
       for (const b of this.mapButtons) b.setAttribute('aria-checked', String(b.dataset.map === id));
       this.mapInfo.textContent = FPS.MAPS[id].info;
       if (save) {
@@ -387,6 +416,7 @@
           return;
         }
       }
+      if (mode !== 'bots' && FPS.MODES[this.net.gameMode].solo) this.setMode('real');   // ohne Bots geht das nicht
       this.session = { mode, name, room };
       if (mode === 'bots') this.net.startLocal(name);
       else if (mode !== 'solo') {
@@ -410,7 +440,13 @@
 
     info() {
       const { mode, name, room } = this.session || {};
-      if (!mode) return;
+      const war = isWar(this.net.gameMode);
+      this.root.classList.toggle('war', war);
+      for (const b of this.gameButtons) {
+        b.setAttribute('aria-checked', String((b.dataset.game === 'war') === war));
+        b.disabled = mode === 'join' || !!this.running;
+      }
+      if (!mode) return void this.mapButtons.forEach((b) => { b.disabled = false; b.classList.remove('hidden'); });
       const error = this.net.lastError ? ` · ${this.net.lastError}` : '';
       const map = FPS.MAPS[this.map].name;
       this.sessionInfo.textContent = mode === 'solo'
@@ -430,9 +466,10 @@
         li.textContent = text;
         return li;
       }));
-      if (!local && FPS.MODES[this.net.gameMode].solo) this.net.gameMode = 'dm';   // ohne Bots geht das nicht
+      document.querySelector('[data-group="ONLY VS BOTS"]').classList.toggle('hidden', !local || !war);
+      for (const title of document.querySelectorAll('[data-group]:not([data-group="ONLY VS BOTS"])')) title.classList.toggle('hidden', !war);
       for (const b of this.modeButtons) {
-        b.classList.toggle('hidden', !!FPS.MODES[b.dataset.mode].solo && !local);
+        b.classList.toggle('hidden', isWar(b.dataset.mode) !== war || (!!FPS.MODES[b.dataset.mode].solo && !local));
         b.setAttribute('aria-checked', String(b.dataset.mode === this.net.gameMode));
         b.disabled = !host;
       }
@@ -461,8 +498,9 @@
     /** Raum verlassen, zurück ins Startmenü. */
     quit(text = '') {
       this.net.leave();
+      this.session = null;
       this.setMatch(false);
-      if (FPS.MAPS[this.map].sim) this.pickMap(this.homeMap, false);
+      if (!fits(this.net.gameMode, this.map)) this.setMode(this.net.gameMode);
       this.screen('home');
       this.homeHint.textContent = text;
     }

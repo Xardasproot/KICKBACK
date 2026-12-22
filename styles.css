@@ -437,8 +437,10 @@ h1 span { color: #ff7a3d; }
 #lobby-players { max-height: 172px; overflow: auto; }
 @media (min-width: 1150px) {
   #lobby .home-box { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 24px; width: 700px; align-items: start; }
-  #lobby .field:has(#lobby-maps) { grid-area: 1 / 2; }
-  #lobby .field:has(#modes) { grid-area: 2 / 2 / span 2; }
+  #lobby .field:has(#modes) { grid-area: 1 / 2 / span 2; }
+  #lobby .field:has(#lobby-maps) { grid-area: 3 / 2 / span 4; }
+  #menu.war #lobby .field:has(#modes) { grid-area: 1 / 2 / span 3; }   /* mehr Modi: höher */
+  #menu.war #lobby .field:has(#lobby-maps) { grid-area: 4 / 2 / span 4; }
   #menu:not(.hidden) ~ #chat { width: clamp(180px, calc(50vw - 390px), 380px); }   /* links neben der Lobby */
 }
 /* Große Bildschirme: Anzeige und Menü mitwachsen lassen. Marken, Fadenkreuz und Vollbild-Effekte rechnen in Pixeln und bleiben. */
@@ -446,6 +448,19 @@ h1 span { color: #ff7a3d; }
   :is(#match, #match-banner, #announce, #death, #bomb-alert, #power, #mg, #arty, #vehicle, #medic, #conquest, #deploy, #tacmap, #charge, #uplink, #wallrun, #move, #reload, #score, #ammo, #help), .panel, #chat { zoom: 1.4; }
   #tacmap.full { zoom: 1; }   /* rechnet schon in Fensterhöhe */
 }
+
+/* ---------- Spielwahl: Movement-Shooter oder Kriegssimulation (#menu.war) ---------- */
+.games { display: flex; gap: 10px; width: min(480px, 100%); margin: 0 auto 16px; }
+.games button { flex: 1; padding: 12px 8px; font: 700 17px "Bahnschrift", "Segoe UI", sans-serif; letter-spacing: 1px; color: #cfd8e6; background: rgba(20, 30, 48, .88); border: 3px solid #33445f; cursor: pointer; }
+.games button:hover:enabled { border-color: #7b92b5; }
+.games button:disabled { cursor: default; }
+.games small { display: block; margin-top: 4px; font-size: 12px; font-weight: 400; letter-spacing: 0; opacity: .85; }
+.games [data-game="move"][aria-checked="true"] { color: #101722; background: #ff7a3d; border-color: #ff7a3d; }
+.games [data-game="war"][aria-checked="true"] { color: #14180c; background: #a9b67a; border-color: #a9b67a; }
+#menu.war { background: linear-gradient(rgba(18, 22, 12, .5), rgba(18, 22, 12, .8)); }
+#menu.war h1 span { color: #a9b67a; }
+#menu.war .move-only { display: none; }
+#modes [data-group] { flex: 1 0 100%; margin-top: 4px; }
 
 /* ---------- Kriegssimulation (nur Modus REALISTIC, #hud.sim) ---------- */
 .sim #death { flex-direction: column; }

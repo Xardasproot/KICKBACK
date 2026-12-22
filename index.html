@@ -92,11 +92,15 @@
     <div id="home" class="panel">
       <h1>KICK<span>BACK</span></h1>
       <p class="sub">A low-poly FPS with way too much recoil.</p>
+      <div class="games" role="radiogroup" aria-label="Game">
+        <button type="button" role="radio" data-game="move">MOVEMENT SHOOTER<small>Wallruns, hook, insane guns</small></button>
+        <button type="button" role="radio" data-game="war">WAR SIMULATION<small>Slow, tactical, realistic</small></button>
+      </div>
       <div class="home-box">
         <label class="field">PLAYER NAME<input id="player-name" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Player"></label>
-        <div class="field">MAP <small>(in a room, the host's map is used)</small><div id="maps" class="maps" role="radiogroup" aria-label="Map"></div><small id="map-info"></small></div>
+        <div class="field move-only">MAP <small>(in a room, the host's map is used)</small><div id="maps" class="maps" role="radiogroup" aria-label="Map"></div><small id="map-info"></small></div>
         <div class="field">YOUR LOOK<div class="look"><select id="hat" aria-label="Hat"></select><div id="colors" role="radiogroup" aria-label="Color"></div></div></div>
-        <button class="big" data-mode="solo">SOLO</button>
+        <button class="big move-only" data-mode="solo">SOLO</button>
         <button class="big" data-mode="bots">SOLO VS BOTS</button>
         <button class="big alt" data-mode="host">CREATE ROOM</button>
         <div class="join">
@@ -112,11 +116,15 @@
     <div id="lobby" class="panel hidden">
       <h1>LOB<span>BY</span></h1>
       <p class="sub" id="lobby-info"></p>
+      <div class="games" role="radiogroup" aria-label="Game">
+        <button type="button" role="radio" data-game="move">MOVEMENT SHOOTER<small>Wallruns, hook, insane guns</small></button>
+        <button type="button" role="radio" data-game="war">WAR SIMULATION<small>Slow, tactical, realistic</small></button>
+      </div>
       <div class="home-box">
         <div class="field">PLAYERS<ul id="lobby-players"></ul></div>
         <div id="bot-field" class="field hidden">BOTS<div class="rules"><label>Number <input id="bot-count" type="range" min="1" value="5"> <b id="bot-number">5</b></label><label>Difficulty <select id="bot-level"></select></label></div></div>
-        <div class="field">MAP <small>(the host picks)</small><div id="lobby-maps" class="maps" role="radiogroup" aria-label="Map"></div></div>
         <div class="field">MODE <small>(the host picks)</small><div id="modes" class="maps" role="radiogroup" aria-label="Game mode"></div><small id="mode-info"></small></div>
+        <div class="field">MAP <small>(the host picks)</small><div id="lobby-maps" class="maps" role="radiogroup" aria-label="Map"></div></div>
         <div class="field">PARTY RULES<div id="rules" class="rules"></div></div>
         <button id="lobby-start" class="big">START MATCH</button>
         <button id="lobby-free" class="big alt">FREE ROAM</button>
