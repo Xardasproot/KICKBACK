@@ -352,8 +352,7 @@
     fire(gun, target, bot = null) {
       const { net } = this.ctx;
       const { cfg } = gun;
-      gun.cooldown = cfg.reload;
-      if (gun.ammo-- === cfg.shells) gun.refill = cfg.refill;
+      this.spend(gun);
       this.point(gun, target);
       const off = (this.spotted(bot ? bot.id : net.peer.id) ? 0.35 : 1) * (cfg.spread + cfg.scatter * Math.hypot(target.x - gun.at[0], target.z - gun.at[2]));   // weit weg = ungenau
       const at = this.surface(target.x + rand(-off, off), target.z + rand(-off, off));
@@ -361,6 +360,13 @@
       this.drop(at, cfg.flight, bot || 'me', gun);
       if (!bot) net.event({ e: 'shell', a, d: cfg.flight, n: this.guns.indexOf(gun) });
       this.recoil(gun);
+    }
+
+    /** Ein Schuss weniger, neu laden: gilt für alle, denn das Geschütz steht nur einmal da. */
+    spend(gun) {
+      gun.cooldown = gun.cfg.reload;
+      if (gun.ammo === gun.cfg.shells) gun.refill = gun.cfg.refill;
+      gun.ammo = Math.max(0, gun.ammo - 1);
     }
 
     /** Knall, Rücklauf und Pulverqualm am Geschütz. */
@@ -382,7 +388,7 @@
       const gun = this.guns[msg.n];   // ohne gültige Nummer: Sperrfeuer von außerhalb
       const at = new THREE.Vector3(...msg.a);
       this.drop(at, clamp(msg.d, 0.5, 10), null, gun);
-      if (gun) { this.point(gun, at); this.recoil(gun); }
+      if (gun) { this.spend(gun); this.point(gun, at); this.recoil(gun); }
     }
 
     /** by: 'me', ein Bot oder null (nur ansehen). gun: Geschütz, aus dem sie kommt (sonst fällt sie senkrecht). */
