@@ -82,7 +82,7 @@
       this.clouds.instanceMatrix.needsUpdate = true;
       const light = 1 - 0.2 * dark;   // die Nacht selbst macht night.js: das ganze Bild wird dunkler
       this.cloud.emissive.setRGB(0.43 * light, 0.48 * light, 0.53 * light);
-      this.uniforms.uColor.value.setRGB(0.97 * light, 0.99 * light, light);
+      this.uniforms.uColor.value.setRGB(0.97, 0.99, 1).multiplyScalar(1 - 0.75 * dark);   // eigener Shader: die Belichtung der Nacht wirkt hier nicht
       this.uniforms.uTime.value = t;
       this.uniforms.uClear.value = Math.max(0, 1 - storm * 2);
       this.plumes.visible = storm < 0.5;
