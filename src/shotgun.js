@@ -21,6 +21,11 @@
     box(group, BRASS, 0.106, 0.05, 0.09, 0, -0.012, 0.04);            // Messingplatten
     box(group, BLACK, 0.012, 0.012, 0.08, 0, -0.078, 0.03);           // Abzugbügel
     for (const side of [-1, 1]) box(group, BLACK, 0.014, 0.035, 0.018, side * 0.024, 0.058, 0.085, -0.5);   // Hähne
+    for (const side of [-1, 1]) {   // Gravur und Schrauben auf den Messingplatten
+      box(group, STEEL, 0.004, 0.005, 0.06, side * 0.054, 0.002, 0.04);
+      for (const z of [0.008, 0.072]) box(group, BLACK, 0.004, 0.009, 0.009, side * 0.054, -0.024, z, 0.7);
+    }
+    box(group, BRASS, 0.064, 0.012, 0.02, 0, -0.004, 0.335, 0.1);
     const lever = box(group, BRASS, 0.016, 0.012, 0.06, 0, 0.052, 0.09);
 
     // Laufblock: kippt um das Scharnier vorne unten am Kasten

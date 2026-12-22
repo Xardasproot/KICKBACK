@@ -529,6 +529,18 @@
       this.noise({ duration, gain: 1.1, from: 120, to: 1500, attack: duration * 0.9, long: 0.5 });
     }
 
+    /** BIG BANG: alles läuft in einen Punkt, ein Akkord zieht sich nach oben und reißt ab. */
+    universe(duration) {
+      for (const [from, gain] of [[55, 0.5], [82.5, 0.35], [110, 0.3], [165, 0.2]]) this.tone({ wave: 'sawtooth', from, to: from * 4, duration, gain, attack: duration * 0.9, long: 0.4 });
+      this.tone({ from: 40, to: 1600, duration, gain: 0.25, attack: duration * 0.8 });
+      this.noise({ duration, gain: 0.9, type: 'bandpass', from: 200, to: 6000, attack: duration * 0.95, long: 0.3 });
+    }
+
+    /** Nach dem Urknall: ein heller Akkord, der lange ausklingt. */
+    creation() {
+      [130.8, 196, 261.6, 329.6, 392, 523.3].forEach((from, i) => this.tone({ wave: 'triangle', from, duration: 6.5, gain: 0.3, delay: 0.5 + i * 0.12, attack: 1.2, long: 1 }));
+    }
+
     /** Einschlag: Glockenschlag über dem Donner. */
     moonImpact() {
       for (const [from, gain] of [[62, 1.6], [93, 0.7], [148, 0.35]]) this.tone({ from, to: from * 0.97, duration: 7, gain, long: 1 });
@@ -644,7 +656,7 @@
         this.noise({ duration: 0.05, gain: 0.7, type: 'highpass', from: 1900 });
         this.noise({ duration: 0.2, gain: 1, from: 3000, to: 200, wet: 0.35, drive: true });
         this.tone({ from: 135, to: 42, duration: 0.13, gain: 1.05 });
-      } else if (id === 'ragnarok' || id === 'moon') {
+      } else if (id === 'ragnarok' || id === 'moon' || id === 'bigbang') {
         this.ragnarokShot();
       } else if (id === 'nova') {
         this.novaShot();

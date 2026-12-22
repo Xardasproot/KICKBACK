@@ -33,6 +33,8 @@
     box(slide, BLACK, 0.052, 0.018, 0.06, 0.001, 0.05, -0.075);         // Auswurffenster
     tube(slide, BLACK, 0.017, 0.012, 0, 0.04, -0.256);
 
+    for (const side of [-1, 1]) for (let i = 0; i < 3; i++) box(slide, DARK, 0.004, 0.03, 0.006, side * 0.0255, 0.034, -0.2 - i * 0.014, 0.25);
+
     const sightY = 0.112;
     box(slide, BLACK, 0.036, 0.014, 0.045, 0, 0.078, 0.01);
     for (const side of [-1, 1]) box(slide, BLACK, 0.006, 0.052, 0.022, side * 0.03, sightY - 0.004, 0);

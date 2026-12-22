@@ -24,6 +24,12 @@
     const handle = box(group, BLACK, 0.02, 0.05, 0.15, -0.05, 0.062, -0.2);
     handle.rotation.z = 1;   // umgeklappt, sonst steht er im Visier
 
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 3; i++) box(group, STEEL, 0.004, 0.01, 0.01, side * 0.043, -0.03, 0.09 - i * 0.12, 0.7);   // Schrauben
+      box(group, BLACK, 0.004, 0.03, 0.09, side * 0.043, 0.012, -0.08);
+    }
+    box(group, ORANGE, 0.087, 0.008, 0.05, 0, -0.045, 0.08);
+
     // Deckel klappt beim Nachladen auf
     const cover = new THREE.Group();
     cover.position.set(0, 0.052, 0.08);
@@ -81,6 +87,9 @@
     box(group, BLACK, 0.045, 0.13, 0.055, 0, -0.1, -0.06, 0.25);
     box(group, BLACK, 0.045, 0.11, 0.05, 0, -0.09, -0.3, -0.1);
     box(group, BLACK, 0.1, 0.05, 0.16, 0, -0.055, 0.2);
+
+    for (let i = 0; i < 4; i++) box(group, i % 2 ? BLACK : BRASS, 0.004, 0.05, 0.022, 0.0625, 0.02, 0.2 + i * 0.022, 0.5);   // Warnstreifen
+    for (const z of [-0.44, 0.3]) tube(group, BLACK, 0.0645, 0.014, 0, 0.02, z);
 
     // Rakete steckt vorn im Rohr
     const magazine = new THREE.Group();

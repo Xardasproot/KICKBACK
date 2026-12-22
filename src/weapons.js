@@ -20,16 +20,17 @@
       this.tone();
     }
 
-    /** Gedeckte Farben im Modus REALISTIC. Tauscht das Material pro Teil, denn flat() teilt es im ganzen Spiel. */
+    /** Glanz auf alle Teile, dazu gedeckte Farben im Modus REALISTIC. Tauscht das Material pro Teil, denn flat() teilt es im ganzen Spiel. */
     tone() {
       this.model.group.traverse((o) => {
         if (!o.isMesh) return;
         if (o.userData.vivid) { o.material = o.userData.vivid; delete o.userData.vivid; }
+        FPS.viewmodelKit.polish(o);
         if (!FPS.sim || !o.material.isMeshStandardMaterial || o.material.transparent || o.material.emissive.getHex()) return;
         const { h, s, l } = o.material.color.getHSL({});
         if (s < 0.3) return;
-        o.userData.vivid = o.material;
-        o.material = FPS.util.flat(new THREE.Color().setHSL(h, s * 0.5, l * 0.75).getHex());
+        const { roughness, metalness } = o.userData.vivid = o.material;
+        o.material = FPS.util.flat(new THREE.Color().setHSL(h, s * 0.5, l * 0.75).getHex(), { roughness, metalness });
       });
     }
 
@@ -234,7 +235,7 @@
       } else if (ready && input.fire) {
         w.charging = true;
         w.charge = 0;
-        if (w.cfg.orbital || w.cfg.moon) this.sound.ragnarokCharge(c.time);
+        if (w.cfg.orbital || w.cfg.moon || w.cfg.bang) this.sound.ragnarokCharge(c.time);
         else this.sound.novaCharge(c.time);
       }
     }
@@ -294,7 +295,7 @@
         if (w.burst > 0 && --w.burst === 0) w.cooldown += cfg.burstPause;
       }
       const flashSize = cfg.flash || { ar15: 1.1, lmg: 1.5, rocket: 3.2, deagle: 2, shotgun: 3, sniper: 2.1, rail: 4, nova: 8, ragnarok: 9, moon: 8 }[cfg.id];
-      this.fx.flash.trigger(flashSize * (cfg.quiet ? 0.3 : 1), { rail: 0x6fe6ff, nova: 0xc9a8ff, ragnarok: 0xff4a2a, moon: 0xffd98a }[cfg.id]);
+      this.fx.flash.trigger(flashSize * (cfg.quiet ? 0.3 : 1), { rail: 0x6fe6ff, nova: 0xc9a8ff, ragnarok: 0xff4a2a, moon: 0xffd98a, bigbang: 0xd8b8ff }[cfg.id]);
       if (cfg.sound) this.sound[cfg.sound](0); else if (cfg.caliber) this.sound.gunshot(cfg, 0, cfg.quiet); else this.sound.shot(cfg.id, cfg.quiet);
 
       if (cfg.id === 'ar15' || cfg.id === 'lmg') this.eject(w, 0xf2b134, 0.018);

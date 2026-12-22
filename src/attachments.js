@@ -11,17 +11,17 @@
   const PARTS = {
     zoom: { slot: 'sight', name: 'HIGH ZOOM', info: 'Much closer, slower to raise.', for: LIGHT, mods: { adsFov: 0.55, adsTime: 1.3 } },
     quick: { slot: 'sight', name: 'QUICK SIGHT', info: 'Up in an instant, less zoom.', for: NORMAL, mods: { adsFov: 1.2, adsTime: 0.55 } },
-    silencer: { slot: 'muzzle', name: 'SUPPRESSOR', info: 'Quiet, and other players see no tracer.', for: LIGHT, quiet: true, mods: { damage: 0.88, 'recoil.pitch': 0.85, 'viewKick.rise': 0.85 } },
+    silencer: { slot: 'muzzle', name: 'SUPPRESSOR', info: 'Quiet, and other players see no tracer.', plus: 'SILENT, NO TRACER', for: LIGHT, quiet: true, mods: { damage: 0.88, 'recoil.pitch': 0.85, 'viewKick.rise': 0.85 } },
     comp: { slot: 'muzzle', name: 'COMPENSATOR', info: 'Tames the recoil, worse from the hip.', for: LIGHT, mods: { 'recoil.pitch': 0.6, 'recoil.yaw': 0.6, 'viewKick.rise': 0.65, 'spread.perShot': 0.75, 'spread.base': 1.3 } },
     barrel: { slot: 'muzzle', name: 'LONG BARREL', info: 'Hits harder, slower to aim.', for: LIGHT, mods: { damage: 1.3, 'spread.ads': 0.7, adsTime: 1.4 } },
     choke: { slot: 'muzzle', name: 'CHOKE', info: 'Tight pattern with more range, slower reload.', for: ['shotgun'], mods: { 'spread.base': 0.6, 'spread.ads': 0.5, 'falloff.0': 1.5, 'falloff.1': 1.4, reloadTime: 1.2 } },
     ext: { slot: 'mag', name: 'EXTENDED', info: 'More rounds, slower reload.', for: LIGHT, mods: { magSize: 1.6, reloadTime: 1.3, moveSpeedFactor: 0.96 } },
     fast: { slot: 'mag', name: 'QUICK LOADER', info: 'Reloads much faster, slower to aim.', for: ALL, mods: { reloadTime: 0.6, adsTime: 1.25 } },
     magnum: { slot: 'mag', name: 'MAGNUM ROUNDS', info: 'More damage and kick, fewer rounds.', for: LIGHT, mods: { damage: 1.3, 'recoil.pitch': 1.35, 'viewKick.rise': 1.2, magSize: 0.7 } },
-    shells: { slot: 'mag', name: 'MAGNUM SHELLS', info: 'More damage, and you fly even further. Slower reload.', for: ['shotgun'], mods: { damage: 1.3, 'launch.impulse': 1.25, 'push.lift': 1.3, reloadTime: 1.35 } },
+    shells: { slot: 'mag', name: 'MAGNUM SHELLS', info: 'More damage, and you fly even further. Slower reload.', plus: 'FLY FURTHER', for: ['shotgun'], mods: { damage: 1.3, 'launch.impulse': 1.25, 'push.lift': 1.3, reloadTime: 1.35 } },
     light: { slot: 'stock', name: 'LIGHT STOCK', info: 'Run and aim faster, more recoil.', for: ALL, mods: { moveSpeedFactor: 1.1, adsTime: 0.7, 'recoil.pitch': 1.25 } },
     heavy: { slot: 'stock', name: 'HEAVY STOCK', info: 'Less recoil, slower on your feet.', for: ALL, mods: { 'recoil.pitch': 0.65, 'recoil.yaw': 0.65, 'spread.perShot': 0.8, moveSpeedFactor: 0.93 } },
-    laser: { slot: 'stock', name: 'LASER GRIP', info: 'Accurate from the hip and on the move, slower to aim.', for: LIGHT, mods: { 'spread.base': 0.4, 'spread.move': 0.6, 'spread.air': 0.6, adsTime: 1.2 } }
+    laser: { slot: 'stock', name: 'LASER GRIP', info: 'Accurate from the hip and on the move, slower to aim.', plus: 'STEADY ON THE MOVE', for: LIGHT, mods: { 'spread.base': 0.4, 'spread.move': 0.6, 'spread.air': 0.6, adsTime: 1.2 } }
   };
 
   /** Aufsätze einer Waffe für einen Platz. */
@@ -65,7 +65,7 @@
   const stats = (cfg) => [
     ['DAMAGE', cfg.damage * (cfg.pellets || 1), '', true],
     ['ROUNDS', cfg.magSize, '', true],
-    ['RELOAD', cfg.reloadTime, ' s', false],
+    ['RELOAD TIME', cfg.reloadTime, ' s', false],
     ['RECOIL', cfg.recoil.pitch * 100, '', false],
     ['HIP SPREAD', cfg.spread.base * 100, '', false],
     ['AIM TIME', cfg.adsTime, ' s', false],
@@ -73,6 +73,15 @@
     ['MOVE SPEED', (cfg.moveSpeedFactor || 1) * 100, '%', true],
     ...(cfg.falloff ? [['RANGE', cfg.falloff[0], ' m', true]] : [])
   ];
+
+  /** Unterschiede zweier Waffen in Worten: [Text, gut?], Vorteile zuerst. */
+  function changes(before, after) {
+    const old = stats(before);
+    return stats(after).map(([name, value, , more], i) => [name, value / old[i][1] - 1, more])
+      .filter(([, change]) => Math.abs(change) >= 0.005)
+      .map(([name, change, more]) => [`${change > 0 ? '+' : '−'}${Math.round(Math.abs(change) * 100)}% ${name}`, (change > 0) === more])
+      .sort((a, b) => b[1] - a[1]);
+  }
 
   // ---------- Sichtbare Teile ---------- (Lage je Waffe; Super-Waffen zeigen ihre Aufsätze nicht)
   const MOUNTS = {
@@ -187,6 +196,7 @@
     const base = FPS.CONFIG.weapons.ar15;
     const out = apply(base, ['barrel', 'ext', 'heavy']);
     console.assert(Math.abs(out.damage - base.damage * 1.3) < 1e-9 && out.magSize === 48 && out.moveSpeedFactor < 0.9 && base.magSize === 30 && !base.moveSpeedFactor, 'attachments: apply');
+    console.assert(changes(base, apply(base, ['barrel'])).join() === '+30% DAMAGE,true,+40% AIM TIME,false', 'attachments: changes');
     for (const [id, part] of Object.entries(PARTS)) {
       for (const weapon of part.for) {
         for (const path of Object.keys(part.mods)) {
@@ -197,5 +207,5 @@
     }
   }
 
-  FPS.attachments = { SLOTS, PARTS, options, apply, choose, stats, dress, list: (weapon) => Object.values(chosen[weapon]) };
+  FPS.attachments = { SLOTS, PARTS, options, apply, choose, stats, changes, dress, list: (weapon) => Object.values(chosen[weapon]) };
 })();

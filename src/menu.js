@@ -220,55 +220,73 @@
       });
     }
 
-    /** Aufsätze der Waffe (Haupt- oder Zweitwaffe) zum Umschalten, daneben die geänderten Werte. */
+    /** Aufsätze der Waffe (Haupt- oder Zweitwaffe): pro Platz eine Spalte mit Karten, darunter die Werte als Balken. */
     showParts(weapon) {
-      const { SLOTS, PARTS, options, list, stats, apply, choose } = FPS.attachments;
-      const button = (text, on, click, title = '') => {
-        const b = make('button', '', text);
+      const { SLOTS, PARTS, options, list, stats, changes, apply, choose } = FPS.attachments;
+      const button = (className, on, click, ...content) => {
+        const b = make('button', className);
         b.type = 'button';
-        b.title = title;
         b.setAttribute('aria-pressed', String(on));
+        b.append(...content);
         b.addEventListener('click', click);
         return b;
       };
       const base = FPS.gun(weapon);
-      const tabs = make('div', 'parts-tabs');
+      const active = list(weapon);
+      const fit = (...picks) => () => {
+        for (const [slot, id] of picks) choose(weapon, slot, id);
+        this.onFit(weapon);
+        this.showParts(weapon);
+      };
+
+      const head = make('div', 'parts-head');
       const second = this.sim ? this.side : 'deagle';
       for (const id of new Set([this.selected || second, second])) {
-        tabs.append(button(`${id === second ? '2 · ' : '1 · '}${FPS.gun(id).name}`, id === weapon, () => this.showParts(id)));
+        const n = list(id).length;
+        head.append(button('', id === weapon, () => this.showParts(id), `${id === second ? '2 · ' : '1 · '}${FPS.gun(id).name}`, make('small', '', n ? `${n} fitted` : 'standard')));
       }
+      const clear = button('parts-clear', false, fit(...Object.keys(SLOTS).map((slot) => [slot, null])), 'REMOVE ALL');
+      clear.disabled = !active.length;
+      head.append(clear);
 
       const slots = make('div', 'parts-slots');
-      const active = list(weapon);
       for (const [slot, label] of Object.entries(SLOTS)) {
         const ids = options(weapon, slot);
         if (!ids.length) continue;
-        const row = make('div', 'parts-row');
-        const pick = (id) => () => {
-          choose(weapon, slot, id);
-          this.onFit(weapon);
-          this.showParts(weapon);
-        };
-        row.append(make('span', '', label), button('NONE', !ids.some((id) => active.includes(id)), pick(null)),
-          ...ids.map((id) => button(PARTS[id].name, active.includes(id), pick(id), PARTS[id].info)),
-          make('small', '', active.filter((id) => ids.includes(id)).map((id) => PARTS[id].info).join('')));
-        slots.append(row);
+        const column = make('div');
+        column.append(make('h3', '', label), button('', !ids.some((id) => active.includes(id)), fit([slot, null]), 'STANDARD'));
+        for (const id of ids) {
+          const list = changes(base, apply(base, [id]));
+          if (PARTS[id].plus) list.unshift([PARTS[id].plus, true]);
+          const card = button('', active.includes(id), fit([slot, id]), PARTS[id].name, ...list.map(([text, good]) => make('small', good ? 'good' : 'bad', text)));
+          card.title = PARTS[id].info;
+          column.append(card);
+        }
+        slots.append(column);
       }
 
+      // Balken: die Mitte ist die Waffe ohne Aufsätze, nach rechts wird es besser
       const table = make('div', 'parts-stats');
       const before = stats(base);
       stats(apply(base, active)).forEach(([name, value, unit, more], i) => {
         const change = value / before[i][1] - 1;
-        const row = make('div', Math.abs(change) < 0.005 ? '' : (change > 0) === more ? 'good' : 'bad');
-        row.append(make('span', '', name), make('b', '', `${Number(value.toFixed(value < 10 ? 2 : 0))}${unit}`),
-          make('i', '', row.className ? `${change > 0 ? '+' : '−'}${Math.round(Math.abs(change) * 100)}%` : ''));
+        const same = Math.abs(change) < 0.005;
+        const good = (change > 0) === more;
+        const row = make('div', same ? '' : good ? 'good' : 'bad');
+        const bar = make('span', 'parts-bar');
+        const fill = make('u');
+        const width = same ? 0 : Math.min(50, Math.abs(change) * 80);
+        fill.style.cssText = `width:${width}%;left:${good ? 50 : 50 - width}%`;
+        bar.append(fill);
+        row.append(make('span', '', name), bar, make('b', '', value > 9999 ? '∞' : `${Number(value.toFixed(value < 10 ? 2 : 0))}${unit}`),
+          make('i', '', same ? '' : `${change > 0 ? '+' : '−'}${Math.round(Math.abs(change) * 100)}%`));
         table.append(row);
       });
-      this.parts.replaceChildren(tabs, slots, table);
+      this.parts.replaceChildren(head, slots, table);
       this.drawGear();
     }
 
-    /** Ausrüstung der Kriegssimulation in Reitern: Waffen nach Art, Zweitwaffe, Aufsätze, Rolle, Tasten. */
+    /** Ausrüstung in Reitern: Waffen, Aufsätze, Tasten; in der Kriegssimulation dazu Waffen nach Art, Zweitwaffe, Rolle. */
     buildGear() {
       const svg = (tag, attributes) => {
         const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -308,7 +326,7 @@
         return node;
       };
 
-      this.gearTabs = panel('', 'gear-tabs war-only', 'Equipment');
+      this.gearTabs = panel('', 'gear-tabs', 'Equipment');
       this.gunGroups = panel('weapon', 'maps gun-groups war-only hidden', 'Weapon type');
       for (const group of Object.keys(GUN_GROUPS)) this.gunGroups.append(choice(group, () => this.showGroup(group)));
       this.simCards = panel('weapon', 'cards war hidden');
@@ -340,7 +358,7 @@
       this.pickRole(Object.hasOwn(FPS.milsim.ROLES, role || '') ? role : 'rifleman');
     }
 
-    /** Reiter der Ausrüstung öffnen. Beim Movement-Shooter wirkt .off nicht, dort steht alles untereinander auf einer Seite. */
+    /** Reiter der Ausrüstung öffnen. */
     showGear(id) {
       this.gear = id;
       this.drawGear();
@@ -358,6 +376,7 @@
         ['keys', 'CONTROLS', 'all keys']
       ].filter(Boolean);
       if (!tabs.some(([id]) => id === this.gear)) this.gear = tabs[0][0];
+      this.gearTabs.classList.toggle('hidden', tabs.length < 2);   // GUN GAME: nur die Tasten
       this.gearTabs.replaceChildren(...tabs.map(([id, title, value]) => {
         const button = make('button', '', title);
         button.type = 'button';
@@ -382,7 +401,7 @@
       const climb = [`HOLD ${key('Space')}`, 'Climb a ledge (with W)'];
       const keys = !war ? [
         wasd, [key('ShiftLeft'), 'Sprint'], [key('Space'), 'Jump · in the air: double jump · along a wall: wallrun'], [key('KeyC'), 'Crouch · while running: slide · in the air: slam'],
-        [key('KeyQ'), 'Dash'], [key('KeyE'), 'Grappling hook · pulls you to walls or enemies to you'], [key('KeyV'), 'Kick · in the air: push off a wall'], ['LMB / RMB', 'Shoot (Supernova, Ragnarök, Moonfall: hold) / aim'],
+        [key('KeyQ'), 'Dash'], [key('KeyE'), 'Grappling hook · pulls you to walls or enemies to you'], [key('KeyV'), 'Kick · in the air: push off a wall'], ['LMB / RMB', 'Shoot (Supernova, Ragnarök, Moonfall, Big Bang: hold) / aim'],
         [key('KeyR'), 'Reload'], ['1 / 2 / WHEEL', 'Switch to the Deagle and back'], [key('KeyH'), 'Bounce grenade · throws everyone around, you too'], [key('KeyF'), 'Use a heavy MG'],
         [key('KeyX'), `Missile · ${KILLS} streak points (a kill gives 2)`], [key('KeyB'), `Place a heavy MG · ${FPS.CONFIG.turret.kills} points`], [key('KeyG'), `Gunship · ${FPS.CONFIG.gunship.kills} points`],
         [key('KeyM'), 'Big map'], [key('KeyN'), 'Hold: scoreboard'], [key('KeyT'), 'Honk'], ['ENTER', 'Chat (with friends)'], ['TAB / ESC', 'This menu']
@@ -393,7 +412,7 @@
       ] : [
         wasd, [key('ShiftLeft'), 'Sprint'], [key('KeyC'), 'Crouch'], [key('KeyZ'), 'Prone'], climb, [key('KeyQ'), 'Spot an enemy'], [key('KeyR'), 'Reload'], [key('KeyG'), 'Grenade'], [key('KeyX'), 'Smoke'], ...both
       ];
-      this.keyList.replaceChildren(make('h3', 'move-only', 'CONTROLS'), ...keys.map(([name, text]) => {
+      this.keyList.replaceChildren(...keys.map(([name, text]) => {
         const row = make('div');
         row.append(make('b', '', name), make('span', '', text));
         return row;
@@ -615,7 +634,6 @@
     setMatch(running, allowed = () => true) {
       this.running = running;
       this.armed = !running || !['race', 'gg'].includes(this.net.gameMode);   // ARMS RACE und GUN GAME geben die Waffe vor
-      this.root.classList.toggle('unarmed', !this.armed);
       this.info();
       for (const card of this.cards) card.disabled = !allowed(card.dataset.weapon);
       if (this.selected && !allowed(this.selected)) this.deselect();

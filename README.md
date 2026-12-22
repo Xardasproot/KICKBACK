@@ -138,6 +138,7 @@ Numbers of all weapons: `SCHOOL_REPORT.md`.
 | `src/singularity.js` | Supernova projectile: flight, pull, collapse, detonation |
 | `src/ragnarok.js` | RAGNARÖK viewmodel (satellite dish, antenna, claws around the red lens) |
 | `src/orbital.js` | Orbital strike: target laser, uplink, orbital lance, meteors, finale |
+| `src/bigbang.js` | BIG BANG: viewmodel (universe in a jar), countdown, blackout, explosion |
 | `src/moonfall.js` | MOONFALL: viewmodel and the falling moon (chain, countdown, impact, ground wave) |
 | `src/gunship.js` | Gunship killstreak: circling flight, thermal view, three onboard guns |
 | `src/missile.js` | Missile killstreak: steer a rocket from high above in thermal view into the enemies |
@@ -201,7 +202,7 @@ Four barrels, two shots, 16 pellets each: deadly up to about 9 m, almost harmles
 
 Everyone carries a **Deagle** next to the main weapon: 7 rounds, two body shots or one headshot kill.
 
-On the weapon screen each weapon has up to four slots (sight, muzzle, magazine, stock). Every attachment has an upside and a downside; the table shows the changed values. The choice is saved per weapon in the browser. AR-15, Super Shotgun, Sniper and Deagle show their attachments on the model; the super weapons only get magazine and stock. To add one, add an entry to `PARTS` in `src/attachments.js`: `mods` are factors on paths in `src/config.js`.
+In the **ATTACHMENTS** tab each weapon has up to four columns (sight, muzzle, magazine, stock). Every card says what the attachment improves (green) and worsens (red); the bars below show the finished weapon compared to the standard one. The choice is saved per weapon in the browser. AR-15, Super Shotgun, Sniper and Deagle show their attachments on the model; the super weapons only get magazine and stock. To add one, add an entry to `PARTS` in `src/attachments.js`: `mods` are factors on paths in `src/config.js`.
 
 ## Movement
 
@@ -273,7 +274,11 @@ While the strike is running, there's no second one. Afterwards the weapon swaps 
 
 ## MOONFALL
 
-The strongest weapon, movement shooter only. **Hold left click** for 3 s (it only fires fully charged), release: a chain hooks the moon and pulls it onto the marked point. Everybody sees a 6 s countdown, gravity gets weaker, then it hits. Within 66 m nobody survives. Beyond that a ground wave runs out to 140 m, and only players who are more than about 6 m above the impact point live through it: jump, wallrun, hook. The shooter is thrown away but survives. There is only one moon at a time, reloading takes 11 s. Values: `src/config.js`, `weapons.moon`.
+The second strongest weapon, movement shooter only. **Hold left click** for 3 s (it only fires fully charged), release: a chain hooks the moon and pulls it onto the marked point. Everybody sees a 6 s countdown, gravity gets weaker, then it hits. Within 66 m nobody survives. Beyond that a ground wave runs out to 140 m, and only players who are more than about 6 m above the impact point live through it: jump, wallrun, hook. The shooter is thrown away but survives. There is only one moon at a time, reloading takes 11 s. Values: `src/config.js`, `weapons.moon`.
+
+## BIG BANG
+
+The strongest weapon, movement shooter only. **Hold left click** for 3.5 s, release: the universe folds into one point above the target. After 8 s everything goes black for a moment, then it explodes and kills everybody on the map, wherever they hide. **The only way out is to kill the shooter before the countdown ends** (or the shooter leaving); everybody sees the name and a thread leading to them. The shooter is thrown into the air and survives. Moon and Big Bang never run at the same time, reloading takes 14 s. Values: `weapons.bigbang` in `src/config.js`.
 
 ## Missile killstreak
  **6 kills** (on the way to the gunship) **X** launches a remote-controlled missile 110 m above the arena, in the same thermal view. Steer with the mouse, hold **left click** to boost, **X** detonates early. It explodes on contact with walls, the ground or an enemy and kills everyone close by. Supernova and Ragnarök of other players are shown to everyone (black hole, orbital lance, meteors).

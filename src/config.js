@@ -579,6 +579,40 @@ FPS.CONFIG = {
         launchSpeed: 60,
         launchLift: 32
       }
+    },
+
+    bigbang: {
+      id: 'bigbang',
+      name: 'BIG BANG',
+      auto: false,
+      magSize: 1,
+      fireInterval: 1.5,
+      reloadTime: 14,
+      autoReloadDelay: 14,   // lädt erst nach, wenn das neue Universum steht
+      moveSpeedFactor: 0.5,
+      damage: 99999,
+      headMultiplier: 1,
+      adsFov: 58,
+      adsTime: 0.5,
+      breath: 0.005,
+      vignette: 0.35,
+      flash: 9,
+      charge: { time: 3.5, hold: 1.6, minimum: 0.97, minPower: 1, slow: 0.45, shake: 0.9, fovPull: 20 },   // nur voll geladen
+      spread: { base: 0.01, ads: 0.0005, perShot: 0.2, max: 0.22, recover: 0.1, move: 0.04, air: 0.02 },
+      recoil: { pitch: 0.6, yaw: 0.16, escalation: 0, maxHeat: 0, permanent: 0.08, recover: 1.9, shake: 2.2, fovKick: 52, fovRecover: 3.2, roll: 0.35, knockback: 0 },
+      viewKick: { back: 0.3, up: 0.12, rise: 0.7, roll: 0.4, side: 0.1, tempo: 0.5 },
+      launch: { impulse: 20, lift: 12, maxRise: 28 },
+      bang: {
+        height: 24,          // so hoch hängt der Punkt über der Arena
+        gatherTime: 8,       // so lange kann man den Schützen noch aufhalten
+        voidTime: 0.6,       // Schwarz und Stille
+        bangTime: 0.9,       // so schnell läuft die Front bis reach
+        reach: 270,          // größte Arena: 255 m von Ecke zu Ecke, also entkommt niemand
+        afterTime: 6,        // so lange steht das neue Universum am Himmel
+        lift: 0.75,          // Anteil der Schwerkraft, den der Punkt am Ende aufhebt
+        launchSpeed: 60,
+        launchLift: 36
+      }
     }
   }
 };

@@ -1,4 +1,4 @@
-// MOONFALL: stärkste Waffe des Movement-Shooters. Harpuniert den Mond und zieht ihn auf die Arena.
+// MOONFALL: zweitstärkste Waffe des Movement-Shooters (nach BIG BANG). Harpuniert den Mond und zieht ihn auf die Arena.
 // Kette in den Himmel → der Mond fällt (geringe Schwerkraft, Countdown für alle) → Einschlag: im Kern stirbt
 // jeder, weiter draußen läuft eine Bodenwelle, die nur überlebt, wer in dem Moment hoch genug in der Luft ist.
 (() => {
@@ -171,7 +171,6 @@
       });
       this.parts = [this.moon, this.chain, this.shade, this.ring, this.wall, this.dome, ...this.shards];
       for (const mesh of this.parts) { mesh.visible = false; mesh.frustumCulled = false; scene.add(mesh); }
-      this.raycaster = new THREE.Raycaster();
       this.point = new THREE.Vector3();
       this.from = new THREE.Vector3();
       this.origin = new THREE.Vector3();
@@ -182,17 +181,19 @@
     /** Höhe über dem Einschlag, ab der die Bodenwelle unter einem durchläuft (Körpermitte). */
     static safe(at, point, cfg) { return at.y > point.y + cfg.waveHeight; }
 
+    /** Boden unter dem Ziel, innerhalb der Arena. */
+    static landing(target, solids) {
+      const half = FPS.CONFIG.arena.half - 4;
+      const at = new THREE.Vector3(clamp(target.x, -half, half), 60, clamp(target.z, -half, half));
+      const hit = new THREE.Raycaster(at, DOWN, 0, 80).intersectObjects(solids, false)[0];
+      return at.setY(hit ? hit.point.y : 0);
+    }
+
     fire(origin, target, cfg) {
       const { ctx } = this;
       this.reset();
       this.cfg = cfg;
-      const half = FPS.CONFIG.arena.half - 4;
-      const x = clamp(target.x, -half, half);
-      const z = clamp(target.z, -half, half);
-      this.raycaster.set(new THREE.Vector3(x, 60, z), DOWN);
-      this.raycaster.far = 80;
-      const hit = this.raycaster.intersectObjects(ctx.groundSolids(), false)[0];
-      this.point.set(x, hit ? hit.point.y : 0, z);
+      this.point.copy(Moonfall.landing(target, ctx.groundSolids()));
       this.origin.copy(origin);
       const away = this.point.clone().sub(origin).setY(0);
       if (away.lengthSq() < 1) away.set(0, 0, -1);

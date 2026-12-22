@@ -277,6 +277,11 @@ h1 span { color: #ff7a3d; }
 .card.moon .crater { fill: #a59f8c; }
 .card.moon.selected { border-color: #ffd98a; background: rgba(34, 36, 66, .95); }
 .card.moon.selected svg { fill: #ffd98a; }
+.card.bigbang { border-color: #6a4aa8; }
+.card.bigbang h2 { color: transparent; background: linear-gradient(90deg, #6fe6ff, #c9a8ff, #ff8ad8, #ffd98a); background-clip: text; -webkit-background-clip: text; }
+.card.bigbang .ring { stroke-width: 3; }
+.card.bigbang .spiral { fill: none; stroke: #ff8ad8; stroke-width: 3; }
+.card.bigbang.selected { border-color: #d8b8ff; background: rgba(38, 24, 74, .95); }
 #pull.red { background: radial-gradient(ellipse at center, transparent 30%, rgba(190, 30, 16, .5) 70%, rgba(40, 4, 2, .9) 100%); }
 #charge.red { color: #ffb4a6; }
 #charge.red b { background: linear-gradient(90deg, #8a0f08, #ff5a3d); }
@@ -368,20 +373,30 @@ h1 span { color: #ff7a3d; }
 @media (max-width: 1100px) { #menu:not(.hidden) ~ #chat { width: 28vw; } }
 
 /* ---------- Aufsätze (Waffenwahl) ---------- */
-#parts { display: grid; grid-template-columns: 1fr 250px; gap: 8px 22px; margin-top: 12px; padding: 12px 16px; text-align: left; background: rgba(20, 30, 48, .88); border: 3px solid #33445f; }
-.parts-tabs { grid-column: 1 / -1; display: flex; gap: 8px; }
-.parts-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
-.parts-row span { flex: 0 0 90px; font-size: 12px; letter-spacing: 2px; opacity: .75; }
-.parts-row small { font-size: 12px; opacity: .7; margin-left: 6px; }
-#parts button { padding: 6px 11px; font: 700 13px "Bahnschrift", "Segoe UI", sans-serif; letter-spacing: 1px; color: #cfd8e6; background: #1c2638; border: 2px solid #33445f; cursor: pointer; }
-#parts button:hover { border-color: #7b92b5; }
-#parts button[aria-pressed="true"] { color: #101722; background: #ffd32a; border-color: #ffd32a; }
-.parts-stats { font-size: 12px; letter-spacing: 1px; line-height: 1.55; }
-.parts-stats div { display: grid; grid-template-columns: 1fr 64px 50px; }
+#parts { padding: 10px 16px; text-align: left; background: rgba(20, 30, 48, .88); border: 3px solid #33445f; }
+#parts button { font: 700 14px "Bahnschrift", "Segoe UI", sans-serif; letter-spacing: 1px; color: #e6ecf5; background: #1c2638; border: 2px solid #33445f; cursor: pointer; }
+#parts button:hover:not(:disabled) { border-color: #7b92b5; }
+#parts button[aria-pressed="true"] { background: #3a3a22; border-color: #ffd32a; box-shadow: inset 4px 0 0 #ffd32a; }
+#parts small { font-size: 12px; font-weight: 400; letter-spacing: 0; }
+#parts .good { color: #6dffa0; }
+#parts .bad { color: #ff8f97; }
+.parts-head { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.parts-head button { padding: 6px 16px; }
+.parts-head small { margin-left: 10px; opacity: .75; }
+#parts .parts-clear { margin-left: auto; color: #cfd8e6; background: none; }
+#parts .parts-clear:disabled { opacity: .35; cursor: default; }
+.parts-slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.parts-slots > div { display: flex; flex-direction: column; gap: 6px; }
+.parts-slots h3 { font-size: 14px; letter-spacing: 3px; color: #ffd32a; }
+.parts-slots button { padding: 5px 12px; text-align: left; }
+.parts-slots small { display: block; margin-top: 2px; line-height: 1.3; }
+.parts-slots small:first-of-type { margin-top: 3px; }
+.parts-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 3px 28px; margin-top: 10px; padding-top: 10px; border-top: 2px solid #33445f; font-size: 13px; letter-spacing: 1px; }
+.parts-stats div { display: grid; grid-template-columns: 112px 1fr 58px 48px; align-items: center; gap: 8px; }
 .parts-stats b, .parts-stats i { text-align: right; font-style: normal; }
-.parts-stats .good { color: #5dff94; }
-.parts-stats .bad { color: #ff7b85; }
-@media (max-width: 800px) { #parts { grid-template-columns: 1fr; } }
+.parts-bar { position: relative; height: 8px; background: rgba(0, 0, 0, .45); }
+.parts-bar::after { content: ""; position: absolute; left: 50%; top: -2px; width: 2px; height: 12px; background: #9aa7b8; }
+.parts-bar u { position: absolute; top: 0; height: 100%; background: currentColor; transition: width .2s, left .2s; }
 
 /* ---------- Aufgestelltes MG ---------- */
 #mg { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); text-align: center; font-size: 16px; font-weight: 700; letter-spacing: 3px; white-space: nowrap; }
@@ -485,7 +500,8 @@ h1 span { color: #ff7a3d; }
 #menu.war #lobby-maps [data-map="frontline"] { flex: 1 0 100%; border-color: #ffd32a; }
 #menu.war { background: linear-gradient(rgba(18, 22, 12, .5), rgba(18, 22, 12, .8)); }
 #menu.war :is(#home, #lobby, #loadout) h1 span { color: #a9b67a; }
-#menu.war .move-only, #menu:not(.war) .war-only, #menu.war .off { display: none; }
+#menu.war .move-only, #menu:not(.war) .war-only, #menu .off { display: none; }
+#menu:not(.war) .gear-tabs button[aria-checked="true"] { color: #101722; background: #ffd32a; border-color: #ffd32a; }
 #menu.war .maps button[aria-checked="true"], .gear-tabs button[aria-checked="true"] { color: #14180c; background: #a9b67a; border-color: #a9b67a; }
 #modes [data-group] { flex: 1 0 100%; margin-top: 4px; }
 #modes button small { display: block; margin-top: 3px; font-size: 12px; font-weight: 400; letter-spacing: 0; opacity: .85; }
@@ -498,8 +514,10 @@ h1 span { color: #ff7a3d; }
 #menu.war :is(#modes, #lobby-maps) button { padding: 7px 6px; letter-spacing: 1px; }
 #menu.war:not(.hidden):has(#loadout:not(.hidden)) ~ #chat { display: none; }
 
-/* Ausrüstung der Kriegssimulation: Reiter statt einer langen Seite */
-#menu.war #loadout { width: min(1000px, 100%); margin-top: 0; }   /* oben fest: Reiter springen beim Wechseln nicht */
+/* Ausrüstung: Reiter statt einer langen Seite */
+#loadout h1 { font-size: 34px; }
+#loadout { align-self: flex-start; margin-top: 0; }   /* oben fest: Reiter springen beim Wechseln nicht */
+#menu.war #loadout { width: min(1000px, 100%); }
 .gear-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
 .gear-tabs button { flex: 1 1 130px; padding: 9px 8px; font: 700 15px "Bahnschrift", "Segoe UI", sans-serif; letter-spacing: 2px; color: #cfd8e6; background: rgba(20, 30, 48, .88); border: 3px solid #33445f; cursor: pointer; }
 .gear-tabs button:hover { border-color: #7b92b5; }
@@ -511,10 +529,7 @@ h1 span { color: #ff7a3d; }
 .key-list div { display: flex; gap: 12px; align-items: center; }
 .key-list b { flex: 0 0 104px; padding: 4px 6px; text-align: center; font-size: 13px; color: #14180c; background: #a9b67a; }
 #home .field small { font-size: 13px; letter-spacing: 0; line-height: 1.4; }
-.key-list h3 { grid-column: 1 / -1; font-size: 15px; letter-spacing: 3px; }
-#menu:not(.war) .key-list { margin: 16px 0; }
 #menu:not(.war) .key-list b { background: #ffb38a; }
-#menu.unarmed:not(.war) :is([data-panel="weapon"], [data-panel="parts"]) { display: none; }   /* GUN GAME gibt die Waffen vor */
 
 /* ---------- Kriegssimulation (nur Modus REALISTIC, #hud.sim) ---------- */
 .sim #death { flex-direction: column; }
