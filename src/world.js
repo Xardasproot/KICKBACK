@@ -61,6 +61,8 @@
       this.sun.shadow.camera.updateProjectionMatrix();
       this.trimDrop = 0;
       FPS.MAPS[id].build(this);
+      this.extra = !!(FPS.sim && FPS.MAPS[id].extra);   // zusätzliche Kulisse nur in der Kriegssimulation
+      if (this.extra) FPS.MAPS[id].extra(this);
       this.bake();
       this.breakables.bake();
       return FPS.MAPS[id];

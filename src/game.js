@@ -621,6 +621,7 @@
   };
   match.onSim = () => {   // Kriegssimulation an oder aus: Waffenwerte, Anzeige und Auswahl umstellen
     if (borrowed && !match.fun) { borrowed = false; loadMap(net.map); }   // geliehene Fahrzeuge verschwinden vor jedem anderen Modus
+    else if (FPS.MAPS[net.map].extra && world.extra !== !!match.sim) loadMap(net.map);
     const shown = match.fun ? 2 : match.sim ? 1 : 0;
     if (shown === simShown) return;
     simShown = shown;

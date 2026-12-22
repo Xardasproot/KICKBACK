@@ -190,7 +190,8 @@
       w.box(x, y, z, 0.18, 5.4, 0.18, STEEL);
       prop(B(1.6, 0.1, 0.14), STEEL, x + s * 0.7, y + 5.3, z, [0, 0, roll(-0.3, 0.3)]);
     };
-    return { roll, collider, prop, B, deco, bags, wire, hedgehog, rubble, car, bus, wreck, smoke, house, tower, pine, lamp };
+    const lantern = (x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.24, 0.16), GLOW); m.position.set(x, y, z); w.root.add(m); };
+    return { lantern, roll, collider, prop, B, deco, bags, wire, hedgehog, rubble, car, bus, wreck, smoke, house, tower, pine, lamp };
   }
   const SMOKE = new THREE.MeshBasicMaterial({ color: 0x2a2b2d, transparent: true, opacity: 0.42, depthWrite: false });
   const GLOW = new THREE.MeshBasicMaterial({ color: 0xff8a3a });

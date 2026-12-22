@@ -250,6 +250,72 @@
     w.addScenery([0x8a98a6, 0x7b8896]);
   }
 
+  // ---------- FRONTLINE, zusätzliche Kulisse nur in der Kriegssimulation (world.extra) ----------
+  function frontline(w) {
+    const { layout, HALF, TOP } = FPS.frontline;
+    const { grid } = layout();
+    const N = HALF;   // 2-m-Felder: 240 m / 2
+    const at = (x, z) => { const i = Math.floor((x + HALF) / 2), j = Math.floor((z + HALF) / 2); return i < 0 || j < 0 || i >= N || j >= N ? TOP : grid[j * N + i] * 0.4; };
+    const k = kit(w, 1917, at);
+    const { roll } = k;
+    /** Rechteck auf unberührtem Boden ohne andere Bauteile? */
+    const free = (x, z, W, D) => {
+      for (let a = -W / 2; a <= W / 2; a++) for (let b = -D / 2; b <= D / 2; b++) if (at(x + a, z + b) !== TOP) return false;
+      return Math.abs(x) + W / 2 < HALF - 2 && Math.abs(z) + D / 2 < HALF - 2 && !w.colliders.some((b) => b.max.y > TOP + 0.05 && b.max.x > x - W / 2 && b.min.x < x + W / 2 && b.max.z > z - D / 2 && b.min.z < z + D / 2);
+    };
+    /** Nächster freier Platz um einen Wunschpunkt, für beide Seiten zugleich. */
+    const place = (x, z, W, D, build) => {
+      for (let r = 0; r < 14; r++) for (let q = 0; q < 8; q++) {
+        const px = Math.round(x + Math.cos(q * 0.785) * r), pz = Math.round(z + Math.sin(q * 0.785) * r);
+        if (!free(px, pz, W, D) || !free(-px, -pz, W, D)) continue;
+        build(px, pz, 1); build(-px, -pz, -1);
+        return true;
+      }
+      return false;
+    };
+    // Kirche, Gutshaus und Beobachtungsturm hinter der ersten Linie
+    place(-104, 48, 13, 13, (x, z, s) => k.house(x, z, s, { W: 12, D: 12, floors: 3, wall: 0xb8ab90, trim: 0x7a6658, y: TOP }));
+    place(104, 72, 13, 13, (x, z, s) => k.house(x, z, s, { W: 12, D: 12, floors: 2, roof: false, wall: 0x9a5a45, trim: 0x6d5236, y: TOP }));
+    place(-40, 110, 13, 13, (x, z, s) => k.house(x, z, s, { W: 12, D: 12, floors: 1, wall: 0x6d5236, trim: 0x4c3a27, y: TOP }));
+    place(26, 74, 6, 18, (x, z, s) => k.tower(x, z - s * 4, s, TOP));
+    // Abgestürzter Doppeldecker, ausgebrannte Lastwagen, Wracks und Feuer im Niemandsland
+    place(-44, 16, 8, 8, (x, z, s) => {
+      k.prop(new THREE.CylinderGeometry(0.5, 0.22, 6, 7), 0x6b5a3a, x, TOP + 1, z, [Math.PI / 2 - 0.35 * s, 0, 0.3], true);
+      for (const h of [0.7, 1.9]) k.prop(k.B(8, 0.1, 1.3), 0x7d6a45, x, TOP + h, z - s * 1.4, [0.2 * s, 0.2, 0.24], true);
+      k.prop(k.B(0.12, 2.6, 0.24), 0x4c3a27, x, TOP + 1, z - s * 3.4, [0, 0, 0.8]);
+      k.collider(x, TOP, z, 2.4, 1.6, 4);
+      k.smoke(x + 2.6, z + 2, TOP);
+    });
+    for (const [x, z] of [[40, 12], [-20, 54], [70, 56], [-70, 74]]) place(x, z, 5, 6, (px, pz) => k.car(px, pz, true, 0x4d5a3c, TOP));
+    for (const [x, z] of [[-60, 8], [60, 46]]) place(x, z, 5, 8, (px, pz, s) => k.wreck(px, pz, s, 0x5d5a40));
+    for (const [x, z] of [[14, 20], [-84, 20], [88, 40]]) place(x, z, 3, 3, (px, pz) => k.smoke(px, pz, TOP));
+    // Telegrafenmasten mit durchhängendem Draht
+    for (const s of [1, -1]) for (let i = 0; i < 9; i++) {
+      const x = s * (-100 + i * 25), z = s * 82;
+      if (at(x, z) !== TOP) continue;
+      w.box(x, TOP, z, 0.22, 6.2, 0.22, 0x4c3a27);
+      k.prop(k.B(1.6, 0.12, 0.12), 0x4c3a27, x, TOP + 5.8, z, [0, 0, roll(-0.15, 0.15)]);
+      if (i < 8) for (const q of [0, 1]) k.prop(k.B(12.6, 0.03, 0.03), 0x2b2826, x + s * (6.25 + q * 12.5), TOP + 5.45, z, [0, 0, (q ? 1 : -1) * s * 0.05]);
+    }
+    // Lazarettzelt mit Kisten und Feldgräber (Gewehr mit Helm)
+    place(60, 108, 9, 11, (x, z, s) => {
+      for (const e of [-1, 1]) { w.box(x + e * 3.4, TOP, z, 0.2, 1.7, 8, 0xc9bda0); k.prop(k.B(4.3, 0.12, 8.6), 0xd9d2c0, x + e * 1.9, TOP + 2.35, z, [0, 0, -e * 0.42], true); }
+      k.deco(x, TOP + 2.2, z - s * 4.32, 1.2, 0.4, 0.05, 0xb3261e); k.deco(x, TOP + 1.8, z - s * 4.32, 0.4, 1.2, 0.05, 0xb3261e);
+      for (const b of [-2.4, 0, 2.4]) w.box(x - 2.2, TOP, z + b, 1, 0.5, 1.9, 0x6d5236);
+      w.crate(x + 2.2, z + 2, 0.9, TOP);
+    });
+    for (let n = 0; n < 26; n++) {
+      const x = roll(-100, 100), z = roll(40, 114);
+      if (!free(Math.round(x), Math.round(z), 2, 2)) continue;
+      for (const s of [1, -1]) {
+        k.prop(k.B(0.07, 1.1, 0.07), 0x33302b, s * x, TOP + 0.5, s * z, [roll(-0.15, 0.15), 0, roll(-0.15, 0.15)]);
+        k.prop(new THREE.SphereGeometry(0.17, 7, 4, 0, 6.3, 0, 1.6), 0x4d5a3c, s * x, TOP + 1.02, s * z);
+      }
+    }
+    // Laternen in den Unterständen
+    for (const s of [1, -1]) for (const [x, z] of [[-58, 63], [4, 63], [60, 63], [-40, 101], [0, 101], [40, 101]]) k.lantern(s * x, 2.05, s * z);
+  }
+
   Object.assign(FPS.MAPS, {
     city: {
       name: 'DEAD CITY', sim: true,
@@ -282,4 +348,5 @@
       build: whiteout, targets: {}
     }
   });
+  FPS.MAPS.frontline.extra = frontline;
 })();
