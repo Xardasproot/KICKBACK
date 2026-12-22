@@ -427,7 +427,7 @@
     },
     frontline: {
       name: 'FRONTLINE',
-      info: 'Made for REALISTIC: huge (240 × 240 m) battlefield with trenches, bunkers, craters, two ruined villages, fixed MGs and artillery.',
+      info: 'Huge trench battlefield with toys: fire yourself out of a cannon (✪), blow the mine under the enemy trench (☠), shoot down the zeppelin, score goals in no man\'s land (+3 points) and make everybody dance to the gramophone (♫).',
       half: 120,
       sky: 0xa7aeac,
       fog: [45, 210],

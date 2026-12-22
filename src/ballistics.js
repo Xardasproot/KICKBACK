@@ -246,6 +246,8 @@
       }
       const { barrel } = hit.object.userData;
       if (barrel) { if (b.by) match.hazards.shot(barrel, b.by === 'me' ? net.peer.id : b.by.id); return null; }
+      const { toy } = hit.object.userData;
+      if (toy) { if (b.by) match.toys.shot(toy, b.by === 'me' ? net.peer.id : b.by.id, dir, gun.damage); return null; }
       if (this.pop(b, hit.point)) return null;
       const material = FPS.milsim.materialOf(hit.object);
       if (material && b.wall > 0) {

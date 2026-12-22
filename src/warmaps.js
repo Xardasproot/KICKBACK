@@ -255,7 +255,7 @@
 
   // ---------- FRONTLINE, zusätzliche Kulisse nur in der Kriegssimulation (world.extra) ----------
   function frontline(w) {
-    const { layout, HALF, TOP } = FPS.frontline;
+    const { layout, kept, HALF, TOP } = FPS.frontline;
     const { grid } = layout();
     const N = HALF;   // 2-m-Felder: 240 m / 2
     const at = (x, z) => { const i = Math.floor((x + HALF) / 2), j = Math.floor((z + HALF) / 2); return i < 0 || j < 0 || i >= N || j >= N ? TOP : grid[j * N + i] * 0.4; };
@@ -263,7 +263,7 @@
     const { roll } = k;
     /** Rechteck auf unberührtem Boden ohne andere Bauteile? */
     const free = (x, z, W, D) => {
-      for (let a = -W / 2; a <= W / 2; a++) for (let b = -D / 2; b <= D / 2; b++) if (at(x + a, z + b) !== TOP) return false;
+      for (let a = -W / 2; a <= W / 2; a++) for (let b = -D / 2; b <= D / 2; b++) if (at(x + a, z + b) !== TOP || kept(x + a, z + b)) return false;
       return Math.abs(x) + W / 2 < HALF - 2 && Math.abs(z) + D / 2 < HALF - 2 && !w.colliders.some((b) => b.max.y > TOP + 0.05 && b.max.x > x - W / 2 && b.min.x < x + W / 2 && b.max.z > z - D / 2 && b.min.z < z + D / 2);
     };
     /** Nächster freier Platz um einen Wunschpunkt, für beide Seiten zugleich. */
@@ -317,7 +317,7 @@
     }
     // Laternen in den Unterständen
     for (const s of [1, -1]) for (const [x, z] of [[-58, 63], [4, 63], [60, 63], [-40, 101], [0, 101], [40, 101]]) k.lantern(s * x, 2.05, s * z);
-    FPS.warkit.drums(w, 12, 1918, at);
+    FPS.warkit.drums(w, 12, 1918, (x, z) => (kept(x, z) ? Math.sin(x * 9) * 9 : at(x, z)));   // unebener Boden: dort steht kein Fass
   }
 
   // ---------- IRON VALLEY: abgestürzter Bomber, Artilleriestellung, Straßensperren, Feldlager (nur Kriegssimulation) ----------

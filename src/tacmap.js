@@ -127,6 +127,7 @@
         const [px, py] = edge(convoy.truck.position.x, convoy.truck.position.z);
         pen.fillStyle = '#ffd32a'; pen.fillRect(px - 5 * k, py - 5 * k, 10 * k, 10 * k);
       }
+      match.toys.mark(pen, place, k);
       for (const v of vehicles.list) {
         if (v.dead > 0) continue;
         const crew = vehicles.crewTeam(v);

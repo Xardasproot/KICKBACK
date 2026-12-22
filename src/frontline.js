@@ -29,6 +29,10 @@
     };
   }
 
+  /** Bleibt eben und leer: Fußballplatz und die Plätze der Kanonen (frontline-fun.js). */
+  const CANNONS = [[-28, 53], [29, 53]];
+  const kept = (x, z) => (Math.abs(x) < 14 && Math.abs(z) < 24) || CANNONS.some(([a, b]) => [1, -1].some((s) => Math.hypot(x - s * a, z - s * b) < 4));
+
   /** Höhenraster malen. Alles wird punktsymmetrisch gespiegelt: Süden (z > 0) = Rot, Norden = Blau. */
   function layout() {
     const grid = new Uint8Array(N * N).fill(GROUND);
@@ -87,11 +91,12 @@
     paint(62, -28, 66, 28, 0);
     paint(64, 10, 66, 14, 1);
     paint(62, -18, 64, -14, 1);
+    paint(30, -34, 32, 28, 0);   // überdachter Gang quer durchs Niemandsland
 
     // Krater und Hügel, nur auf unberührtem Boden
     const roll = dice(1916);
     const flatAt = (ci, cj, r) => {
-      for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) if (i < 1 || j < 1 || i >= N - 1 || j >= N - 1 || grid[j * N + i] !== GROUND) return false;
+      for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) if (i < 1 || j < 1 || i >= N - 1 || j >= N - 1 || grid[j * N + i] !== GROUND || kept((i + 0.5) * CELL - HALF, (j + 0.5) * CELL - HALF)) return false;
       return true;
     };
     const round = (ci, cj, r, height) => {
@@ -337,8 +342,8 @@
       // Niemandsland
       tank(s * 17, s * 8, s);
       for (const x of [-52, -36, -24, 28, 40, 50]) wire(s > 0 ? x : -x - 8, s > 0 ? x + 8 : -x, s * 21);
-      for (const [x, z] of [[-6, 14], [-10, 16], [34, 13], [-44, 11], [55, 15], [-29, 4]]) if (ground(s * x, s * z) === TOP) hedgehog(s * x, s * z);
-      for (const [x, z, sx] of [[-20, 11, 4], [27, 5, 4], [-50, 6, 3], [48, 3, 4]]) if (ground(s * x, s * z) === TOP) bags(s * x, TOP, s * z, sx, 0.7, 1.12);
+      for (const [x, z] of [[-16, 15], [-19, 18], [36, 13], [-44, 11], [55, 15], [-26, 4]]) if (ground(s * x, s * z) === TOP) hedgehog(s * x, s * z);
+      for (const [x, z, sx] of [[-20, 11, 4], [25, 5, 4], [-50, 6, 3], [48, 3, 4]]) if (ground(s * x, s * z) === TOP) bags(s * x, TOP, s * z, sx, 0.7, 1.12);
       // Dorf an der Flanke
       ruin(s * 88, s * 9, 11, 9, 3.2, PLASTER, true);
       ruin(s * 104, s * 16, 8, 7, 2.9, BRICK, false);
@@ -351,6 +356,12 @@
         w.crate(s * (x + 1.4), s * (z + 0.2), 1, TOP);
       }
     });
+    // Überdachter Gang zwischen den vorderen Gräben: drei Stücke mit Luken dazwischen, oben ein Erdwall als Deckung
+    for (const s of [1, -1]) for (const [z, long] of [[-19, 12], [0, 18], [19, 12]]) {
+      w.box(s * 31, 2.15, s * z, 3, 0.2, long, PLANK_DARK);
+      w.box(s * 31, 2.35, s * z, 2.4, 0.45, long - 0.8, MUD[1]);
+      for (const e of [-1, 1]) for (const k of [-1, 1]) w.box(s * 31 + k * 1.3, TOP, s * z + e * (long / 2 - 0.3), 0.3, 0.55, 0.3, 0x4c3a27);
+    }
     w.box(64, 2, 0, 5, 0.5, 9, MUD[1]);
     w.box(-64, 2, 0, 5, 0.5, 9, MUD[1]);
     for (const x of [-64, 64]) for (const k of [-1, 1]) for (const z of [-4, 0, 4]) w.box(x + k * 2.3, TOP, z, 0.3, 0.4, 0.3, 0x4c3a27);
@@ -361,7 +372,7 @@
     for (let n = 0, tries = 0; n < 46 && tries < 600; tries++) {
       const x = roll(-115, 115);
       const z = roll(3, 116);
-      if (ground(x, z) !== TOP || ground(x + 1, z) !== TOP || ground(x - 1, z) !== TOP || ground(x, z + 1) !== TOP || ground(x, z - 1) !== TOP) continue;
+      if (kept(x, z) || ground(x, z) !== TOP || ground(x + 1, z) !== TOP || ground(x - 1, z) !== TOP || ground(x, z + 1) !== TOP || ground(x, z - 1) !== TOP) continue;
       if (w.colliders.some((b) => b.min.y >= TOP - 0.3 && x > b.min.x - 1.4 && x < b.max.x + 1.4 && z > b.min.z - 1.4 && z < b.max.z + 1.4)) continue;
       tree(x, z);
       tree(-x, -z);
@@ -378,5 +389,5 @@
     w.addScenery([0x6b6f66, 0x5d625c]);
   }
 
-  FPS.frontline = { build, layout, HALF, TOP };
+  FPS.frontline = { build, layout, kept, CANNONS, HALF, TOP };
 })();

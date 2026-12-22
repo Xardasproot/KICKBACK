@@ -86,6 +86,7 @@
   const explosions = new FPS.Explosions(scene, { debris, smoke, decals, ragdolls, onSpawn: (at, cfg) => {
     if (!cfg.soft) world.breakables.blast(at, cfg.radius);
     if (match.sim) { soldier.blast(at, cfg.radius); match.hazards.near(at, cfg.radius); match.crows.noise(at, 1.6); }
+    match.toys.near(at, cfg.radius);
   } });
   // Zerbrochene Wände und Bäume: Trümmer und Staub in der Farbe des Teils
   world.breakables.onBreak = (item, from) => {
@@ -320,8 +321,9 @@
       if (!hit) continue;
       const [full, none] = cfg.falloff;
       const damage = cfg.damage * FPS.util.clamp(1 - (hit.distance - full) / (none - full), 0.1, 1);
-      const { remote, head, target } = hit.object.userData;
-      if (remote) {
+      const { remote, head, target, toy } = hit.object.userData;
+      if (toy) match.toys.shot(toy, net.peer && net.peer.id, dir, damage);
+      else if (remote) {
         const sum = players.get(remote) || { damage: 0, count: 0, head: false };
         sum.damage += damage * (head ? cfg.headMultiplier : 1);
         sum.count++;
@@ -376,7 +378,8 @@
   }
 
   function resolveHit(hit, direction, cfg) {
-    const { remote, head, vehicle } = hit.object.userData;
+    const { remote, head, vehicle, toy } = hit.object.userData;
+    if (toy) return match.toys.shot(toy, net.peer && net.peer.id, direction, cfg.damage);
     if (remote) return match.shoot(remote, cfg, !!head, direction);
     if (vehicle) vehicles.hit(vehicle, cfg.damage * vehicle.cfg.bullet, vehicles.me, cfg.id);
     const target = hit.object.userData.target;
@@ -452,6 +455,7 @@
     turrets.reset();
     artillery.load();
     vehicles.load();
+    match.toys.load();
     tacmap.half = undefined;   // Karte neu malen
     bots.park();
     weather.load(map);
@@ -504,6 +508,8 @@
     if (msg.e === 'bridge') return match.express.start();
     if (msg.e === 'convoy') return match.convoy.receive(msg);
     if (msg.e === 'drum') return Number.isInteger(msg.n) && match.hazards.receive(id, msg);
+    if (msg.e === 'toy') return match.toys.receive(id, msg);
+    if (msg.e === 'toys') return match.toys.order(msg);
     if (msg.e === 'charge') return charge.receive(id, msg);
     if (msg.e === 'crate' || msg.e === 'intel') return missions.receive(id, msg);
     if (msg.e === 'drone' || msg.e === 'dhit') return equipment.receive(id, msg);
@@ -611,6 +617,9 @@
     tactics.reset();
     turrets.reset();
     artillery.reset();
+    match.toys.clear();
+    match.toys.solid(world.mapId === 'frontline');
+    match.toys.hello();
     ragdolls.clear();
     streak = 0;
     missileUsed = mgUsed = false;
@@ -777,6 +786,7 @@
   match.crows = new FPS.Crows({ scene, world, net, match, player, bots: () => bots, sound, camera });
   match.express = new FPS.Express({ world, match, net, player, bots: () => bots, smoke, sound, rig });
   match.hazards = new FPS.Hazards({ world, net, match, player, bots: () => bots, explosions, fire, mayhem, sound, camera });
+  match.toys = new FPS.FrontlineFun({ scene, world, net, match, player, bots: () => bots, artillery, mayhem, explosions, smoke, debris, fire, sound, rig, camera, tactics });
   const soldier = match.soldier = weapons.soldier = new FPS.Soldier({
     net, match, player, weapons, rig, sound, hud, camera, world, tactics, ballistics, fire, main: () => primary, side: secondary
   });
@@ -1052,6 +1062,7 @@
       match.charge.update(dt);
       match.convoy.update(dt);
       match.hazards.update(dt);
+      match.toys.update(dt);
       match.express.update(dt);
       match.crows.update(dt);
       match.senses.update(dt);
@@ -1119,6 +1130,7 @@
       boosts(dt);
       gadgets.control(dt, input);
       swapWeapon();
+      match.toys.control(input);
       medic.control(dt, input);
       match.charge.control(dt, input);
       turrets.control(input);

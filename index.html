@@ -25,6 +25,7 @@
     <div id="power" class="hidden"></div>
     <div id="mg" class="hidden"><span></span><div class="bar"><b></b></div></div>
     <div id="arty" class="hidden"></div>
+    <div id="toy" class="hidden"></div>
     <div id="vehicle" class="hidden"><span></span><div class="bar"><b></b></div></div>
     <div id="medic" class="hidden"><span></span><div class="bar"><b></b></div></div>
     <div id="gunmark" class="hidden"></div>
@@ -101,7 +102,7 @@
         <button type="button" data-game="war">
           <h2>WAR SIMULATION</h2>
           <p>Slow and deadly: real ballistics, wounds, squads, tanks and big battlefields. One good hit is enough.</p>
-          <small>Team Battle · Conquest · Sabotage · Zombies · Mayhem</small>
+          <small>★ Featured: FRONTLINE – cannons, zeppelin, football · Conquest · Zombies · Mayhem</small>
         </button>
       </div>
       <button class="link" data-open-settings>⚙ Settings</button>
@@ -116,6 +117,12 @@
         <label class="field">PLAYER NAME<input id="player-name" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Player"></label>
         <div class="field move-only">MAP <small>(in a room, the host's map is used)</small><div id="maps" class="maps" role="radiogroup" aria-label="Map"></div><small id="map-info"></small></div>
         <div class="field">YOUR LOOK<div class="look"><select id="hat" aria-label="Hat"></select><div id="colors" role="radiogroup" aria-label="Color"></div></div></div>
+        <button id="feature" type="button" class="war-only">
+          <small>★ FEATURED BATTLEFIELD</small>
+          <b>FRONTLINE</b>
+          <span>Human cannons · a zeppelin to shoot down · football in no man's land · giant mines · trench disco</span>
+          <em>PLAY NOW VS BOTS ▶</em>
+        </button>
         <button class="big move-only" data-mode="solo">SOLO</button>
         <button class="big" data-mode="bots">SOLO VS BOTS</button>
         <button class="big alt" data-mode="host">CREATE ROOM</button>
@@ -258,7 +265,7 @@
     const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
     const FILES = [
       'config', 'milsim-config', 'body', 'util', 'audio', 'input', 'glass', 'figure', 'ragdoll', 'space', 'terrain', 'breakables', 'world', 'frontline', 'valley', 'maps', 'warkit', 'warmaps', 'warmap-details', 'jungle', 'rig', 'metro', 'castle', 'express', 'effects', 'viewmodels', 'scope-optic', 'shotgun', 'deagle', 'heavy-weapons', 'milsim-guns', 'milsim-arsenal', 'milsim-armory', 'milsim-ww2', 'milsim-east', 'rail-cannon', 'supernova', 'ragnarok', 'attachments', 'explosion', 'singularity', 'orbital', 'gunship', 'missile', 'turret', 'projectiles', 'vehicles', 'conquest', 'tactics', 'medic', 'tacmap',
-      'camera-rig', 'player', 'weapons', 'targets', 'hud', 'net', 'party', 'fire', 'mayhem', 'equipment', 'squad', 'missions', 'undead', 'laststand', 'onelife', 'sabotage', 'convoy', 'hazards', 'crows', 'range', 'senses', 'night', 'career', 'weather', 'ballistics', 'soldier', 'match', 'gadgets', 'artillery', 'nav', 'bot-drivers', 'bot-tactics', 'bots', 'chat', 'cheats', 'menu', 'game'
+      'camera-rig', 'player', 'weapons', 'targets', 'hud', 'net', 'party', 'fire', 'mayhem', 'equipment', 'squad', 'missions', 'undead', 'laststand', 'onelife', 'sabotage', 'convoy', 'hazards', 'frontline-fun', 'crows', 'range', 'senses', 'night', 'career', 'weather', 'ballistics', 'soldier', 'match', 'gadgets', 'artillery', 'nav', 'bot-drivers', 'bot-tactics', 'bots', 'chat', 'cheats', 'menu', 'game'
     ];
     if (new URLSearchParams(location.search).has('debug')) FILES.splice(1, 0, 'selftest');
 

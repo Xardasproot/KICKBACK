@@ -622,6 +622,8 @@
           return { at: nav.near(x, this.ground(x, z), z), flag: f, face: rand(-3, 3), wait: rand(5, 12) };
         }
       }
+      const toy = match.toys.goal(bot);
+      if (toy) return toy;
       if (world.posts.length) {   // Karte mit Stellungen: halten, vorrücken, MG oder Geschütz besetzen
         const team = match.teams ? match.teamOf(bot.id) : Math.floor(rand(0, 2));
         const south = team === 0 ? 1 : -1;

@@ -130,7 +130,7 @@
     /** Boden oder Dach an dieser Stelle, von oben gesehen. */
     surface(x, z) {
       this.ray.set(new THREE.Vector3(x, FPS.MAPS[this.ctx.world.mapId].roof ?? 90, z), new THREE.Vector3(0, -1, 0));
-      const hit = this.ray.intersectObjects(this.ctx.world.solids, false)[0];
+      const hit = this.ray.intersectObjects(this.ctx.world.solids, false).find((h) => !h.object.userData.toy);   // nicht den Zeppelin
       return hit ? hit.point : new THREE.Vector3(x, 0, z);
     }
 

@@ -375,7 +375,7 @@ h1 span { color: #ff7a3d; }
 #hud.unarmed :is(#ammo, #reload, #charge, #streak) { display: none; }
 
 /* ---------- Artillerie und Modus REALISTIC ---------- */
-#arty { position: absolute; left: 50%; bottom: 110px; transform: translateX(-50%); font-size: 16px; font-weight: 700; letter-spacing: 3px; white-space: nowrap; }
+#arty, #toy { position: absolute; left: 50%; bottom: 110px; transform: translateX(-50%); font-size: 16px; font-weight: 700; letter-spacing: 3px; white-space: nowrap; }
 #hud.spotting #crosshair { display: none; }
 #hud.real:not(.fun) #crosshair, #hud.real :is(#help, #move, #speedlines, #wallrun) { display: none; }
 .home-box .rules select { padding: 4px 8px; font: inherit; color: #fff; background: #1b2638; border: 2px solid #33445f; }
@@ -442,7 +442,7 @@ h1 span { color: #ff7a3d; }
 }
 /* Große Bildschirme: Anzeige und Menü mitwachsen lassen. Marken, Fadenkreuz und Vollbild-Effekte rechnen in Pixeln und bleiben. */
 @media (min-height: 1250px) and (min-width: 2000px) {
-  :is(#match, #match-banner, #announce, #death, #bomb-alert, #power, #mg, #arty, #vehicle, #medic, #conquest, #deploy, #tacmap, #charge, #uplink, #wallrun, #move, #reload, #score, #ammo, #help), .panel, #chat { zoom: 1.4; }
+  :is(#match, #match-banner, #announce, #death, #bomb-alert, #power, #mg, #arty, #toy, #vehicle, #medic, #conquest, #deploy, #tacmap, #charge, #uplink, #wallrun, #move, #reload, #score, #ammo, #help), .panel, #chat { zoom: 1.4; }
   #tacmap.full { zoom: 1; }   /* rechnet schon in Fensterhöhe */
 }
 
@@ -455,6 +455,15 @@ h1 span { color: #ff7a3d; }
 .pick small { font-size: 13px; opacity: .8; line-height: 1.5; }
 .pick [data-game="move"] { --c: #ff7a3d; }
 .pick [data-game="war"] { --c: #a9b67a; }
+/* Aushängeschild der Kriegssimulation: FRONTLINE mit einem Klick */
+#feature { position: relative; overflow: hidden; padding: 16px 18px 14px; text-align: left; font: inherit; color: #fff; border: 4px solid #ffd32a; cursor: pointer; background: linear-gradient(115deg, #8a2f24, #4a4a22 60%, #2a3018); transition: transform .15s ease-out, filter .15s; }
+#feature:is(:hover, :focus-visible) { transform: translateY(-3px); filter: brightness(1.15); }
+#feature > * { display: block; }
+#feature small { font-size: 12px; font-weight: 700; letter-spacing: 3px; color: #ffd32a; }
+#feature b { margin: 4px 0; font-size: 34px; letter-spacing: 3px; }
+#feature span { font-size: 13px; line-height: 1.45; opacity: .92; }
+#feature em { margin-top: 10px; font-style: normal; font-weight: 700; letter-spacing: 2px; color: #ffd32a; }
+#menu.war #lobby-maps [data-map="frontline"] { flex: 1 0 100%; border-color: #ffd32a; }
 #menu.war { background: linear-gradient(rgba(18, 22, 12, .5), rgba(18, 22, 12, .8)); }
 #menu.war :is(#home, #lobby, #loadout) h1 span { color: #a9b67a; }
 #menu.war .move-only, #menu:not(.war) .war-only, #menu.war .off { display: none; }

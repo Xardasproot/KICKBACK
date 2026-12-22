@@ -98,12 +98,12 @@
       this.mapInfo = document.getElementById('map-info');
       this.lobbyMapInfo = document.getElementById('lobby-map-info');
       // Kriegsmaps gibt es nur in der Lobby
-      this.mapButtons = ['maps', 'lobby-maps'].flatMap((box) => Object.entries(FPS.MAPS).filter(([id]) => !isWarMap(id) || box === 'lobby-maps').map(([id, map]) => {
+      this.mapButtons = ['maps', 'lobby-maps'].flatMap((box) => Object.entries(FPS.MAPS).sort(([a], [b]) => (b === 'frontline') - (a === 'frontline')).filter(([id]) => !isWarMap(id) || box === 'lobby-maps').map(([id, map]) => {
         const button = document.createElement('button');
         button.type = 'button';
         button.setAttribute('role', 'radio');
         button.dataset.map = id;
-        button.textContent = map.name;
+        button.textContent = id === 'frontline' ? `★ ${map.name} ★` : map.name;
         button.addEventListener('click', () => this.pickMap(id));
         document.getElementById(box).appendChild(button);
         return button;
@@ -124,6 +124,12 @@
       this.switchButton = document.getElementById('lobby-switch');
       this.switchButton.addEventListener('click', () => this.setMode(isWar(net.gameMode) ? 'dm' : 'real'));
       this.pickMap(this.homeMap, false);
+      document.getElementById('feature').addEventListener('click', async () => {   // FRONTLINE ohne Umweg: gleich zur Ausrüstung
+        this.setMode('real');
+        this.pickMap('frontline', false);
+        await this.choose('bots');
+        onMatch('real');
+      });
       for (const button of this.home.querySelectorAll('[data-mode]')) {
         button.addEventListener('click', () => this.choose(button.dataset.mode));
       }
