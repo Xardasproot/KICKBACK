@@ -203,7 +203,7 @@
 
     /** Steht etwas zwischen zwei Punkten? Wände, Hügel oder Rauch. */
     blocked(a, b) {
-      return this.nav.blocked(a, b) || this.ctx.projectiles.hazy(a, b);
+      return this.nav.blocked(a, b) || this.ctx.world.leafy(a, b) || this.ctx.projectiles.hazy(a, b);
     }
 
     canSee(bot, foe) {

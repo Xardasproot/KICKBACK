@@ -13,6 +13,7 @@
       this.gates = [];      // Boost-Ringe: { x, y, z, axis, radius, ring, flash }
       this.vents = [];      // Aufwinde: { x, z, radius, top, rings }
       this.posts = [];      // Schützenstände für Bots: [x, z, y, Blickrichtung, Seite 0/1/2 = beide]
+      this.bushes = [];     // dichtes Laub: [x, y, z, Radius], nimmt Bots die Sicht
       this.mgs = [];        // fest aufgestellte MGs: [x, y, z, Blickrichtung]
       this.guns = [];       // Geschütze: [x, y, z, Blickrichtung]
       this.vehicles = [];   // Fahrzeuge: [Art, x, z, Blickrichtung, Team 0/1/2 = beide]
@@ -34,7 +35,7 @@
         this.scene.remove(this.root);
         this.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
       }
-      this.solids.length = this.colliders.length = this.clouds.length = this.pads.length = this.pits.length = this.gates.length = this.vents.length = this.posts.length = this.mgs.length = this.guns.length = this.vehicles.length = 0;
+      this.bushes.length = this.solids.length = this.colliders.length = this.clouds.length = this.pads.length = this.pits.length = this.gates.length = this.vents.length = this.posts.length = this.mgs.length = this.guns.length = this.vehicles.length = 0;
       this.terrain = null;
       this.breakables.clear();
       this.space.dirty();
@@ -68,6 +69,18 @@
       this.bake();
       this.breakables.bake();
       return FPS.MAPS[id];
+    }
+
+    /** Verdeckt ein Busch die Linie von a nach b? Wer selbst im Busch hockt, schaut zwischen den Blättern hinaus. */
+    leafy(a, b) {
+      if (!this.bushes.length) return false;
+      const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, l2 = dx * dx + dy * dy + dz * dz || 1;
+      return this.bushes.some(([x, y, z, r]) => {
+        const ax = x - a.x, ay = y - a.y, az = z - a.z;
+        if (ax * ax + ay * ay + az * az < (r + 0.7) ** 2) return false;
+        const t = Math.max(0, Math.min(1, (ax * dx + ay * dy + az * dz) / l2));
+        return (ax - dx * t) ** 2 + (ay - dy * t) ** 2 + (az - dz * t) ** 2 < r * r * 0.8;
+      });
     }
 
     /** Zusätzliche Bauten nur in der Kriegssimulation: 1 = Kulisse der Map, 2 = Stellung für LAST STAND. */
