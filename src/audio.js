@@ -653,6 +653,14 @@
       this.noise({ duration: 0.16 + heavy * 0.14 + distance / 700, gain: g, from: 500 + 4200 * near ** 3, to: heavy ? 130 : 240, delay, wet: 0.3 + 0.6 * (1 - near) });
       this.tone({ wave: 'triangle', from: heavy ? 130 : 185, to: heavy ? 32 : 45, duration: 0.12 + heavy * 0.12, gain: 0.95 * g, delay });
     }
+    /** Krähenschwarm fliegt auf. */
+    caw(distance) {
+      const g = Math.max(0, 1 - distance / 120) ** 2;
+      if (g < 0.02) return;
+      const delay = distance / FPS.CONFIG.milsim.soundSpeed;
+      for (let i = 0; i < 6; i++) this.tone({ wave: 'sawtooth', from: 780 + Math.random() * 260, to: 520, duration: 0.17, gain: 0.13 * g, delay: delay + i * 0.19 + Math.random() * 0.1, wet: 0.4 });
+      for (let i = 0; i < 9; i++) this.noise({ duration: 0.06, gain: 0.2 * g, type: 'bandpass', from: 900, to: 400, delay: delay + i * 0.075 });
+    }
     bowstring() {
       this.tone({ wave: 'triangle', from: 240, to: 90, duration: 0.14, gain: 0.7 });
       this.noise({ duration: 0.09, gain: 0.3, type: 'bandpass', from: 2400, to: 700 });

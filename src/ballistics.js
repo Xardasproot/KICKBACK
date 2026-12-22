@@ -109,6 +109,7 @@
       const distance = start.distanceTo(camera.position);
       if (!quiet) tracers.spawn(start, start.clone().addScaledVector(dir, 0.35), 0.09, 0.05, 0xffb347);
       sound.gunshot(gun, distance, quiet);
+      this.ctx.match.crows.noise(start, gun.loud * (quiet ? 0.35 : 1));
     }
 
     update(dt) {

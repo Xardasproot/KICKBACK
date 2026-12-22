@@ -85,7 +85,7 @@
   let freeze = 0;          // verbleibender Hitstop in Sekunden
   const explosions = new FPS.Explosions(scene, { debris, smoke, decals, ragdolls, onSpawn: (at, cfg) => {
     if (!cfg.soft) world.breakables.blast(at, cfg.radius);
-    if (match.sim) { soldier.blast(at, cfg.radius); match.hazards.near(at, cfg.radius); }
+    if (match.sim) { soldier.blast(at, cfg.radius); match.hazards.near(at, cfg.radius); match.crows.noise(at, 1.6); }
   } });
   // Zerbrochene Wände und Bäume: Trümmer und Staub in der Farbe des Teils
   world.breakables.onBreak = (item, from) => {
@@ -770,6 +770,7 @@
     give: (id) => { weapons.select(id); if (playing) hud.setWeapon(weapons.current.cfg); }
   });
   match.undead = new FPS.Undead({ match, player, bots: () => bots, camera, sound, explosions, mayhem });
+  match.crows = new FPS.Crows({ scene, world, net, match, player, bots: () => bots, sound, camera });
   match.hazards = new FPS.Hazards({ world, net, match, player, bots: () => bots, explosions, fire, mayhem, sound, camera });
   const soldier = match.soldier = weapons.soldier = new FPS.Soldier({
     net, match, player, weapons, rig, sound, hud, camera, world, tactics, ballistics, fire, main: () => primary, side: secondary
@@ -1046,6 +1047,7 @@
       match.charge.update(dt);
       match.convoy.update(dt);
       match.hazards.update(dt);
+      match.crows.update(dt);
       fire.update(dt);
       mayhem.update(dt);
       tactics.update(dt);

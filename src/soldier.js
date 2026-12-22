@@ -351,6 +351,7 @@
       const { cfg } = w;
       this.tour.shots++;
       this.warm(w);
+      this.ctx.match.crows.noise(this.ctx.player.position, (cfg.loud || 1) * (cfg.quiet ? 0.35 : 1), net.peer.id);
       if (cfg.flame) {
         const at = aimed();
         this.ctx.fire.jet(start, at, cfg, 'me');
