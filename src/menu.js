@@ -256,6 +256,31 @@
         this.simCards.append(card);
       }
       this.root.querySelector('.cards').after(this.simCards);
+      // Rollen: gelten ab dem nächsten Leben
+      this.roles = document.createElement('div');
+      this.roles.className = 'maps roles hidden';
+      this.roles.setAttribute('role', 'radiogroup');
+      this.roles.setAttribute('aria-label', 'Role');
+      const pickRole = (id) => {
+        FPS.milsim.role = FPS.milsim.ROLES[id];
+        for (const b of this.roles.children) b.setAttribute('aria-checked', String(b.dataset.role === id));
+        try { localStorage.setItem('kickback.role', id); } catch (err) { /* kein Speicher verfügbar */ }
+      };
+      for (const { id, name, info } of Object.values(FPS.milsim.ROLES)) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('role', 'radio');
+        button.dataset.role = id;
+        const small = document.createElement('small');
+        small.textContent = info;
+        button.append(name, small);
+        button.addEventListener('click', () => pickRole(id));
+        this.roles.append(button);
+      }
+      let role = null;
+      try { role = localStorage.getItem('kickback.role'); } catch (err) { /* kein Speicher verfügbar */ }
+      pickRole(Object.hasOwn(FPS.milsim.ROLES, role || '') ? role : 'rifleman');
+      this.simCards.after(this.roles);
       this.keysText = this.loadout.querySelector('.keys');
       this.simKeys = document.createElement('p');
       this.simKeys.className = 'keys hidden';
@@ -268,6 +293,7 @@
       this.sim = on;
       this.root.querySelector('.cards').classList.toggle('hidden', on);
       this.simCards.classList.toggle('hidden', !on);
+      this.roles.classList.toggle('hidden', !on);
       this.keysText.classList.toggle('hidden', on);
       this.simKeys.classList.toggle('hidden', !on);
       const key = FPS.keys.name;
@@ -408,6 +434,7 @@
       for (const box of this.ruleBoxes) {
         box.checked = this.net.rules.includes(box.dataset.rule);
         box.disabled = !host;
+        if ('nf'.includes(box.dataset.rule)) box.parentElement.classList.toggle('hidden', !FPS.MODES[this.net.gameMode].sim);
       }
       this.modeInfo.textContent = FPS.MODES[this.net.gameMode].info + (host ? '' : ' · Waiting for the host to start …');
       this.lobbyStart.classList.toggle('hidden', !host);

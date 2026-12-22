@@ -438,6 +438,7 @@
     fire.clear();
     mayhem.clear();
     equipment.clear();
+    missions.clear();
     vehicles.clear();
     tactics.reset();
     const map = FPS.MAPS[id];
@@ -498,6 +499,7 @@
     if (msg.e === 'seat' || msg.e === 'veh' || msg.e === 'gun' || msg.e === 'vhit' || msg.e === 'vh') return vehicles.receive(id, msg);
     if (msg.e === 'spot' || msg.e === 'uav' || msg.e === 'plane') return tactics.receive(id, msg);
     if (msg.e === 'chaos' || msg.e === 'infect') return match.party.receive(msg);
+    if (msg.e === 'crate' || msg.e === 'intel') return missions.receive(id, msg);
     if (msg.e === 'drone' || msg.e === 'dhit') return equipment.receive(id, msg);
     if (msg.e === 'aid' || msg.e === 'up') return medic.receive(id, msg);
     if (msg.e === 'flag') return conquest.active && conquest.receive(msg.a);
@@ -593,6 +595,7 @@
     mayhem.clear();
     equipment.clear();
     squad.clear();
+    missions.clear();
     if (match.fun && !vehicles.list.length && FPS.MAPS[net.map].madVehicles) {   // MAYHEM stellt auch auf Maps ohne Fahrzeuge welche hin
       for (const spec of FPS.MAPS[net.map].madVehicles) vehicles.add(spec);
       borrowed = true;
@@ -737,6 +740,7 @@
   Object.assign(ballistics.ctx, { explosions, projectiles: () => projectiles });
   const equipment = match.equipment = new FPS.Equipment({ scene, world, net, match, player, bots: () => bots, projectiles, tactics, sound, hud, camera, eye: eyePosition });
   const night = match.night = new FPS.Night({ scene, match, sound, canvas: renderer.domElement });
+  const missions = match.missions = bots.ctx.missions = new FPS.Missions({ scene, world, net, match, player, bots: () => bots, sound });
   const squad = match.squad = bots.ctx.squad = new FPS.Squad({ net, match, player, bots: () => bots, sound, aimPoint });
   // Modus MAYHEM: Feuer und Kriegsereignisse
   const fire = bots.ctx.fire = projectiles.ctx.fire = new FPS.Fire({ world, net, match, player, bots: () => bots, smoke, sound, camera });
@@ -1013,6 +1017,7 @@
       match.update(dt);
       soldier.update(dt);
       equipment.update(dt);
+      missions.update(dt);
       fire.update(dt);
       mayhem.update(dt);
       tactics.update(dt);

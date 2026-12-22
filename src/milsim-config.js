@@ -14,6 +14,12 @@
     move: { speed: 3.1, jumpVelocity: 4.6, adsSpeedFactor: 0.5, move: { sprint: 5.4, crouchSpeed: 0.55, mantle: { time: 0.85, exitSpeed: 1 } } },
     // Modus MAYHEM: schnellere Beine, kurzer Tod, kräftiges Wegschleudern
     fun: { deathTime: 4, skip: 1.5, push: 0.7, move: { speed: 5.2, jumpVelocity: 6.6, adsSpeedFactor: 0.7, move: { sprint: 8.6, crouchSpeed: 0.6, mantle: { time: 0.4, exitSpeed: 3 } } } },
+    // Aufträge (missions.js): Zeiten in Sekunden, reach = so nah zum Aufheben
+    missions: {
+      reach: 2.2,
+      drop: { first: 45, every: 75, fall: 13, height: 60, stay: 70, points: 2 },
+      intel: { first: 25, pause: 30, idle: 25, points: 3, radius: 9 }
+    },
     equipment: { claymores: 2, drone: { cost: 2, battery: 24, speed: 13, boost: 27 } },
     proneSpeed: 0.8,      // m/s im Liegen
     proneEye: 0.36,
@@ -276,7 +282,19 @@
   /** Material eines Bauteils; null = Erde und Fels, da kommt nichts durch. */
   const materialOf = (mesh) => (mesh.material && mesh.material.color && !mesh.material.vertexColors ? byColor.get(mesh.material.color.getHex()) || null : null);
 
-  FPS.milsim = { GUNS: ready, PRIMARIES, SIDEARMS, CRAZY, HMG, materialOf, merge };
+  // ---------- Rollen: eine wählt man in der Waffenauswahl, NONE sind die Werte ohne Rolle ----------
+  const NONE = { mags: 0, frags: 0, bandages: 0, kits: 0, claymores: 0, drone: 0, points: 0, cost: 0, treat: 1, stamina: 1, sway: 1, suppress: 1, recoil: 1, quiet: 1 };
+  const ROLES = {
+    rifleman: { name: 'RIFLEMAN', info: '2 more magazines, 2 more grenades', mags: 2, frags: 2 },
+    medic: { name: 'MEDIC', info: 'bandages twice as fast, 3 medkits, 8 bandages', bandages: 4, kits: 2, treat: 0.5 },
+    engineer: { name: 'ENGINEER', info: '5 claymores, drone costs 1 point', claymores: 3, drone: 1 },
+    scout: { name: 'SCOUT', info: 'steady hands, long breath, harder to notice', stamina: 0.65, sway: 0.65, quiet: 1.7 },
+    gunner: { name: 'GUNNER', info: 'less recoil, keeps calm under fire', recoil: 0.78, suppress: 0.45 },
+    officer: { name: 'OFFICER', info: 'starts with 2 support points, calls cost 1 less', points: 2, cost: 1 }
+  };
+  for (const id of Object.keys(ROLES)) ROLES[id] = { ...NONE, ...ROLES[id], id };
+
+  FPS.milsim = { ROLES, role: ROLES.rifleman, GUNS: ready, PRIMARIES, SIDEARMS, CRAZY, HMG, materialOf, merge };
 
   // Selbsttest: alte Waffen unverändert, neue vollständig, FPS.gun schaltet mit dem Modus um.
   {

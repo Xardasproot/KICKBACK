@@ -26,7 +26,8 @@
       this.text = this.box.querySelector('span');
     }
 
-    refill() { this.claymores = CFG.claymores; }
+    refill() { this.claymores = CFG.claymores + FPS.milsim.role.claymores; }
+    get price() { return CFG.drone.cost - FPS.milsim.role.drone; }
 
     clear() {
       this.land();
@@ -54,8 +55,8 @@
         match.soldier.say('CLAYMORE ARMED');
       }
       if (input.pressed.has('Digit7')) {
-        if (tactics.points < CFG.drone.cost) { sound.empty(); match.soldier.say(`DRONE NEEDS ${CFG.drone.cost} SUPPORT POINTS`); return; }
-        tactics.points -= CFG.drone.cost;
+        if (tactics.points < this.price) { sound.empty(); match.soldier.say(`DRONE NEEDS ${this.price} SUPPORT POINTS`); return; }
+        tactics.points -= this.price;
         this.mine = { at: eye().add(new THREE.Vector3(0, 0.8, 0)), yaw: player.yaw, pitch: 0.25, speed: 4, battery: CFG.drone.battery, send: 0, buzz: 0, hp: match.hp };
         this.box.classList.remove('hidden');
       }
@@ -162,7 +163,7 @@
     /** Zeilen für die Anzeige links oben. */
     get lines() {
       const { points } = this.ctx.tactics;
-      const { cost } = CFG.drone;
+      const cost = this.price;
       return `\nCLAYMORE   ${this.claymores} – 6\nFPV DRONE  ${points >= cost ? 'READY – 7' : `${points} / ${cost}`}`;
     }
   }

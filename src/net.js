@@ -186,7 +186,7 @@
       }
       // Map und Modus nur vom Host übernehmen (Gäste reden nur mit dem Host, und der leitet kein m/g weiter).
       if (!isHost && typeof msg.m === 'string' && msg.m !== this.map && FPS.MAPS && Object.hasOwn(FPS.MAPS, msg.m) && this.onMap) this.onMap(msg.m);
-      const rulesOk = typeof msg.r === 'string' && /^[blihc]{0,5}$/.test(msg.r);
+      const rulesOk = typeof msg.r === 'string' && /^[blihcnf]{0,7}$/.test(msg.r);
       if (!isHost && ((typeof msg.g === 'string' && msg.g !== this.gameMode && FPS.MODES && Object.hasOwn(FPS.MODES, msg.g)) || (rulesOk && msg.r !== this.rules))) {
         if (Object.hasOwn(FPS.MODES, msg.g)) this.gameMode = msg.g;
         if (rulesOk) this.rules = msg.r;

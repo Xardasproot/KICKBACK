@@ -16,7 +16,7 @@
   };
   const REAL_WEAPONS = ['ar15', 'lmg', 'shotgun', 'sniper', 'rocket', 'deagle'];
   // Party-Regeln, die der Host in der Lobby einschaltet (als Buchstaben-String übers Netz)
-  const RULES = { b: 'Big heads', l: 'Low gravity', i: 'Instagib (one hit kills)', h: 'Short match (half the score limit)', c: 'CHAOS (a new random rule every 35 s)' };
+  const RULES = { b: 'Big heads', l: 'Low gravity', i: 'Instagib (one hit kills)', h: 'Short match (half the score limit)', c: 'CHAOS (a new random rule every 35 s)', n: 'Night battle (REALISTIC: flares and night vision)', f: 'Thick fog (REALISTIC)' };
   const MAX_HP = 100;
   const MAX_DAMAGE = 250;   // trust boundary: Obergrenze pro Treffer; mehr als 100 HP braucht ohnehin keiner
   const MAX_KNOCK = 60;     // trust boundary: Obergrenze fürs Wegschleudern (m/s)
@@ -403,7 +403,7 @@
       }
       this.box.classList.remove('hidden');
       this.banner.classList.add('hidden');
-      const rules = [...this.rules].map((r) => RULES[r].split(' (')[0].toUpperCase());
+      const rules = [...this.rules].filter((r) => this.sim || !'nf'.includes(r)).map((r) => RULES[r].split(' (')[0].toUpperCase());
       this.log(`${MODES[mode].name}${rules.length ? ` + ${rules.join(' + ')}` : ''} – GO!`, true);
       if (this.fun) {
         this.log('ALL WEAPONS UNLOCKED · AMMO NEVER RUNS OUT · WOUNDS HEAL BY THEMSELVES');

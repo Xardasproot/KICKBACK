@@ -293,7 +293,7 @@
       sound.crack(gap, b.v.length() > 343);
       if (!this.ctx.playing() || match.dead > 0) return;
       const power = (1 - gap / radius) * clamp(b.gun.damage / 58, 0.5, 2);
-      FPS.suppression = Math.min(1, FPS.suppression + gain * power);
+      FPS.suppression = Math.min(1, FPS.suppression + gain * power * FPS.milsim.role.suppress);
       rig.addShake(0.1 + 0.18 * power);
     }
   }

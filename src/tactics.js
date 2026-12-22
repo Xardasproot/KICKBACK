@@ -38,7 +38,8 @@
 
     reset() {
       this.spots.clear();
-      this.uav = this.points = 0;
+      this.uav = 0;
+      this.points = this.ctx.match.sim ? FPS.milsim.role.points : 0;
       this.placing = null;
       this.ring.visible = false;
       for (const p of this.planes) p.root.removeFromParent();
@@ -48,13 +49,16 @@
 
     /** Neues Leben: Granaten auffüllen. */
     refill() {
-      this.frags = CFG.frags;
+      this.frags = CFG.frags + (this.ctx.match.sim ? FPS.milsim.role.frags : 0);
       this.smokes = CFG.smokes;
       if (this.ctx.match.equipment) this.ctx.match.equipment.refill();
     }
 
     /** Rufe, die es in diesem Modus gibt. */
     get calls() { return CALLS.filter((c) => !c.fun || this.ctx.match.fun); }
+
+    /** Der OFFICER der Kriegssimulation zahlt einen Punkt weniger. */
+    price(kind) { return Math.max(1, kind.cost - (this.ctx.match.sim ? FPS.milsim.role.cost : 0)); }
 
     earn(n) { this.points = Math.min(CFG.max, this.points + n); }
 
@@ -105,7 +109,7 @@
     // ---------- Unterstützung ----------
     call(kind, at, yaw) {
       const { net, match, artillery, sound, world } = this.ctx;
-      this.points -= kind.cost;
+      this.points -= this.price(kind);
       sound.streakReady();
       if (kind.id === 'recon') {
         this.uav = CFG.reconTime;
@@ -180,7 +184,7 @@
       for (const kind of this.calls) {
         if (!input.pressed.has(kind.key)) continue;
         if (this.placing === kind) this.placing = null;
-        else if (this.points < kind.cost) sound.empty();
+        else if (this.points < this.price(kind)) sound.empty();
         else if (kind.radius) this.placing = kind;
         else this.call(kind);
       }
@@ -203,8 +207,8 @@
     get text() {
       const { match } = this.ctx;
       const name = FPS.keys.name;
-      const line = (kind) => `${kind.name.padEnd(10)} ${this.placing === kind ? 'LMB CONFIRM' : this.points >= kind.cost ? `READY – ${kind.key.slice(5)}` : `${this.points} / ${kind.cost}`}`;
-      return `${this.calls.map(line).join('\n')}\nGRENADE    ${this.frags} – ${name('KeyG')}\nSMOKE      ${this.smokes} – ${name('KeyX')}${this.uav > 0 ? `\nRECON ON   ${Math.ceil(this.uav)}s` : ''}${match.sim ? match.equipment.lines + match.squad.line + (match.night.active ? `\nGOGGLES    ${match.night.goggles ? 'ON' : 'OFF'} – ${name('KeyL')}` : '') : ''}`;
+      const line = (kind) => `${kind.name.padEnd(10)} ${this.placing === kind ? 'LMB CONFIRM' : this.points >= this.price(kind) ? `READY – ${kind.key.slice(5)}` : `${this.points} / ${kind.cost}`}`;
+      return `${this.calls.map(line).join('\n')}\nGRENADE    ${this.frags} – ${name('KeyG')}\nSMOKE      ${this.smokes} – ${name('KeyX')}${this.uav > 0 ? `\nRECON ON   ${Math.ceil(this.uav)}s` : ''}${match.sim ? match.equipment.lines + match.squad.line + match.missions.lines + (match.night.active ? `\nGOGGLES    ${match.night.goggles ? 'ON' : 'OFF'} – ${name('KeyL')}` : '') : ''}`;
     }
 
     update(dt) {

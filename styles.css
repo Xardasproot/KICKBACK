@@ -448,6 +448,9 @@ h1 span { color: #ff7a3d; }
 }
 
 /* ---------- Kriegssimulation (nur Modus REALISTIC, #hud.sim) ---------- */
+.roles { margin-top: 12px; }
+.roles button { flex: 1 1 28%; font-size: 14px; }
+.roles small { display: block; margin-top: 3px; font-size: 11px; font-weight: 400; letter-spacing: 0; text-transform: none; opacity: .8; }
 #nvg { position: absolute; inset: 0; z-index: -1; background: radial-gradient(circle at center, transparent 40%, rgba(2, 10, 4, .97) 66%); }
 #fpv { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .16) 0 2px, transparent 2px 5px), radial-gradient(ellipse at center, transparent 45%, rgba(0, 0, 0, .75) 100%); }
 #fpv::after { content: '+'; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 34px; color: #b8ff9a; }

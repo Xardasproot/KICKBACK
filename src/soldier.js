@@ -13,7 +13,8 @@
   function stock(w, load = true) {
     const { cfg } = w;
     if (load) w.ammo = cfg.magSize;
-    w.mags = cfg.shells ? [cfg.mags] : Array(Math.max(0, cfg.mags - 1)).fill(cfg.magSize);
+    const more = FPS.sim ? FPS.milsim.role.mags : 0;
+    w.mags = cfg.shells ? [cfg.mags + more * cfg.magSize] : Array(Math.max(0, cfg.mags - 1 + more)).fill(cfg.magSize);
   }
 
   const spare = (w) => w.mags.reduce((sum, n) => sum + n, 0);
@@ -58,12 +59,20 @@
 
     reset(hp = 100) {
       this.body.reset(hp);
+      this.pack();
       Object.assign(this, { stamina: 1, rest: 0, air: 1, gasp: false, holding: false, lean: 0, ready: 1, rested: false, treating: null, held: 0, note: '', noteTime: 0, magTime: 0, stun: 0, sprinting: false });
       const { player } = this.ctx;
       player.prone = false;
       player.proneBlend = 0;
       player.side.set(0, 0, 0);
       this.at.copy(player.position);
+    }
+
+    /** Taschen der gewählten Rolle. */
+    pack() {
+      const { role } = FPS.milsim;
+      this.body.bandages += role.bandages;
+      this.body.kits += role.kits;
     }
 
     /** Match beginnt oder endet, neues Leben. */
@@ -210,7 +219,7 @@
     }
 
     tire(share) {
-      this.stamina = Math.max(0, this.stamina - share);
+      this.stamina = Math.max(0, this.stamina - share * FPS.milsim.role.stamina);
       this.rest = CFG.stamina.rest;
     }
 
@@ -218,10 +227,10 @@
     get pace() {
       const { player } = this.ctx;
       if (player.prone) return CFG.proneSpeed / FPS.CONFIG.player.speed;
-      return clamp(1.04 - this.cfg.weight * 0.022, 0.8, 1) * (this.body.legHurt ? 0.6 : 1) * (this.treating ? 0.35 : 1);
+      return clamp(1.04 - this.cfg.weight * 0.022, 0.8, 1) * (this.body.legHurt ? 0.6 : 1) * (this.treating ? 0.35 : 1) * this.ctx.match.missions.pace;
     }
 
-    get treatTime() { return this.treating === 'kit' ? CFG.heal.kitTime : CFG.heal.bandageTime; }
+    get treatTime() { return (this.treating === 'kit' ? CFG.heal.kitTime : CFG.heal.bandageTime) * FPS.milsim.role.treat; }
 
     // ---------- Waffe ----------
     /** Zeitfaktor beim Anlegen. */
@@ -235,7 +244,7 @@
     get sway() {
       const s = CFG.sway;
       const { player } = this.ctx;
-      let v = s.base * this.cfg.handling * (s[this.stance] || 1);
+      let v = s.base * FPS.milsim.role.sway * this.cfg.handling * (s[this.stance] || 1);
       if (this.rested) v *= this.cfg.bipod ? s.bipod * 0.6 : s.bipod;
       v *= 1 + (1 - this.stamina) * (s.tired - 1);
       if (this.body.armHurt) v *= s.arm;
@@ -264,7 +273,7 @@
       const p = cfg.pattern;
       const i = w.string;
       const [up, side] = i < p.length ? p[i] : p[p.length - Math.min(6, p.length) + (i - p.length) % Math.min(6, p.length)];
-      let k = r[this.stance] || 1;
+      let k = (r[this.stance] || 1) * FPS.milsim.role.recoil;
       if (this.rested) k *= cfg.bipod ? r.bipod * 0.7 : this.stance === 'prone' ? 0.9 : r.bipod + 0.2;
       else if (cfg.bipod) k *= 1.5;
       if (this.body.armHurt) k *= r.arm;
@@ -368,15 +377,27 @@
       const { weapons, tactics, sound, match } = this.ctx;
       const { body } = this;
       const guns = [weapons.weapons[this.ctx.side()], weapons.weapons[this.ctx.main()]];
-      const full = guns.every((w) => spare(w) >= (w.cfg.shells ? w.cfg.mags : (w.cfg.mags - 1) * w.cfg.magSize));
-      if (full && body.bandages === CFG.heal.bandages && body.kits === CFG.heal.kits && tactics.frags === FPS.CONFIG.support.frags && tactics.smokes === FPS.CONFIG.support.smokes && match.equipment.claymores === CFG.equipment.claymores) return false;
+      const { role } = FPS.milsim;
+      const full = guns.every((w) => spare(w) >= (w.cfg.shells ? w.cfg.mags : (w.cfg.mags - 1 + role.mags) * w.cfg.magSize));
+      if (full && body.bandages === CFG.heal.bandages + role.bandages && body.kits === CFG.heal.kits + role.kits && tactics.frags === FPS.CONFIG.support.frags + role.frags && tactics.smokes === FPS.CONFIG.support.smokes && match.equipment.claymores === CFG.equipment.claymores + role.claymores) return false;
       for (const w of guns) stock(w, false);
       body.supply();
+      this.pack();
       tactics.refill();
       sound.magIn();
       sound.cloth();
       this.say('RESUPPLIED');
       return true;
+    }
+
+    /** Kiste vom Fallschirm: alles voll, neue Platten, dazu Funkpunkte. */
+    airdrop(points) {
+      const { match, tactics } = this.ctx;
+      this.resupply();
+      Object.assign(this.body, { plate: 1, helmet: 1, bleed: 0, arm: 0, leg: 0 });
+      this.body.hp = match.hp = Math.max(match.hp, CFG.heal.kitMax);
+      tactics.earn(points);
+      this.say(`NEW ARMOR · +${points} SUPPORT POINTS`);
     }
 
     /** Meldung eines Kameraden (oder die eigene): Peilung im Kompass, kein Zeichen über dem Gegner. */

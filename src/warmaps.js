@@ -57,7 +57,7 @@
     }
     // Brunnen in der Mitte
     for (const [x, z, sx, sz] of [[0, 2.6, 5.6, 0.5], [0, -2.6, 5.6, 0.5], [2.6, 0, 0.5, 4.7], [-2.6, 0, 0.5, 4.7]]) w.box(x, 0, z, sx, 0.8, sz, 0x8d8a84);
-    w.box(0, 0, 0, 1.1, 2.6, 1.1, 0x97948d);
+    w.box(0, 0, 0, 1.4, 1, 1.4, 0x97948d);   // Sockel: hier liegt der Geheimkoffer
     border(w, 80, 9, 0x5f5750);
     for (const s of [1, -1]) for (let i = 0; i < 9; i++) {   // Stadtkulisse dahinter
       k.deco(-80 + i * 20, 0, s * 92, roll(9, 16), roll(10, 26), 10, PLASTER[i % 5]);
@@ -276,7 +276,7 @@
       info: 'REALISTIC only: winter night at a frozen river. Flares light up the forest every now and then – L switches your night vision. 180 × 180 m.',
       half: 90, sky: 0x46566e, fog: [18, 120], sides: true, weather: 'snow', low: 1.2, night: 0.72, flood: 1.35,
       spawns: [[0, 84, 0, 1.6], [0, -84, Math.PI, 1.6], [34, 84, 0, 1.6], [-34, -84, Math.PI, 1.6], [-34, 84, 0, 1.6], [34, -84, Math.PI, 1.6]],
-      zone: [0, 0, 0.4, 7],
+      zone: [7, 0, 0.4, 7],   // neben dem Wrack, nicht darin
       packs: [[-38, 46, 1.6], [38, -46, 1.6], [34, 48, 1.6], [-34, -48, 1.6], [16, 40], [-16, -40], [-44, 0, 1.6], [44, 0, 1.6]],
       madVehicles: [['tank', -46, 82, 0, 0], ['tank', 46, -82, Math.PI, 1], ['heli', 58, 82, 0, 0], ['heli', -58, -82, Math.PI, 1]],
       build: whiteout, targets: {}
