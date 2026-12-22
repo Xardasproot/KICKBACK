@@ -246,6 +246,7 @@
       for (let i = 0; i < half * 2 - 0.5; i++) part(0.5, 0.2, 0.05, -half + 0.5 + i, 0.14, e * 0.15, 0xd9a520);
       part(0.7, 0.7, 0.1, 0, tall * 0.42, e * 0.2, 0x7b2f28);
     }
+    FPS.util.compact(mesh, w.solids);
     mesh.position.set(x, y + tall, z);
     w.root.add(mesh);
     const glow = (color) => FPS.util.flat(color, { emissive: color, emissiveIntensity: 1.1 });
@@ -277,6 +278,7 @@
       part(0.14, 1.3, 0.14, 0, 3.1, 0, DARK, false);
       part(0.3, 0.3, 1, 0, 3.75, 0, DARK, false);
     } else for (const e of [-1, 1]) { part(0.08, 0.9, 3, e * 1.45, 0.45, 0, 0xc9a227, false); part(0.1, 2.6, 0.1, e * 1.45, 1.3, 0, STEEL, false); }
+    FPS.util.compact(mesh, w.solids);
     w.root.add(mesh);
     w.rides.push({ mesh, a: v(a), b: v(b), at: v(a), exitA: v(exitA), exitB: v(exitB), s: 0, sag: cable ? 2.4 : 0, room: 0.95, ...plan });
   }
@@ -313,12 +315,15 @@
       const a = [A[0] + ox, ya, A[1] + oz], b = [B[0] + ox, yb, B[1] + oz];
       // Seil in kurzen Stücken entlang des Durchhangs
       const at = (t) => new THREE.Vector3(...a).lerp(new THREE.Vector3(...b), t).setY(ya + (yb - ya) * t - 2.4 * 4 * t * (1 - t) + 3.9);
+      const line = new THREE.Group();
       for (let i = 0; i < 24; i++) {
         const p = at(i / 24), q = at((i + 1) / 24), rope = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, p.distanceTo(q), 5).rotateX(Math.PI / 2), FPS.util.flat(DARK));
         rope.position.copy(p).lerp(q, 0.5);
         rope.lookAt(q);
-        w.root.add(rope);
+        line.add(rope);
       }
+      FPS.util.compact(line);
+      w.root.add(line);
       ride(w, { cable: true, a, b, exitA: [a[0] - dx * 3, ground(a[0] - dx * 3, a[2] - dz * 3), a[2] - dz * 3], exitB: [b[0] + dx * 3, ground(b[0] + dx * 3, b[2] + dz * 3), b[2] + dz * 3],
         wait: 8, travel: 20, phase: e > 0 ? 0 : 0.5, name: 'CABLE CAR', ends: ['THE VALLEY', 'THE SUMMIT'] });
     }

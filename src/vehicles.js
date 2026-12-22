@@ -160,29 +160,12 @@
   /** Offene Fahrersitze: Füße des Fahrers, vom Modell aus gesehen. */
   const SADDLE = { jeep: [-0.4, 0.3, 0.1], sled: [0, 0.05, 0.35] };
 
-  /** Teile, die sich nicht gegeneinander bewegen, je Farbe zu einem Mesh zusammenfassen. */
-  function compact(group, wheels) {
-    const byMaterial = new Map();
-    for (const child of [...group.children]) {
-      if (!child.isMesh) compact(child, wheels);
-      else if (!wheels.includes(child)) byMaterial.set(child.material, [...(byMaterial.get(child.material) || []), child]);
-    }
-    for (const [material, meshes] of byMaterial) {
-      if (meshes.length < 2) continue;
-      for (const mesh of meshes) mesh.updateMatrix();
-      const merged = new THREE.Mesh(FPS.util.merge(meshes, (mesh) => mesh.matrix), material);
-      merged.castShadow = merged.receiveShadow = true;
-      for (const mesh of meshes) { group.remove(mesh); mesh.geometry.dispose(); }
-      group.add(merged);
-    }
-  }
-
   class Vehicle {
     constructor(n, [kind, x, z, yaw, team]) {
       Object.assign(this, { n, kind, cfg: CFG[kind], team, home: [x, z, yaw] });
       Object.assign(this, BUILD[kind](TEAM[team]));
       this.vel = new THREE.Vector3();   // nur der Helikopter: Geschwindigkeit in alle Richtungen
-      compact(this.root, this.wheels);
+      FPS.util.compact(this.root, this.wheels);
       this.hull = [];
       this.root.traverse((o) => { if (o.isMesh) { o.userData.vehicle = this; this.hull.push(o); } });
       this.position = new THREE.Vector3();

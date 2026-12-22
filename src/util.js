@@ -79,5 +79,23 @@
     return geometry;
   };
 
-  FPS.util = { clamp, lerp, damp, rand, smooth, segment, noise, falloff, flat, merge, Spring };
+  /** Teile, die sich nicht gegeneinander bewegen, je Farbe zu einem Mesh zusammenfassen. keep: Meshes, die einzeln bleiben. */
+  const compact = (group, keep = []) => {
+    const byMaterial = new Map();
+    for (const child of [...group.children]) {
+      if (!child.isMesh) compact(child, keep);
+      else if (!keep.includes(child)) byMaterial.set(child.material, [...(byMaterial.get(child.material) || []), child]);
+    }
+    for (const [material, meshes] of byMaterial) {
+      if (meshes.length < 2) continue;
+      for (const mesh of meshes) mesh.updateMatrix();
+      const merged = new THREE.Mesh(merge(meshes, (mesh) => mesh.matrix), material);
+      merged.castShadow = meshes[0].castShadow;
+      merged.receiveShadow = meshes[0].receiveShadow;
+      for (const mesh of meshes) { group.remove(mesh); mesh.geometry.dispose(); }
+      group.add(merged);
+    }
+  };
+
+  FPS.util = { clamp, lerp, damp, rand, smooth, segment, noise, falloff, flat, merge, compact, Spring };
 })();

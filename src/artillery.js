@@ -45,6 +45,7 @@
       root.add(shell);
     }
     root.traverse((o) => { o.castShadow = o.isMesh; });
+    FPS.util.compact(root);
     return { root, top, barrel, tube, muzzle };
   }
 
@@ -83,6 +84,7 @@
     muzzle.position.z = -3;
     tube.add(muzzle);
     root.traverse((o) => { o.castShadow = o.isMesh; });
+    FPS.util.compact(root);
     return { root, top, barrel, tube, muzzle };
   }
 

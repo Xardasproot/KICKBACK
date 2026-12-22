@@ -83,6 +83,7 @@
       root.add(base);
     }
     root.traverse((o) => { o.castShadow = o.isMesh; });
+    FPS.util.compact(root, shield);
     const muzzle = anchor(barrel, 0, 0.03, kind === 'flak' ? -2.25 : kind === 'fort' ? -2.05 : -1.14);
     return { root, head, barrel, hot, shield, muzzle };
   }
