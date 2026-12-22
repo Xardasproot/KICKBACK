@@ -508,13 +508,18 @@ h1 span { color: #ff7a3d; }
 .pick [data-game="move"] { --c: #ff7a3d; }
 .pick [data-game="war"] { --c: #a9b67a; }
 /* Aushängeschild der Kriegssimulation: FRONTLINE mit einem Klick */
-#feature { position: relative; overflow: hidden; padding: 16px 18px 14px; text-align: left; font: inherit; color: #fff; border: 4px solid #ffd32a; cursor: pointer; background: linear-gradient(115deg, #8a2f24, #4a4a22 60%, #2a3018); transition: transform .15s ease-out, filter .15s; }
-#feature:is(:hover, :focus-visible) { transform: translateY(-3px); filter: brightness(1.15); }
-#feature > * { display: block; }
-#feature small { font-size: 12px; font-weight: 700; letter-spacing: 3px; color: #ffd32a; }
-#feature b { margin: 4px 0; font-size: 34px; letter-spacing: 3px; }
-#feature span { font-size: 13px; line-height: 1.45; opacity: .92; }
-#feature em { margin-top: 10px; font-style: normal; font-weight: 700; letter-spacing: 2px; color: #ffd32a; }
+#menu .feature { position: relative; overflow: hidden; padding: 16px 18px 14px; text-align: left; font: inherit; color: #fff; border: 4px solid #ffd32a; cursor: pointer; background: linear-gradient(115deg, #8a2f24, #4a4a22 60%, #2a3018); transition: transform .15s ease-out, filter .15s; }
+#menu .feature.summit { border-color: #9fd6e8; background: radial-gradient(ellipse 60% 70% at 75% 0, rgba(60, 255, 160, .5), transparent 70%), radial-gradient(ellipse 40% 60% at 35% 0, rgba(140, 90, 255, .4), transparent 70%), linear-gradient(#141c30, #2b3b55); }
+#menu .feature.summit::before { content: ''; position: absolute; inset: 34% 0 0; background: linear-gradient(#dfe9f0, #6d7c8c 45%, #333f4d); clip-path: polygon(0 62%, 12% 30%, 20% 48%, 34% 8%, 47% 52%, 58% 26%, 68% 46%, 82% 0, 93% 40%, 100% 28%, 100% 100%, 0 100%); opacity: .5; }
+#menu .feature.summit > * { position: relative; }
+#menu .feature.summit :is(small, em) { color: #b9ecff; }
+@media (min-width: 760px) { #menu.war #home .home-box { width: 620px; display: grid; grid-template-columns: 1fr 1fr; } #menu.war #home .home-box > :not(.feature) { grid-column: 1 / -1; } #menu.war #home .home-box > :not(.feature) { justify-self: center; width: 360px; } }
+#menu .feature:is(:hover, :focus-visible) { transform: translateY(-3px); filter: brightness(1.15); }
+#menu .feature > * { display: block; }
+#menu .feature small { font-size: 12px; font-weight: 700; letter-spacing: 3px; color: #ffd32a; }
+#menu .feature b { margin: 4px 0; font-size: 34px; letter-spacing: 3px; }
+#menu .feature span { font-size: 13px; line-height: 1.45; opacity: .92; }
+#menu .feature em { margin-top: 10px; font-style: normal; font-weight: 700; letter-spacing: 2px; color: #ffd32a; }
 #menu.war #lobby-maps [data-map="frontline"] { flex: 1 0 100%; border-color: #ffd32a; }
 #menu.war { background: linear-gradient(rgba(18, 22, 12, .5), rgba(18, 22, 12, .8)); }
 #menu.war :is(#home, #lobby, #loadout) h1 span { color: #a9b67a; }

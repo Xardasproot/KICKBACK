@@ -123,12 +123,15 @@
       this.switchButton = document.getElementById('lobby-switch');
       this.switchButton.addEventListener('click', () => this.setMode(isWar(net.gameMode) ? 'dm' : 'real'));
       this.pickMap(this.homeMap, false);
-      document.getElementById('feature').addEventListener('click', async () => {   // FRONTLINE ohne Umweg: gleich zur Ausrüstung
-        this.setMode('mad');   // das Spielzeug gibt es nur in den Spaßmodi
-        this.pickMap('frontline', false);
-        await this.choose('bots');
-        onMatch('mad');
-      });
+      for (const card of this.home.querySelectorAll('.feature')) {   // ohne Umweg zur Ausrüstung
+        const [mode, map] = card.dataset.play.split(' ');
+        card.addEventListener('click', async () => {
+          this.setMode(mode);
+          this.pickMap(map, false);
+          await this.choose('bots');
+          onMatch(mode);
+        });
+      }
       for (const button of this.home.querySelectorAll('[data-mode]')) {
         button.addEventListener('click', () => this.choose(button.dataset.mode));
       }
