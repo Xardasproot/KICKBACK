@@ -980,6 +980,10 @@
         return;
       }
       this.since += dt;
+      if (this.real && this.net.session && this.net.session.mode === 'host' && (this.tick = (this.tick || 0) - dt) <= 0) {   // Fahrpläne, Sturm und Nacht hängen an der Uhr
+        this.tick = 3;
+        this.net.event({ e: 'clock', t: Math.round(this.since * 100) / 100 });
+      }
       const { hot } = this;
       if (hot !== this.wasHot && this.since > 3) { this.wasHot = hot; if (hot) this.announce(`HEAVY FIGHTING: ${hot.title}`); }
       this.safe -= dt;

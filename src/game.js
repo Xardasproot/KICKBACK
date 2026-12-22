@@ -549,6 +549,11 @@
       return;
     }
     if (msg.e === 'door' || msg.e === 'doors') return mountain.doors.receive(msg);
+    if (msg.e === 'clock') {   // Uhr des Hosts: kleine Abweichung sanft, große sofort
+      const off = net.session.mode === 'join' && match.real && Number.isFinite(msg.t) && msg.t >= 0 ? msg.t - match.since : 0;
+      match.since += Math.abs(off) > 1 ? off : off * 0.4;
+      return;
+    }
     if (msg.e === 'power') return mountain.power.receive(msg);
     if (msg.e === 'lens') return mountain.lights.receive(msg);
     if (msg.e === 'shell') return artillery.receive(msg);
