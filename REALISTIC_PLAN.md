@@ -65,7 +65,7 @@ CONQUEST und BREAKTHROUGH sind eigene Modi und bleiben, wie sie sind. Alles Neue
 ## 3. Zweiter Durchlauf
 - [x] Randfälle: leeres Magazin + Sprint + Verletzung, Tod beim Verbinden, Waffenwechsel beim Nachladen
 - [x] Zwei Tabs: Host und Gast
-- [ ] README, `SCHOOL_REPORT.md`
+- [x] README, `SCHOOL_REPORT.md`
 
 ## 4. Dritter Durchlauf: mehr Inhalt und Spaß
 
