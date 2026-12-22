@@ -437,6 +437,7 @@
     ballistics.clear();
     fire.clear();
     mayhem.clear();
+    equipment.clear();
     vehicles.clear();
     tactics.reset();
     const map = FPS.MAPS[id];
@@ -496,6 +497,7 @@
     if (msg.e === 'seat' || msg.e === 'veh' || msg.e === 'gun' || msg.e === 'vhit' || msg.e === 'vh') return vehicles.receive(id, msg);
     if (msg.e === 'spot' || msg.e === 'uav' || msg.e === 'plane') return tactics.receive(id, msg);
     if (msg.e === 'chaos' || msg.e === 'infect') return match.party.receive(msg);
+    if (msg.e === 'drone' || msg.e === 'dhit') return equipment.receive(id, msg);
     if (msg.e === 'aid' || msg.e === 'up') return medic.receive(id, msg);
     if (msg.e === 'flag') return conquest.active && conquest.receive(msg.a);
     if (msg.e === 'died' && remote) {
@@ -588,6 +590,8 @@
     ballistics.clear();
     fire.clear();
     mayhem.clear();
+    equipment.clear();
+    squad.clear();
     if (match.fun && !vehicles.list.length && FPS.MAPS[net.map].madVehicles) {   // MAYHEM stellt auch auf Maps ohne Fahrzeuge welche hin
       for (const spec of FPS.MAPS[net.map].madVehicles) vehicles.add(spec);
       borrowed = true;
@@ -730,6 +734,8 @@
   });
   bots.ctx.ballistics = ballistics;
   Object.assign(ballistics.ctx, { explosions, projectiles: () => projectiles });
+  const equipment = match.equipment = new FPS.Equipment({ scene, world, net, match, player, bots: () => bots, projectiles, tactics, sound, hud, camera, eye: eyePosition });
+  const squad = match.squad = bots.ctx.squad = new FPS.Squad({ net, match, player, bots: () => bots, sound, aimPoint });
   // Modus MAYHEM: Feuer und Kriegsereignisse
   const fire = bots.ctx.fire = projectiles.ctx.fire = new FPS.Fire({ world, net, match, player, bots: () => bots, smoke, sound, camera });
   const mayhem = match.mayhem = new FPS.Mayhem({
@@ -1004,6 +1010,7 @@
       vehicles.place();
       match.update(dt);
       soldier.update(dt);
+      equipment.update(dt);
       fire.update(dt);
       mayhem.update(dt);
       tactics.update(dt);
@@ -1032,6 +1039,8 @@
       medic.wait(input);
       match.deathView(camera);   // Todesbildschirm: keine Steuerung, Blick auf den Killer
       input.dx = input.dy = 0;
+    } else if (playing && equipment.frame(dt, input, camera)) {
+      hud.update(realDt, { weapons, player, camera, rig });
     } else if (playing && vehicles.frame(dt, input, camera)) {
       hud.update(realDt, { weapons, player, camera, rig });
     } else if (playing && turrets.frame(dt, input, camera)) {
@@ -1053,6 +1062,8 @@
       if (vehicles.list.length) vehicles.pushOut(player);
       if (match.fun) mayhem.control(dt, input);
       if (match.sim) soldier.control(dt, input);
+      equipment.control(input);
+      squad.control(input);
       tactics.control(dt, input);
       if (!cheats.frame(dt, input)) player.update(dt, input, weapons.ads > 0.5, (current.cfg.moveSpeedFactor || 1) * slow * match.speedFactor * (match.sim ? soldier.pace : 1));
       // Sprungpads
@@ -1183,7 +1194,7 @@
     renderer.clear();
     renderer.render(scene, camera);
     if (!playing) renderMirror();
-    if (playing && !gunship.active && !missile.active && !turrets.mounted && !vehicles.mine && !match.unarmed && !artillery.active && !(match.dead > 0)) {
+    if (playing && !gunship.active && !missile.active && !turrets.mounted && !vehicles.mine && !match.unarmed && !artillery.active && !equipment.mine && !(match.dead > 0)) {
       prepareGlass();
       renderer.clearDepth();
       renderer.render(viewScene, viewCamera);

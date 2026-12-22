@@ -168,6 +168,7 @@
       const need = body.need;
       const weak = bot.hp < 45 || !!need;
       const shaken = bot.sup > 0.45;
+      if (bot.sup > 0.7) this.ctx.squad.radio(bot, 'TAKING FIRE'); else if (need) this.ctx.squad.radio(bot, 'I AM HIT');
 
       // Kamerad gefallen und gerade nicht unter Feuer: hin
       if (!target && !shaken && !weak && bot.goal && !bot.goal.aid && !bot.climbing && medic.near(bot.id, p.position, FPS.CONFIG.revive.help, true)) { bot.goal = bot.cover = null; }
@@ -193,7 +194,7 @@
       if (bot.goal && bot.goal.hurry !== undefined && (bot.goal.hurry -= dt) <= 0 && !bot.climbing) bot.goal = null;
       if (!bot.goal && !bots.busy && p.onGround) {
         bots.busy = true;
-        const goal = bots.choose(bot);
+        const goal = this.ctx.squad.goal(bot) || bots.choose(bot);
         if (this.go(bot, goal.at, goal)) bot.wait = goal.wait || 0;
         else if (++bot.stuck > 5) return bots.spawn(bot);
       }
@@ -228,7 +229,10 @@
       } else bot.treat = 0;
 
       // Nachladen
-      if (!(bot.reload > 0) && (bot.ammo <= 0 || (!target && bot.ammo < gun.magSize * 0.4))) bot.reload = gun.shells ? gun.reloadTime * (gun.magSize - Math.max(0, bot.ammo)) : bot.ammo > 0 ? gun.reloadTime : gun.reloadEmpty;
+      if (!(bot.reload > 0) && (bot.ammo <= 0 || (!target && bot.ammo < gun.magSize * 0.4))) {
+        bot.reload = gun.shells ? gun.reloadTime * (gun.magSize - Math.max(0, bot.ammo)) : bot.ammo > 0 ? gun.reloadTime : gun.reloadEmpty;
+        this.ctx.squad.radio(bot, gun.weight > 7 ? 'CHANGING BELT, COVER ME' : 'RELOADING');
+      }
 
       this.posture(bot, dt, low, dir);
       if (target) this.engage(bot, dt, gun, dir);

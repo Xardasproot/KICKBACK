@@ -487,7 +487,7 @@
         ['deaths', 'PUNCHING BAG', (v) => `${v} deaths`]
       ].filter(([key, , , min = 1]) => top(key)[key] >= min).map(([key, title, text]) => `★ ${title}: ${top(key).name} (${text(top(key)[key])})`);
       this.banner.textContent = `${this.winner} WINS`;
-      for (const [text, name] of [[this.lastBoard || '', ''], [awards.join('\n'), 'awards'], [this.progress, 'awards']]) {
+      for (const [text, name] of [[this.lastBoard || '', ''], [awards.join('\n'), 'awards'], ...(this.sim ? [[this.soldier.report, 'awards']] : []), [this.progress, 'awards']]) {
         const block = document.createElement('small');
         block.className = name;
         block.textContent = text;
@@ -715,6 +715,7 @@
 
     /** Eigener Kugeltreffer auf einen Mitspieler. damage und zone kommen nur aus der Kriegssimulation. */
     shoot(id, cfg, head, dir, damage, zone) {
+      if (zone) this.soldier.tour.hits++;
       if (zone) return this.send(id, damage, head, undefined, cfg.id, zone);
       const push = this.mode === 'bomb' || this.party.id === 'bounce' ? [dir.x * 9, 3, dir.z * 9].map(round) : undefined;
       this.send(id, cfg.damage * (head ? cfg.headMultiplier || 1 : 1), head, push, cfg.id);

@@ -32,6 +32,7 @@
     <div id="conquest" class="hidden"></div>
     <div id="deploy" class="hidden"></div>
     <canvas id="tacmap" class="hidden" width="220" height="220" aria-label="Map"></canvas>
+    <div id="fpv" class="hidden"><span></span></div>
     <div id="sim" class="hidden">
       <div id="sim-view"></div>
       <div id="sim-compass"><div id="sim-tape"></div></div>
@@ -229,7 +230,7 @@
     const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
     const FILES = [
       'config', 'milsim-config', 'body', 'util', 'audio', 'input', 'glass', 'figure', 'ragdoll', 'space', 'terrain', 'breakables', 'world', 'frontline', 'valley', 'maps', 'effects', 'viewmodels', 'scope-optic', 'shotgun', 'deagle', 'heavy-weapons', 'milsim-guns', 'milsim-arsenal', 'rail-cannon', 'supernova', 'ragnarok', 'attachments', 'explosion', 'singularity', 'orbital', 'gunship', 'missile', 'turret', 'projectiles', 'vehicles', 'conquest', 'tactics', 'medic', 'tacmap',
-      'camera-rig', 'player', 'weapons', 'targets', 'hud', 'net', 'party', 'fire', 'mayhem', 'career', 'weather', 'ballistics', 'soldier', 'match', 'gadgets', 'artillery', 'nav', 'bot-drivers', 'bot-tactics', 'bots', 'chat', 'cheats', 'menu', 'game'
+      'camera-rig', 'player', 'weapons', 'targets', 'hud', 'net', 'party', 'fire', 'mayhem', 'equipment', 'squad', 'career', 'weather', 'ballistics', 'soldier', 'match', 'gadgets', 'artillery', 'nav', 'bot-drivers', 'bot-tactics', 'bots', 'chat', 'cheats', 'menu', 'game'
     ];
     if (new URLSearchParams(location.search).has('debug')) FILES.splice(1, 0, 'selftest');
 

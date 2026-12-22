@@ -448,6 +448,9 @@ h1 span { color: #ff7a3d; }
 }
 
 /* ---------- Kriegssimulation (nur Modus REALISTIC, #hud.sim) ---------- */
+#fpv { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .16) 0 2px, transparent 2px 5px), radial-gradient(ellipse at center, transparent 45%, rgba(0, 0, 0, .75) 100%); }
+#fpv::after { content: '+'; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 34px; color: #b8ff9a; }
+#fpv span { position: absolute; left: 50%; bottom: 12%; transform: translateX(-50%); white-space: pre-line; text-align: center; color: #b8ff9a; font-size: 14px; letter-spacing: 1.5px; text-shadow: 0 1px 2px #000; }
 #sim { position: absolute; inset: 0; font-weight: 700; letter-spacing: 1.5px; text-shadow: 0 1px 2px #000; }
 #sim-view { position: absolute; inset: 0; opacity: 0; --open: 52%; background: radial-gradient(ellipse at center, transparent var(--open), rgba(8, 6, 5, .97) 100%); }
 #sim-compass { position: absolute; left: 50%; top: 10px; width: 360px; height: 30px; transform: translateX(-50%); overflow: hidden; opacity: .8;

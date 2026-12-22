@@ -265,7 +265,7 @@
       this.keysText.classList.toggle('hidden', on);
       this.simKeys.classList.toggle('hidden', !on);
       const key = FPS.keys.name;
-      this.simKeys.textContent = `${key('KeyC')} crouch · ${key('KeyZ')} prone · ${key('KeyQ')} / ${key('KeyE')} lean · ${key('ShiftLeft')} sprint, while aiming hold breath · ${key('KeyR')} reload, hold to check the magazine · ${key('KeyB')} fire mode · hold ${key('KeyH')} to bandage · ${key('KeyT')} report contact · ${key('KeyG')} grenade · ${key('KeyX')} smoke · ${key('KeyF')} machine gun, artillery, revive · 1 / 2 / wheel weapon · ${key('KeyM')} map · ${key('KeyN')} scoreboard. Supply crates refill magazines and bandages.`;
+      this.simKeys.textContent = `${key('KeyC')} crouch · ${key('KeyZ')} prone · ${key('KeyQ')} / ${key('KeyE')} lean · ${key('ShiftLeft')} sprint, while aiming hold breath · ${key('KeyR')} reload, hold to check the magazine · ${key('KeyB')} fire mode · hold ${key('KeyH')} to bandage · ${key('KeyT')} report contact · ${key('KeyG')} grenade · ${key('KeyX')} smoke · ${key('KeyF')} machine gun, artillery, revive · 1 / 2 / wheel weapon · 3 – 5 support calls · 6 claymore · 7 drone · ${key('KeyO')} squad orders · ${key('KeyM')} map · ${key('KeyN')} scoreboard. Supply crates refill magazines and bandages.`;
       const shown = this.selected && this.cards.some((c) => c.dataset.weapon === this.selected && c.classList.contains('sim') === on);
       if (this.selected && !shown) this.deselect();
       this.showParts(this.selected || (on ? this.side : 'deagle'));

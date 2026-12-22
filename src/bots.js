@@ -402,6 +402,7 @@
       if (match.teamOf(net.peer.id) === team && !(match.dead > 0) && near(player.position)) return;
       bot.nade = rand(6, 14);
       bot.frags--;
+      if (match.sim) this.ctx.squad.radio(bot, 'FRAG OUT');
       this.toss(bot, 'frag', foe.at);
     }
 

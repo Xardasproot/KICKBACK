@@ -172,6 +172,7 @@
         }
       }
       const reach = best ? best.distance : length;
+      if (b.by === 'me' && match.equipment?.others.size) match.equipment.shot(b.at, dir, reach);
       if (b.by && match.fun) {   // Hühner lassen sich abschießen. shortcut: nur die eigene Kopie; bei fremden Hühnern knallt es erst, wenn der Besitzer es meldet
         for (const p of this.ctx.projectiles().list) if (p.cfg.walk && p.by && passes(b.at, dir, reach, { x: p.at.x, y: p.at.y - 0.8, z: p.at.z }, 0.4)) p.fuse = 0;
       }

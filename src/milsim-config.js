@@ -14,6 +14,7 @@
     move: { speed: 3.1, jumpVelocity: 4.6, adsSpeedFactor: 0.5, move: { sprint: 5.4, crouchSpeed: 0.55, mantle: { time: 0.85, exitSpeed: 1 } } },
     // Modus MAYHEM: schnellere Beine, kurzer Tod, kräftiges Wegschleudern
     fun: { deathTime: 4, skip: 1.5, push: 0.7, move: { speed: 5.2, jumpVelocity: 6.6, adsSpeedFactor: 0.7, move: { sprint: 8.6, crouchSpeed: 0.6, mantle: { time: 0.4, exitSpeed: 3 } } } },
+    equipment: { claymores: 2, drone: { cost: 2, battery: 24, speed: 13, boost: 27 } },
     proneSpeed: 0.8,      // m/s im Liegen
     proneEye: 0.36,
     proneHeight: 0.6,

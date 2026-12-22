@@ -71,6 +71,7 @@
       this.box.classList.toggle('hidden', !on);
       this.ctx.hud.root.classList.toggle('sim', on);
       this.contacts = [];
+      this.tour = { shots: 0, hits: 0, wounds: 0, treated: 0, walked: 0 };
       this.reset();
       this.ctx.sound.deafen(0);
       this.ctx.rig.breathRate = 1;
@@ -149,6 +150,7 @@
         if (this.held >= this.treatTime) {
           body.hp = this.ctx.match.hp;
           body.treat(this.treating);
+          this.tour.treated++;
           this.ctx.match.hp = body.hp;
           this.say(this.treating === 'bandage' ? 'BLEEDING STOPPED' : 'WOUNDS TREATED');
           this.treating = null;
@@ -275,6 +277,7 @@
     shot(w, origin, start, aimed) {
       const { ballistics, net, rig } = this.ctx;
       const { cfg } = w;
+      this.tour.shots++;
       if (cfg.flame) {
         const at = aimed();
         this.ctx.fire.jet(start, at, cfg, 'me');
@@ -321,11 +324,20 @@
       this.ctx.sound.magOut();
     }
 
+    // ---------- Einsatzbericht ----------
+    /** Zeile für das Siegerbanner. */
+    get report() {
+      const r = this.tour;
+      const share = r.shots ? Math.round(r.hits / r.shots * 100) : 0;
+      return `AFTER-ACTION REPORT: ${r.shots} ROUNDS FIRED · ${r.hits} HITS (${share}%) · ${r.wounds} WOUNDS · ${r.treated} TREATED · ${(r.walked / 1000).toFixed(1)} km ON FOOT`;
+    }
+
     // ---------- Schaden ----------
     /** Treffer am eigenen Körper; liefert den Schaden, den match.js abzieht. */
     wound(d, zone, cause, from) {
       const { body } = this;
       const { rig, sound, match } = this.ctx;
+      this.tour.wounds++;
       const arm = body.armHurt, leg = body.legHurt;
       body.hp = match.hp;
       const taken = body.hit(zone ? d : d * (cause === 'fall' || cause === 'kick' ? 1 : FPS.CONFIG.realism.damage), zone, cause, from);
@@ -353,11 +365,11 @@
 
     /** Versorgungskiste: Taschen auffüllen. Liefert false, wenn nichts fehlt. */
     resupply() {
-      const { weapons, tactics, sound } = this.ctx;
+      const { weapons, tactics, sound, match } = this.ctx;
       const { body } = this;
       const guns = [weapons.weapons[this.ctx.side()], weapons.weapons[this.ctx.main()]];
       const full = guns.every((w) => spare(w) >= (w.cfg.shells ? w.cfg.mags : (w.cfg.mags - 1) * w.cfg.magSize));
-      if (full && body.bandages === CFG.heal.bandages && body.kits === CFG.heal.kits && tactics.frags === FPS.CONFIG.support.frags && tactics.smokes === FPS.CONFIG.support.smokes) return false;
+      if (full && body.bandages === CFG.heal.bandages && body.kits === CFG.heal.kits && tactics.frags === FPS.CONFIG.support.frags && tactics.smokes === FPS.CONFIG.support.smokes && match.equipment.claymores === CFG.equipment.claymores) return false;
       for (const w of guns) stock(w, false);
       body.supply();
       tactics.refill();
@@ -389,6 +401,7 @@
       this.rest -= dt;
       if (!this.sprinting && this.rest <= 0) this.stamina = Math.min(1, this.stamina + CFG.stamina.recover * dt * (player.speed < 0.6 ? 1.5 : 1) * (body.hp < 40 ? 0.6 : 1));
       this.sprinting = false;
+      if (alive && match.mode) this.tour.walked += Math.min(player.speed, 12) * dt;
       this.noteTime -= dt;
       this.magTime -= dt;
       this.stun = Math.max(0, this.stun - dt * 0.22);

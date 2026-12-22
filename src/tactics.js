@@ -50,6 +50,7 @@
     refill() {
       this.frags = CFG.frags;
       this.smokes = CFG.smokes;
+      if (this.ctx.match.equipment) this.ctx.match.equipment.refill();
     }
 
     /** Rufe, die es in diesem Modus gibt. */
@@ -200,9 +201,10 @@
 
     /** Text für die Anzeige links oben. */
     get text() {
+      const { match } = this.ctx;
       const name = FPS.keys.name;
       const line = (kind) => `${kind.name.padEnd(10)} ${this.placing === kind ? 'LMB CONFIRM' : this.points >= kind.cost ? `READY – ${kind.key.slice(5)}` : `${this.points} / ${kind.cost}`}`;
-      return `${this.calls.map(line).join('\n')}\nGRENADE    ${this.frags} – ${name('KeyG')}\nSMOKE      ${this.smokes} – ${name('KeyX')}${this.uav > 0 ? `\nRECON ON   ${Math.ceil(this.uav)}s` : ''}`;
+      return `${this.calls.map(line).join('\n')}\nGRENADE    ${this.frags} – ${name('KeyG')}\nSMOKE      ${this.smokes} – ${name('KeyX')}${this.uav > 0 ? `\nRECON ON   ${Math.ceil(this.uav)}s` : ''}${match.sim ? match.equipment.lines + match.squad.line : ''}`;
     }
 
     update(dt) {
