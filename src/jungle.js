@@ -148,7 +148,7 @@
   }
 
   FPS.MAPS.jungle = {
-    name: 'GREEN HELL', sim: true,
+    name: 'GREEN HELL', sim: true, step: 'soil',
     info: 'REALISTIC only: monsoon jungle, 180 × 180 m. A temple island in the river, villages, rice paddies and covered tunnels. Bushes hide you from everyone, bots included.',
     half: HALF, sky: 0x7f9180, fog: [14, 105], sides: true, weather: 'storm', low: 1.2, flood: 1.35,
     spawns: [[0, 84, 0, TOP], [0, -84, Math.PI, TOP], [34, 84, 0, TOP], [-34, -84, Math.PI, TOP], [-34, 84, 0, TOP], [34, -84, Math.PI, TOP]],

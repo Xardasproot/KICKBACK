@@ -51,7 +51,7 @@
       this.owner = b.by;   // die Kette zählt für den, der sie ausgelöst hat
       explosions.spawn(b.at, new THREE.Vector3(0, 1, 0), CFG);
       this.owner = null;
-      sound.explosion(b.at.distanceTo(camera.position));
+      sound.place(b.at, () => sound.explosion(b.at.distanceTo(camera.position)));
       mayhem.zap(b.at, CFG, CFG.damage, 'barrel', b.by);
       fire.add(b.at.clone().setY(b.at.y - 0.55), b.by || 'wild', CFG.burn);
     }

@@ -90,3 +90,5 @@ CONQUEST und BREAKTHROUGH sind eigene Modi und bleiben, wie sie sind. Alles Neue
 - [x] Krähen und Möwen fliegen bei Schüssen auf und verraten Stellungen
 - [x] Rollen, Trupp mit Befehlen und Funk, Claymores, FPV-Drohne, Nacht und Nebel als Regeln
 - [x] Todesbericht: Schütze, Körperstelle, Kaliber, Entfernung
+- [x] Geräusche kommen aus ihrer Richtung (Stereo), Schritte der anderen je nach Untergrund und Tempo
+- [x] MAYHEM: Glatteis, Platztausch, Erdbeben, Glasknochen, Eisstrahler, Staubsauger; wer still hockt, wird zur Kiste

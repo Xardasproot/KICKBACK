@@ -428,7 +428,7 @@
       for (let i = 0; i < 18; i++) debris.spawn(at, new THREE.Vector3(rand(-9, 9), rand(6, 18), rand(-9, 9)), rand(0.2, 0.55), i % 2 ? 0x33363a : TEAM[v.team], rand(2, 3.5));
       for (let i = 0; i < 14; i++) smoke.spawn(at, new THREE.Vector3(rand(-2, 2), rand(2, 7), rand(-2, 2)), { size: rand(0.9, 2), life: rand(2, 4), color: 0x2b2b2b, opacity: 0.75, rise: 1.5 });
       const d = at.distanceTo(camera.position);
-      sound.explosion(d);
+      sound.place(at, () => sound.explosion(d));
       rig.addShake(1.5 * Math.max(0, 1 - d / 50));
       if (this.mine && this.mine.v === v) {
         this.leave();

@@ -119,7 +119,7 @@
       if (kind === 'piano') sound.pianoCrash(distance);
       const air = FPS.sim && at.y - this.ctx.world.space.ground(at.x, at.y, at.z) > 0.8;
       explosions.spawn(at, new THREE.Vector3(0, 1, 0), air ? { ...cfg, air } : cfg);
-      sound.explosion(distance);
+      sound.place(at, () => sound.explosion(distance));
       rig.addShake((cfg.radius / 6) * Math.max(0, 1 - distance / 40));
     }
 

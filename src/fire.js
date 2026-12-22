@@ -48,7 +48,7 @@
         if (far < 90) for (let i = 0; i < 3; i++) this.ctx.smoke.spawn(start.clone().addScaledVector(dir, rand(0, 1)), dir.clone().multiplyScalar(rand(22, 34)).add(new THREE.Vector3(rand(-3, 3), rand(-3, 3), rand(-3, 3))), { size: rand(0.1, 0.24), life: rand(0.2, 0.5), color: 0xe8edf2, opacity: 0.4 });
         if (by === 'me') this.ctx.player.velocity.addScaledVector(dir, -2.6);
       } else if (far < 90) for (let i = 0; i < 2; i++) this.puff(start.clone().addScaledVector(dir, rand(0, 1.4)), dir.clone().multiplyScalar(rand(26, 38)).add(new THREE.Vector3(rand(-2.4, 2.4), rand(-1.6, 2.4), rand(-2.4, 2.4))), rand(0.25, 0.7), rand(0.35, 0.65));
-      if (by !== 'me') sound.flame(far);
+      if (by !== 'me') sound.place(start, () => sound.flame(far));
       let reach = range;
       while (reach > 2 && space.blocked(start, start.clone().addScaledVector(dir, reach))) reach -= 1.5;
 
@@ -84,7 +84,7 @@
       const { net, match, player, tracers, sound, camera, world } = this.ctx;
       const { range, angle, jumps, leap } = gun.flame;
       const me = net.peer.id, id = by === 'me' ? me : by.id || by;
-      if (by !== 'me') sound.zapGun(start.distanceTo(camera.position));
+      if (by !== 'me') sound.place(start, () => sound.zapGun(start.distanceTo(camera.position)));
       const chest = (p) => p.clone().setY(p.y + 1.1);
       let foes;
       if (typeof by === 'object') foes = this.ctx.bots().enemies(by).map((foe) => ({ at: chest(foe.at), foe }));

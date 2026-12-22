@@ -108,7 +108,7 @@
       const { sound, camera, tracers } = this.ctx;
       const distance = start.distanceTo(camera.position);
       if (!quiet) tracers.spawn(start, start.clone().addScaledVector(dir, 0.35), 0.09, 0.05, 0xffb347);
-      sound.gunshot(gun, distance, quiet);
+      sound.place(start, () => sound.gunshot(gun, distance, quiet));
       this.ctx.match.crows.noise(start, gun.loud * (quiet ? 0.35 : 1));
     }
 
@@ -208,7 +208,7 @@
       if (this.popped && b.age < 0.2 && performance.now() - this.popped < 50) return true;   // Minigun: nicht jede Kugel einzeln
       this.popped = performance.now();
       explosions.spawn(at, new THREE.Vector3(0, 1, 0), POP);
-      sound.explosion(at.distanceTo(camera.position) + 45);
+      sound.place(at, () => sound.explosion(at.distanceTo(camera.position) + 45));
       if (b.by === 'me') match.blast(at, POP, 32, b.gun.id);
       else if (b.by) this.ctx.bots().blast(b.by, at, POP, 32, b.gun.id);
       return true;
@@ -267,7 +267,7 @@
         b.v.addScaledVector(new THREE.Vector3(rand(-1, 1), rand(0, 1), rand(-1, 1)), b.v.length() * 0.08);
         b.at.addScaledVector(normal, 0.02);
         b.wall = 0;
-        if (near) sound.ricochet(hit.point.distanceTo(camera.position));
+        if (near) sound.place(hit.point, () => sound.ricochet(hit.point.distanceTo(camera.position)));
         return { length: 4 };
       }
       return null;

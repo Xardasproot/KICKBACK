@@ -72,7 +72,7 @@
         const seen = d < SIGHT && (facing < 1.15 || d < 5 || known) && this.bots.canSee(bot, foe);
         if (seen) {
           const mover = foe.me ? this.ctx.player : foe.bot.player;
-          n += step / noticeTime(d, this.bots.level.react, { height: foe.height, moving: mover.speed > 2, fired: match.since - (this.fired.get(foe.id) ?? -99) < 2, aside: facing > 0.6 }) / (1 + (d > 12 ? match.night.dark * 2.5 : 0)) / (foe.me ? FPS.milsim.role.quiet : 1);
+          n += step / noticeTime(d, this.bots.level.react, { height: foe.height, moving: mover.speed > 2, fired: match.since - (this.fired.get(foe.id) ?? -99) < 2, aside: facing > 0.6 }) / (1 + (d > 12 ? match.night.dark * 2.5 : 0)) / (foe.me ? FPS.milsim.role.quiet : 1) / (match.senses.boxed(foe.id) ? 6 : 1);
         } else n -= step * 0.25;
         bot.notice.set(foe.id, clamp(n, 0, 1.4));
         if (seen && n >= 1 && d < least) { best = foe; least = d; }

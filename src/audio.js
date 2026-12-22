@@ -200,7 +200,13 @@
       node.gain.setValueAtTime(0.0001, t);
       node.gain.exponentialRampToValueAtTime(gain, t + attack);
       node.gain.exponentialRampToValueAtTime(0.0001, t + duration);
-      node.connect(drive ? this.distortion : this.master);
+      const out = drive ? this.distortion : this.master;
+      if (this.side) {   // nur in place(): Richtung des Geräuschs
+        const pan = ctx.createStereoPanner();
+        pan.pan.value = this.side;
+        node.connect(pan);
+        pan.connect(out);
+      } else node.connect(out);
       for (const [amount, target] of [[wet, this.reverb], [long, this.hall]]) {
         if (amount <= 0) continue;
         const send = ctx.createGain();
@@ -209,6 +215,17 @@
         send.connect(target);
       }
       return { node, t };
+    }
+
+    /** Geräusch an einem Ort: in der Kriegssimulation hört man, ob es links oder rechts ist (ear = Kamera). */
+    place(at, play) {
+      if (FPS.sim && this.ear) {
+        const { position: p, matrixWorld: { elements: m } } = this.ear;
+        const x = at.x - p.x, z = at.z - p.z, d = Math.hypot(x, z);
+        this.side = d < 0.5 ? 0 : (x * m[0] + z * m[2]) / d * 0.85 * Math.min(1, d / 4);
+      }
+      play();
+      this.side = 0;
     }
 
     noise({ duration, gain, type = 'lowpass', from, to = from, delay = 0, ...routing }) {
@@ -800,6 +817,16 @@
 
     jump() { this.noise({ duration: 0.12, gain: 0.16, from: 700, to: 1500 }); }
     land() { this.noise({ duration: 0.13, gain: 0.3, from: 420, to: 130 }); }
+    /** Fremder Stiefel in der Kriegssimulation. near 0–1, kind: Untergrund. */
+    boot(near, kind) {
+      const g = 0.32 * near;
+      if (g < 0.01) return;
+      if (kind === 'metal') { this.tone({ wave: 'triangle', from: 310, to: 170, duration: 0.09, gain: 0.5 * g, wet: 0.3 }); this.noise({ duration: 0.05, gain: g, type: 'bandpass', from: 2200, to: 1100 }); }
+      else if (kind === 'wood') { this.tone({ from: 170, to: 80, duration: 0.09, gain: 1.4 * g }); this.noise({ duration: 0.05, gain: 0.5 * g, from: 900, to: 300 }); }
+      else if (kind === 'snow') this.noise({ duration: 0.16, gain: 0.9 * g, type: 'bandpass', from: 2600, to: 1300, attack: 0.03 });
+      else if (kind === 'stone') { this.noise({ duration: 0.05, gain: 1.2 * g, type: 'bandpass', from: 1500, to: 500, wet: 0.35 }); this.tone({ from: 130, to: 60, duration: 0.07, gain: g }); }
+      else this.noise({ duration: 0.11, gain: 1.4 * g, from: 750, to: 180 });
+    }
     step() { this.noise({ duration: 0.07, gain: 0.09, from: 600, to: 200 }); }
     select() { this.click(1800, 0, 0.25); this.click(1100, 0.08, 0.3); }
   }

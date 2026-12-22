@@ -126,7 +126,7 @@
   }
 
   FPS.MAPS.rig = {
-    name: 'BLACK GOLD', sim: true,
+    name: 'BLACK GOLD', sim: true, step: 'metal',
     info: 'REALISTIC only: an oil rig in a storm. Tight decks, stairs, a lower deck and fuel drums that go up in chains. Whoever goes overboard is gone.',
     half: HALF, sky: 0x6f7f88, fog: [30, 170], sides: true, weather: 'storm', deck: DECK, sea: -0.4,
     spawns: [[0, 56, 0, DECK], [0, -56, Math.PI, DECK], [-8, 56, 0, DECK], [8, -56, Math.PI, DECK], [8, 56, 0, DECK], [-8, -56, Math.PI, DECK], [-8, 49, 0, DECK], [8, -49, Math.PI, DECK]],

@@ -209,7 +209,7 @@
       const point = at.clone().setY(at.y + 0.7);
       explosions.spawn(at, new THREE.Vector3(0, 1, 0), CFG);
       const distance = at.distanceTo(camera.position);
-      sound.explosion(distance);
+      sound.place(at, () => sound.explosion(distance));
       rig.addShake(1.3 * Math.max(0, 1 - distance / 45));
       // Wer hinter einer Wand oder im Nachbargraben steht, ist sicher
       if (by === 'me') match.blast(point, CFG, CFG.damage, 'arty', (body) => this.covered(point, body));

@@ -771,6 +771,8 @@
     give: (id) => { weapons.select(id); if (playing) hud.setWeapon(weapons.current.cfg); }
   });
   match.undead = new FPS.Undead({ match, player, bots: () => bots, camera, sound, explosions, mayhem });
+  sound.ear = camera;
+  match.senses = new FPS.Senses({ world, net, match, player, get soldier() { return soldier; }, sound, camera });
   match.crows = new FPS.Crows({ scene, world, net, match, player, bots: () => bots, sound, camera });
   match.hazards = new FPS.Hazards({ world, net, match, player, bots: () => bots, explosions, fire, mayhem, sound, camera });
   const soldier = match.soldier = weapons.soldier = new FPS.Soldier({
@@ -1049,6 +1051,7 @@
       match.convoy.update(dt);
       match.hazards.update(dt);
       match.crows.update(dt);
+      match.senses.update(dt);
       match.range.update(dt);
       fire.update(dt);
       mayhem.update(dt);

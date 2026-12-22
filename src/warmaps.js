@@ -398,7 +398,7 @@
 
   Object.assign(FPS.MAPS, {
     city: {
-      name: 'DEAD CITY', sim: true,
+      name: 'DEAD CITY', sim: true, step: 'stone',
       info: 'REALISTIC only: house-to-house fighting on 160 × 160 m. 24 buildings you can enter, stairs up to four floors, windows, rubble and burning streets.',
       half: 80, sky: 0x8f8a84, fog: [25, 150], sides: true, weather: 'ash',
       spawns: [[0, 74, 0], [0, -74, Math.PI], [38, 72, 0], [-38, -72, Math.PI], [-42, 72, 0], [42, -72, Math.PI]],
@@ -418,7 +418,7 @@
       build: beach, targets: {}
     },
     whiteout: {
-      name: 'WHITEOUT', sim: true, old: true,
+      name: 'WHITEOUT', sim: true, step: 'snow', old: true,
       info: 'REALISTIC only: winter night at a frozen river. Flares light up the forest every now and then – L switches your night vision. 180 × 180 m.',
       half: 90, sky: 0x46566e, fog: [18, 120], sides: true, weather: 'snow', low: 1.2, night: 0.72, flood: 1.35,
       spawns: [[0, 84, 0, 1.6], [0, -84, Math.PI, 1.6], [34, 84, 0, 1.6], [-34, -84, Math.PI, 1.6], [-34, 84, 0, 1.6], [34, -84, Math.PI, 1.6]],
