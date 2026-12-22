@@ -119,10 +119,20 @@
         const [sx, sz] = spot(4.1, -5.4);
         for (let i = 0; i < 6; i++) k.prop(new THREE.CylinderGeometry(0.09, 0.09, 0.6, 7), SHELL, sx + (g(i) - 0.5) * 0.4, p.y + 1.2, sz + (Math.floor(i / 2) - 1) * 0.6);
         box(-4.2, -6, p.y, 0.8, 1.2, 0.8, WOOD);
+        // Einrichtung ohne Kollision: Sandsäcke, leere Hülsen, Schussweitentafel, Feldtelefon
+        const show = { collide: false, solid: false }, SACK = [0x9a8f72, 0x8c8166, 0xa69b7e];
+        for (const e of [-1, 1]) for (let i = 0; i < 5; i++) box(e * (4.15 - (i > 2 ? 0.35 : 0)) - e * (i % 3) * 0.62, -0.42, p.y + (i > 2 ? 0.26 : 0), 0.6, 0.25, 0.36, SACK[(i + (e > 0)) % 3], show);
+        for (const e of [-1, 1]) box(e * 3.95, 0.1, p.y + low, 0.62, 0.24, 0.42, SACK[e > 0 ? 0 : 2], show);
+        for (let i = 0; i < 14; i++) box(-3.7 + spill(i) * 2.2 + (i % 2) * 5, -1.8 - spill(i + 40) * 1.7, p.y, 0.05, 0.05, 0.16, SHELL, show);
+        box(0, -0.08, p.y + low + 0.32, 0.62, 0.5, 0.03, 0xd9cfae, show);
+        for (const [u, h, c] of [[0, 0.62, 0x4d5a3c], [-0.12, 0.54, 0x7a3a2c], [0.1, 0.46, 0x4d5a3c], [0, 0.38, 0x2a2622]]) box(u, -0.1, p.y + low + h, 0.34, 0.04, 0.03, c, show);
+        box(-4.2, -6, p.y + 1.2, 0.34, 0.2, 0.26, OLIVE, show);
+        box(-4.2, -6, p.y + 1.4, 0.3, 0.06, 0.08, 0x15181f, show);
       }
     }
   }
   const g = (i) => i % 2;
+  const spill = (i) => { const v = Math.sin(i * 12.9898) * 43758.5453; return v - Math.floor(v); };
 
   /** Strecke ablaufen: f(x, z, dx, dz, Meter) alle step Meter. */
   function along(points, start, step, f) {
