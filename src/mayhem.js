@@ -21,7 +21,10 @@
     { id: 'speed', name: 'COFFEE RATION', time: 24 },
     { id: 'vamp', name: 'KILLS HEAL YOU', time: 28 },
     { id: 'bounce', name: 'RUBBER BULLETS', time: 24 },
-    { id: 'heads', name: 'INFLATED EGOS', time: 24 }
+    { id: 'heads', name: 'INFLATED EGOS', time: 24 },
+    { id: 'train', name: 'GHOST TRAIN – GET OFF THE TRACKS', time: 28 },
+    { id: 'twister', name: 'COW TORNADO', time: 28 },
+    { id: 'ufo', name: 'ALIENS ARE TAKING SAMPLES', time: 27 }
   ];
   const COW = { radius: 6, launchSpeed: 22, launchLift: 14, shockwaveTime: 0.45, debris: 50 };
   const NUKE_AT = 12;         // Sekunden vom Alarm bis zum Einschlag
@@ -55,6 +58,43 @@
     return cow;
   }
 
+  const GHOST = new THREE.MeshBasicMaterial({ color: 0x8ff0d0, transparent: true, opacity: 0.35, depthWrite: false });
+  const WIND = new THREE.MeshBasicMaterial({ color: 0x5a5446, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide });
+  const TRAIN = { gap: 7, wagon: 8.6, count: 6, wide: 1.9 };   // alle gap Sekunden eine Durchfahrt
+  const TWISTER = { reach: 24, core: 5, top: 24 };
+  const UFO = { gap: 5.2, lift: 3.4, radius: 4.5, height: 26 };
+
+  /** Lok oder Waggon, Fahrtrichtung -z, Schienenhöhe 0. */
+  function wagonMesh(loco) {
+    const g = new THREE.Group();
+    const add = (geometry, material, x, y, z, rx = 0, rz = 0) => { const m = new THREE.Mesh(geometry, material); m.position.set(x, y, z); m.rotation.set(rx, 0, rz); g.add(m); };
+    const box = (w, h, d, color, x, y, z) => add(new THREE.BoxGeometry(w, h, d), flat(color), x, y, z);
+    box(2.8, 0.4, 7.8, 0x1c2024, 0, 0.8, 0);
+    for (const x of [-1.2, 1.2]) for (let k = -1; k <= 1; k++) add(new THREE.CylinderGeometry(0.6, 0.6, 0.25, 10), flat(0x3a1f1f), x, 0.6, k * 2.4, 0, Math.PI / 2);
+    if (loco) {
+      add(new THREE.CylinderGeometry(1.15, 1.15, 5.2, 10), flat(0x23282e), 0, 2.2, -1.1, Math.PI / 2);
+      box(2.8, 2.8, 2.4, 0x5a1f1f, 0, 2.4, 2.6);
+      box(3.2, 0.3, 3, 0x1c2024, 0, 3.95, 2.6);
+      add(new THREE.CylinderGeometry(0.5, 0.3, 1.5, 8), flat(0x1c2024), 0, 3.9, -2.8);
+      add(new THREE.ConeGeometry(1.5, 1.4, 4), flat(0x5a1f1f), 0, 0.7, -4.2, -Math.PI / 2);
+      add(new THREE.IcosahedronGeometry(0.42, 1), GHOST, 0, 2.5, -3.8);
+    } else {
+      box(2.8, 2.5, 7.4, 0x3b4a48, 0, 2.25, 0);
+      for (let k = -1; k <= 1; k++) add(new THREE.BoxGeometry(2.9, 0.9, 1.3), GHOST, 0, 2.5, k * 2.3);
+    }
+    add(new THREE.BoxGeometry(3.6, 4.4, 8.6), GHOST, 0, 2.2, 0);   // Geisterschein
+    return g;
+  }
+  /** Lage im Zug: along = Meter hinter der Spitze, across = Meter neben dem Gleis. */
+  const onTrack = (x, z, head, angle) => {
+    const dx = x - head.x, dz = z - head.z;
+    return { along: Math.sin(angle) * dx + Math.cos(angle) * dz, across: Math.cos(angle) * dx - Math.sin(angle) * dz };
+  };
+  {
+    const p = onTrack(0, 9, { x: 0, z: 4 }, 0), q = onTrack(5, 1, { x: 2, z: 1 }, Math.PI / 2);
+    console.assert(p.along === 5 && Math.abs(p.across) < 1e-9 && Math.abs(q.along - 3) < 1e-9 && Math.abs(q.across) < 1e-9, 'mayhem: track');
+  }
+
   class Mayhem {
     /** ctx: { scene, world, net, match, player, bots(), artillery, projectiles, fire, smoke, explosions, sound, hud, rig, camera, weapons, give(id) } */
     constructor(ctx) {
@@ -78,6 +118,8 @@
     stop() {
       for (const cow of this.cows) this.drop(cow);
       this.cows = [];
+      for (const g of this.props || []) this.drop({ mesh: g });
+      this.props = [];
       if (this.water) { this.water.removeFromParent(); this.water.geometry.dispose(); this.water = null; }
       if (this.ctx.hud) this.ctx.hud.root.classList.remove('disco');
       this.id = null;
@@ -100,6 +142,31 @@
       this.turn = this.random() * Math.PI * 2;
       if (id === 'nuke') ctx.sound.siren();
       if (id === 'disco') ctx.hud.root.classList.add('disco');
+      const prop = (g) => { ctx.scene.add(g); this.props.push(g); return g; };
+      if (id === 'train') {
+        this.runs = Array.from({ length: 4 }, () => [this.random() * Math.PI * 2, (this.random() - 0.5) * FPS.CONFIG.arena.half * 0.7]);
+        for (let i = 0; i < TRAIN.count; i++) prop(wagonMesh(!i)).visible = false;
+        this.run = -1;
+      }
+      if (id === 'twister') {
+        const g = prop(new THREE.Group());
+        for (let i = 0; i < 9; i++) {
+          const m = new THREE.Mesh(new THREE.CylinderGeometry(1.6 + i * i * 0.16, 1.2 + i * i * 0.13, 3.2, 9, 1, true), WIND);
+          m.position.y = i * 3 + 1.2;
+          g.add(m);
+        }
+        for (let i = 0; i < 4; i++) g.add(cowMesh());
+      }
+      if (id === 'ufo') {
+        const g = prop(new THREE.Group());
+        const add = (geometry, material, y) => { const m = new THREE.Mesh(geometry, material); m.position.y = y; g.add(m); return m; };
+        add(new THREE.CylinderGeometry(2.4, 6.5, 1.1, 14), flat(0x9aa4ae), 0.5);
+        add(new THREE.CylinderGeometry(6.5, 3, 1, 14), flat(0x5d6670), -0.5);
+        add(new THREE.SphereGeometry(2.3, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), GHOST, 1);
+        for (let i = 0; i < 8; i++) add(new THREE.IcosahedronGeometry(0.35, 0), GHOST, -0.3).position.set(Math.sin(i * 0.785) * 5.4, -0.3, Math.cos(i * 0.785) * 5.4);
+        this.beam = add(new THREE.CylinderGeometry(1.4, UFO.radius, UFO.height, 12, 1, true), GHOST, -UFO.height / 2 - 0.8);
+        this.from = this.goal = null;
+      }
       if (id === 'flood') {
         const size = FPS.CONFIG.arena.half * 2;
         this.water = new THREE.Mesh(new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x4a6a70, transparent: true, opacity: 0.8, roughness: 0.25, metalness: 0.2 }));
@@ -109,14 +176,14 @@
     }
 
     /** Zufallspunkt auf der Map, jeder zweite in der Nähe eines Spielers; share = Anteil der halben Seitenlänge. */
-    spot(share) {
+    spot(share, spread = 40, chance = 0.5) {
       const h = FPS.CONFIG.arena.half * share;
-      if (this.random() < 0.5) {
+      if (this.random() < chance) {
         const { net, player, match } = this.ctx;
         const ids = [net.peer.id, ...net.remotes.keys()].sort();   // überall dieselbe Reihenfolge
         const id = ids[Math.floor(this.random() * ids.length)];
         const at = id === net.peer.id ? (match.dead > 0 ? match.deathAt : player.position) : net.remotes.get(id).group.position;
-        const dx = (this.random() - 0.5) * 40, dz = (this.random() - 0.5) * 40, half = FPS.CONFIG.arena.half - 2;
+        const dx = (this.random() - 0.5) * spread, dz = (this.random() - 0.5) * spread, half = FPS.CONFIG.arena.half - 2;
         if (at.y > -50) return this.ctx.artillery.surface(clamp(at.x + dx, -half, half), clamp(at.z + dz, -half, half));
       }
       return this.ctx.artillery.surface((this.random() * 2 - 1) * h, (this.random() * 2 - 1) * h);
@@ -136,6 +203,107 @@
       };
       if (!(match.dead > 0)) each(player.position, (d) => match.hurt(null, d, cause), player);
       if (net.session && net.session.local) for (const bot of this.ctx.bots().list) if (!(bot.dead > 0)) each(bot.player.position, (d) => this.ctx.bots().hurt(bot, null, d, cause), bot.player);
+    }
+
+    /** Alle, für die dieser Rechner zuständig ist: act(Player-Objekt, Schaden(d, Ursache)). */
+    bodies(act) {
+      const { net, match, player } = this.ctx;
+      if (!(match.dead > 0)) act(player, (d, cause) => match.hurt(null, d, cause));
+      if (net.session && net.session.local) for (const bot of this.ctx.bots().list) if (!(bot.dead > 0) && !bot.ride) act(bot.player, (d, cause) => this.ctx.bots().hurt(bot, null, d, cause));
+    }
+
+    /** Boden für alles, was über die Map fährt: Gelände oder die unterste Ebene, keine Dächer. */
+    level(x, z) {
+      const { space, terrain } = this.ctx.world;
+      return terrain ? space.floor(x, z) : space.ground(x, 2.4, z);
+    }
+
+    train(t, dt) {
+      const { sound, camera, match, rig } = this.ctx;
+      const run = Math.floor(t / TRAIN.gap), length = TRAIN.wagon * TRAIN.count;
+      const reach = FPS.CONFIG.arena.half * 1.45 + length / 2, [angle, side] = this.runs[Math.min(run, 3)];
+      const sin = Math.sin(angle), cos = Math.cos(angle);
+      const at = (s) => ({ x: cos * side - sin * s, z: -sin * side - cos * s });   // Fahrt entlang (-sin, -cos)
+      const s = -reach + (t % TRAIN.gap) / TRAIN.gap * 2 * reach;
+      const head = at(s + TRAIN.wagon / 2);
+      if (run !== this.run) { this.run = run; sound.trainHorn(); }
+      this.props.forEach((g, i) => {
+        const { x, z } = at(s - i * TRAIN.wagon), y = this.level(x, z);
+        g.position.set(x, !g.visible ? y : g.position.y + (y - g.position.y) * Math.min(1, dt * 7), z);
+        g.rotation.y = angle;
+        g.visible = true;
+      });
+      const near = this.props[0].position.distanceTo(camera.position);
+      if (near < 45) rig.addShake(dt * 3 * (1 - near / 45));
+      if ((this.hiss = (this.hiss || 0) - dt) <= 0) { this.hiss = 0.16; sound.trainRoll(near); }
+      this.bodies((p, hurt) => {
+        const { along, across } = onTrack(p.position.x, p.position.z, head, angle);
+        if (along < -0.5 || along > length || Math.abs(across) > TRAIN.wide || Math.abs(p.position.y - this.props[Math.min(TRAIN.count - 1, Math.max(0, Math.floor(along / TRAIN.wagon)))].position.y) > 4) return;
+        match.knock([-sin * 34 + cos * Math.sign(across || 1) * 8, 13, -cos * 34 - sin * Math.sign(across || 1) * 8], p);
+        hurt(300, 'train');
+      });
+    }
+
+    twister(t, dt) {
+      const h = FPS.CONFIG.arena.half * 0.62, { sound, camera } = this.ctx;
+      const x = Math.sin(t * 0.23 + this.turn) * h, z = Math.sin(t * 0.17 + this.turn * 2) * h, y = this.level(x, z);
+      const g = this.props[0];
+      g.position.set(x, y, z);
+      g.scale.setScalar(Math.max(0.01, segment(t, 0, 2) * (1 - segment(t, 26, 28))));
+      g.children.forEach((m, i) => {
+        if (i < 9) { m.rotation.y -= dt * (9 - i * 0.6); m.position.x = Math.sin(t * 2 + i * 0.5) * i * 0.16; m.position.z = Math.cos(t * 1.7 + i * 0.5) * i * 0.16; return; }
+        const a = t * 2.4 + i * 1.57, r = 5 + (i - 9) * 1.5;
+        m.position.set(Math.cos(a) * r, 7 + (i - 9) * 4 + Math.sin(t * 2 + i) * 1.5, -Math.sin(a) * r);
+        m.rotation.set(t * 2 + i, a, t);
+      });
+      const near = g.position.distanceTo(camera.position);
+      if ((this.hiss = (this.hiss || 0) - dt) <= 0) { this.hiss = 0.35; sound.howl(near); }
+      if (g.scale.x < 0.9) return;
+      this.bodies((p, hurt) => {
+        const dx = x - p.position.x, dz = z - p.position.z, d = Math.hypot(dx, dz) || 0.01, up = p.position.y - y;
+        if (d > TWISTER.reach || up > TWISTER.top + 6) return;
+        const pull = 46 * (1 - d / TWISTER.reach) * dt, spin = pull * 0.9;
+        if (up > TWISTER.top) { p.knock.x -= dx / d * 26; p.knock.z -= dz / d * 26; return; }   // oben wird man ausgespuckt
+        if (d > TWISTER.core) {
+          p.knock.x += dx / d * pull + dz / d * spin;
+          p.knock.z += dz / d * pull - dx / d * spin;
+          return;
+        }
+        p.knock.set(dx * 3 + dz * 2.5, 0, dz * 3 - dx * 2.5);   // im Rüssel: im Kreis nach oben
+        p.velocity.y = Math.max(p.velocity.y, 13);
+        p.onGround = false;
+        p.launched = true;
+        p.airTime = 0;
+        if (Math.floor(t * 2) !== Math.floor((t - dt) * 2)) hurt(3, 'twister');
+      });
+    }
+
+    ufo(t, dt) {
+      const { sound, camera } = this.ctx;
+      const g = this.props[0], phase = t % UFO.gap;
+      if (!this.goal || this.next <= t) {
+        this.next += UFO.gap;
+        this.from = g.position.clone();
+        this.goal = this.spot(0.6, 4, 0.9);
+        this.goal.y += UFO.height;
+        if (t < 1) this.from.copy(this.goal).setY(this.goal.y + 60);
+        this.hum = false;
+      }
+      const f = segment(phase, 0, UFO.gap - UFO.lift);
+      g.position.lerpVectors(this.from, this.goal, f * f * (3 - 2 * f));
+      if (t > 25) g.position.y += (t - 25) ** 2 * 40;
+      g.rotation.y += dt * 2.5;
+      const on = f >= 1 && t < 25;
+      this.beam.visible = on;
+      if (!on) return;
+      if (!this.hum) { this.hum = true; sound.abduct(this.goal.distanceTo(camera.position)); }
+      this.bodies((p) => {
+        const dx = this.goal.x - p.position.x, dz = this.goal.z - p.position.z, d = Math.hypot(dx, dz);
+        if (d > UFO.radius || p.position.y > this.goal.y - 2) return;
+        p.velocity.set(dx * 1.5, 8.5, dz * 1.5);
+        p.onGround = false;
+        p.airTime = 0;
+      });
     }
 
     /** Atompilz: Blitz, Feuerball, Säule und Hut. */
@@ -231,6 +399,9 @@
           if (Math.abs(x) < h && Math.abs(z) < h && this.next < 24) this.ctx.artillery.drop(this.ctx.artillery.surface(x, z), 1.6, 'wild');
         });
       } else if (this.id === 'cows') this.rain(dt, every);
+      else if (this.id === 'train') this.train(t, dt);
+      else if (this.id === 'twister') this.twister(t, dt);
+      else if (this.id === 'ufo') this.ufo(t, dt);
       else if (this.id === 'nuke') this.countdown(t);
       else if (this.id === 'flood') {
         this.water.position.y = map().flood - 2.4 * (1 - segment(t, 0, 7)) - 2.4 * segment(t, 22, 26);
