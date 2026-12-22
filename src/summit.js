@@ -226,6 +226,66 @@
     });
   }
 
+  /** Seilbahn (cable) oder Lastenaufzug: Fahrkorb und Fahrplan für mountain.js. a und b: Boden des Korbs an den beiden Enden. */
+  function ride(w, { a, b, exitA, exitB, cable, ...plan }) {
+    const mesh = new THREE.Group(), v = (p) => new THREE.Vector3(...p);
+    const part = (sx, sy, sz, x, y, z, color, solid = true) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), FPS.util.flat(color));
+      m.position.set(x, y, z);
+      m.castShadow = true;
+      m.userData.roll = true;   // bewegt sich: Kugeln prüfen es einzeln
+      mesh.add(m);
+      if (solid) w.solids.push(m);
+    };
+    part(3, 0.16, 3, 0, -0.1, 0, STEEL);
+    if (cable) {
+      for (const e of [-1, 1]) { part(3, 0.95, 0.1, 0, 0.47, e * 1.45, OLIVE); part(0.1, 0.95, 3, e * 1.45, 0.47, 0, OLIVE); }
+      for (const e of [-1, 1]) for (const f of [-1, 1]) part(0.09, 1.5, 0.09, e * 1.42, 1.65, f * 1.42, DARK, false);
+      part(3.2, 0.12, 3.2, 0, 2.44, 0, OLIVE);
+      part(0.14, 1.3, 0.14, 0, 3.1, 0, DARK, false);
+      part(0.3, 0.3, 1, 0, 3.75, 0, DARK, false);
+    } else for (const e of [-1, 1]) { part(0.08, 0.9, 3, e * 1.45, 0.45, 0, 0xc9a227, false); part(0.1, 2.6, 0.1, e * 1.45, 1.3, 0, STEEL, false); }
+    w.root.add(mesh);
+    w.rides.push({ mesh, a: v(a), b: v(b), at: v(a), exitA: v(exitA), exitB: v(exitB), s: 0, sag: cable ? 2.4 : 0, room: 0.95, ...plan });
+  }
+
+  const CABLE = [-24, 192, -14, 27];   // Talstation, Gipfelstation
+
+  /** Zwei Kabinen im Gegenverkehr vom Tal auf den Gipfel, dazu Stationen, Stützen und Seile. */
+  function cableway(w, k, s, ground) {
+    const A = [CABLE[0] * s, CABLE[1] * s], B = [CABLE[2] * s, CABLE[3] * s], long = Math.hypot(B[0] - A[0], B[1] - A[1]);
+    const dx = (B[0] - A[0]) / long, dz = (B[1] - A[1]) / long, ya = ground(...A) + 0.35, yb = ground(...B) + 0.35;
+    const turn = Math.atan2(dx, dz);
+    const beam = (x, y, z, sx, sy, sz, color) => k.prop(k.B(sx, sy, sz), color, x, y, z, [0, turn, 0], true);
+    for (const e of [-1, 1]) {
+      const ox = dz * 2.3 * e, oz = -dx * 2.3 * e;
+      const a = [A[0] + ox, ya, A[1] + oz], b = [B[0] + ox, yb, B[1] + oz];
+      // Seil in kurzen Stücken entlang des Durchhangs
+      const at = (t) => new THREE.Vector3(...a).lerp(new THREE.Vector3(...b), t).setY(ya + (yb - ya) * t - 2.4 * 4 * t * (1 - t) + 3.9);
+      for (let i = 0; i < 24; i++) {
+        const p = at(i / 24), q = at((i + 1) / 24), rope = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, p.distanceTo(q), 5).rotateX(Math.PI / 2), FPS.util.flat(DARK));
+        rope.position.copy(p).lerp(q, 0.5);
+        rope.lookAt(q);
+        w.root.add(rope);
+      }
+      ride(w, { cable: true, a, b, exitA: [a[0] - dx * 3, ground(a[0] - dx * 3, a[2] - dz * 3), a[2] - dz * 3], exitB: [b[0] + dx * 3, ground(b[0] + dx * 3, b[2] + dz * 3), b[2] + dz * 3],
+        wait: 8, travel: 20, phase: e > 0 ? 0 : 0.5, name: 'CABLE CAR', ends: ['THE VALLEY', 'THE SUMMIT'] });
+    }
+    for (const [[x, z], y, back] of [[A, ya, -1], [B, yb, 1]]) {   // Stationen: Tor aus Stahl hinter den Kabinen
+      const px = x + dx * back * 1.9, pz = z + dz * back * 1.9;
+      for (const e of [-1, 0, 1]) beam(px + dz * 4.3 * e, y + 1.9, pz - dx * 4.3 * e, 0.35, 5.2, 0.35, STEEL);
+      beam(px, y + 4.4, pz, 9.2, 0.45, 0.6, DARK);
+      beam(px + dz * 2.15, y + 4.9, pz - dx * 2.15, 1.2, 0.7, 1.4, 0xc9a227); beam(px - dz * 2.15, y + 4.9, pz + dx * 2.15, 1.2, 0.7, 1.4, 0xc9a227);
+      for (const e of [-1, 0, 1]) w.colliders.push(new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(px + dz * 4.3 * e, y + 1.9, pz - dx * 4.3 * e), new THREE.Vector3(0.4, 5.2, 0.4)));
+    }
+    for (const t of [0.36, 0.7]) {   // Stützen
+      const x = A[0] + (B[0] - A[0]) * t, z = A[1] + (B[1] - A[1]) * t, foot = ground(x, z) - 1, top = ya + (yb - ya) * t - 2.4 * 4 * t * (1 - t) + 3.8;
+      beam(x, (foot + top) / 2, z, 0.7, top - foot, 0.7, STEEL);
+      beam(x, top, z, 5.6, 0.35, 0.5, DARK);
+      w.colliders.push(new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(x, (foot + top) / 2, z), new THREE.Vector3(0.75, top - foot, 0.75)));
+    }
+  }
+
   function build(w) {
     const T = w.terrain = new FPS.Terrain(EDGE, CELL, shape);
     w.caves.push(...CAVES);
@@ -268,6 +328,12 @@
       for (const x of [-22, -10, 10, 20]) { const z = x < 0 ? 24.4 : 23.8; post(x * s, z * s, ground(x * s, z * s), yaw + Math.PI, 2); }
       k.wire(-24 * s, -8 * s, 29 * s); k.wire(8 * s, 22 * s, 28 * s);
       w.crate(8 * s, 14 * s, 1.1, TOP - 0.05); w.crate(-20 * s, 12 * s, 1.1, TOP - 0.05);
+
+      cableway(w, k, s, ground);
+      // Lastenaufzug in der Halle: vom Boden auf den Balkon
+      ride(w, { a: [16.3 * s, 0.1, 8.2 * s], b: [16.3 * s, G1, 8.2 * s], exitA: [16.3 * s, 0, 5.6 * s], exitB: [16.3 * s, G1, 11.6 * s], wait: 6, travel: 6, phase: s > 0 ? 0 : 0.5, name: 'LIFT', ends: ['THE HALL', 'THE GALLERY'] });
+      for (const e of [-1, 1]) w.box((16.3 + e * 1.75) * s, 0, 8.2 * s, 0.22, 16, 0.22, DARK);
+      w.box(16.3 * s, 15.8, 8.2 * s, 4, 0.4, 0.5, DARK);
 
       // ---------- Pässe: jede Seite hat an beiden eine Stellung ----------
       for (const e of [1, -1]) {
@@ -326,6 +392,7 @@
     const near = (x, z, r) => [1, -1].some((s) =>
       PADS.some(([px, pz, pr]) => Math.hypot(x - px * s, z - pz * s) < pr + r)
       || [...GATES, ...PORTS].some((p) => { const a = x * s - p.x, b = z * s - p.z, v = a * p.dx + b * p.dz, u = Math.abs(a * p.dz - b * p.dx); return v > -6 && v < 34 && u < p.half + 4 + r + v * 0.5; })
+      || gap(x * s, z * s, ...CABLE)[0] < 5 + r
       || DITCHES.some((d) => gap(x * s, z * s, ...d)[0] < 5 + r))
       || w.slides.some(({ path: p }) => p.slice(1).some((q, i) => gap(x, z, ...p[i], ...q)[0] < 9));
     const busy = (x, z, r) => w.colliders.some((b) => x > b.min.x - r && x < b.max.x + r && z > b.min.z - r && z < b.max.z + r && b.max.y > ground(x, z) + 0.2);
@@ -352,7 +419,7 @@
   FPS.MAPS.summit = {
     name: 'COLD SUMMIT', sim: true, step: 'snow', old: true,
     info: 'The biggest map: 640 × 640 m of jagged mountains with a fortress inside. Winding tunnels on four levels, casemates with guns and machine guns that fire out of the rock, batteries, two passes and a summit bunker. A shell on a steep slope starts an avalanche.',
-    half: HALF, sky: 0xb4c3d1, fog: [90, 470], sides: true, weather: 'snow', roof: 230, not: ['convoy'], front: 105,
+    half: HALF, sky: 0xb4c3d1, fog: [90, 470], sides: true, weather: 'snow', roof: 230, not: ['convoy'], front: 105, blizzard: true,
     spawns: [[0, 146, 0], [0, -146, Math.PI], [-20, 148, 0], [20, -148, Math.PI], [22, 150, 0], [-22, -150, Math.PI], [-10, 156, 0], [10, -156, Math.PI], [12, 158, 0], [-12, -158, Math.PI], [40, 162, 0], [-40, -162, Math.PI]],
     zone: [0, 0, TOP, 8], stand: [0, 128, 0],
     flags: FLAGS,

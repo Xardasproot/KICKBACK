@@ -48,6 +48,23 @@
       }
       this.shower.setTargetAtTime(level * 0.035, this.ctx.currentTime, 0.4);
     }
+    /** Wind am Berg, bis zum Schneesturm. */
+    wind(level) {
+      if (!this.ctx || (!level && !this.gale)) return;
+      if (!this.gale) {
+        const source = this.ctx.createBufferSource(), filter = this.ctx.createBiquadFilter(), gain = this.ctx.createGain(), slow = this.ctx.createOscillator(), depth = this.ctx.createGain();
+        source.buffer = this.noiseBuffer;
+        source.loop = true;
+        filter.type = 'bandpass'; filter.frequency.value = 480; filter.Q.value = 1.6;
+        slow.frequency.value = 0.13; depth.gain.value = 190;   // Böen
+        slow.connect(depth); depth.connect(filter.frequency);
+        gain.gain.value = 0;
+        source.connect(filter); filter.connect(gain); gain.connect(this.master);
+        source.start(); slow.start();
+        this.gale = gain.gain;
+      }
+      this.gale.setTargetAtTime(level * 0.16, this.ctx.currentTime, 0.6);
+    }
     /** Geschützdonner hinter dem Horizont. */
     rumble(delay) {
       this.noise({ duration: 2.4, gain: 0.16, from: 170, to: 40, delay, attack: 0.05, long: 0.9 });

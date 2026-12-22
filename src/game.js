@@ -89,6 +89,7 @@
     if (!cfg.soft) world.breakables.blast(at, cfg.radius);
     if (match.sim) { soldier.blast(at, cfg.radius); match.hazards.near(at, cfg.radius); match.crows.noise(at, 1.6); }
     match.toys.near(at, cfg.radius);
+    mountain.blast(at, cfg.radius);
   } });
   // Zerbrochene Wände und Bäume: Trümmer und Staub in der Farbe des Teils
   world.breakables.onBreak = (item, from) => {
@@ -490,6 +491,7 @@
     turrets.reset();
     artillery.load();
     avalanche.load();
+    mountain.load();
     vehicles.load();
     match.toys.load();
     tacmap.half = undefined;   // Karte neu malen
@@ -797,7 +799,7 @@
   });
   const medic = match.medic = new FPS.Medic({ scene, net, match, player, vehicles, ragdolls, conquest, hud, sound, camera, space: () => world.space });
   const tacmap = new FPS.TacMap({ world, net, match, player, vehicles, tactics, medic, conquest, camera });
-  const weather = new FPS.Weather({ scene, world, camera, sound });
+  const weather = new FPS.Weather({ scene, world, camera, sound, match });
   const bots = new FPS.Bots({ world, net, match, player, turrets, artillery, projectiles, vehicles, conquest, tactics, medic, sound, camera });
 
   // Kriegssimulation: eigene Wunden, Ausdauer und Anzeige, fliegende Kugeln (nur Modus REALISTIC)
@@ -838,6 +840,7 @@
   sound.ear = camera;
   match.senses = new FPS.Senses({ world, net, match, player, get soldier() { return soldier; }, sound, camera });
   const avalanche = new FPS.Avalanche({ scene, world, player, match, artillery, mayhem, smoke, debris, sound, rig, camera });
+  const mountain = match.mountain = new FPS.Mountain({ world, net, match, player, smoke, sound, rig, camera });
   match.crows = new FPS.Crows({ scene, world, net, match, player, bots: () => bots, sound, camera });
   match.express = new FPS.Express({ world, match, net, player, bots: () => bots, smoke, sound, rig });
   match.hazards = new FPS.Hazards({ world, net, match, player, bots: () => bots, explosions, fire, mayhem, sound, camera });
@@ -1139,6 +1142,7 @@
       match.express.update(dt);
       match.crows.update(dt);
       avalanche.update(dt);
+      mountain.update(dt, playing);
       match.senses.update(dt);
       match.range.update(dt);
       fire.update(dt);
@@ -1212,6 +1216,7 @@
       swapWeapon();
       match.toys.control(input);
       medic.control(dt, input);
+      mountain.control(input);
       match.charge.control(dt, input);
       turrets.control(input);
       artillery.control(input);

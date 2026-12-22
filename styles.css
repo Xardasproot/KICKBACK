@@ -205,7 +205,7 @@ h1 span { color: #ff7a3d; }
 @keyframes screenIn { from { opacity: 0; transform: translateY(18px); } }
 @keyframes menuIn { from { opacity: 0; } }
 #match-banner:not(.hidden), #death:not(.hidden) { animation: menuIn .35s ease-out; }
-:is(#toy, #arty, #medic, #uplink, #charge, #reload, #wallrun):not(.hidden) { animation: menuIn .14s ease-out; }
+:is(#toy, #ride-hint, #arty, #medic, #uplink, #charge, #reload, #wallrun):not(.hidden) { animation: menuIn .14s ease-out; }
 :is(#match, #streak) b { transition: width .25s ease-out; }
 #pips i, #dash i::after { transition: background .15s; }
 .maps button, .gear-tabs button, .big, .link { transition: background .15s, color .15s, border-color .15s, transform .1s, box-shadow .1s, filter .15s; }
@@ -409,7 +409,7 @@ h1 span { color: #ff7a3d; }
 #hud.unarmed :is(#ammo, #reload, #charge, #streak) { display: none; }
 
 /* ---------- Artillerie und Modus REALISTIC ---------- */
-#arty, #toy { position: absolute; left: 50%; bottom: 110px; transform: translateX(-50%); font-size: 16px; font-weight: 700; letter-spacing: 3px; white-space: nowrap; }
+#arty, #toy, #ride-hint { position: absolute; left: 50%; bottom: 110px; transform: translateX(-50%); font-size: 16px; font-weight: 700; letter-spacing: 3px; white-space: nowrap; }
 #arty.danger { color: #ff5a3c; font-size: 20px; bottom: 30%; animation: chargeBlink .3s infinite alternate; }
 #hud.spotting #crosshair { display: none; }
 /* Zielansicht des Geschützes: runde Optik mit Fadenkreuz, darunter Ladebalken und Granatenvorrat */
@@ -489,7 +489,7 @@ h1 span { color: #ff7a3d; }
 }
 /* Große Bildschirme: Anzeige und Menü mitwachsen lassen. Marken, Fadenkreuz und Vollbild-Effekte rechnen in Pixeln und bleiben. */
 @media (min-height: 1250px) and (min-width: 2000px) {
-  :is(#match, #match-banner, #announce, #death, #bomb-alert, #power, #mg, #arty, #arty-sight span, #arty-sight i, #toy, #vehicle, #medic, #conquest, #deploy, #tacmap, #charge, #uplink, #wallrun, #move, #reload, #score, #ammo, #help), .panel, #chat { zoom: 1.4; }
+  :is(#match, #match-banner, #announce, #death, #bomb-alert, #power, #mg, #arty, #arty-sight span, #arty-sight i, #toy, #ride-hint, #vehicle, #medic, #conquest, #deploy, #tacmap, #charge, #uplink, #wallrun, #move, #reload, #score, #ammo, #help), .panel, #chat { zoom: 1.4; }
   #tacmap.full { zoom: 1; }   /* rechnet schon in Fensterhöhe */
 }
 

@@ -24,7 +24,8 @@
     load(map) {
       this.map = map;
       this.wear(false);
-      this.thick = false;   // world.load hat den Nebel der Map gerade neu gesetzt
+      this.thick = false;
+      this.clear = [this.ctx.scene.fog.near, this.ctx.scene.fog.far];   // world.load hat den Nebel der Map gerade neu gesetzt
       this.flare.visible = false;
       this.dim = map.night || 0;
     }
@@ -33,15 +34,15 @@
     get level() { return this.map ? this.map.night || (this.ctx.match.sim && (this.ctx.match.rules.includes('n') || this.ctx.match.undead.active) ? 0.86 : 0) : 0; }
     get active() { return !!this.level && !!this.ctx.match.sim; }
     /** Wie schlecht man sieht, für die Bots: 0 = Tag. */
-    get dark() { return (this.active ? this.level * (1 - glow(this.ctx.match.since)) : 0) + (this.thick ? 0.8 : 0); }
+    get dark() { return (this.active ? this.level * (1 - glow(this.ctx.match.since)) : 0) + (this.thick ? 0.8 : 0.6 * this.ctx.match.mountain.storm); }
 
     /** Regel „Thick fog“: Sicht nur rund 50 m; danach gilt wieder der Nebel der Map. */
     mist() {
       const { match, scene } = this.ctx;
-      const on = !!(match.sim && match.mode && match.rules.includes('f'));
-      if (on === !!this.thick) return;
-      this.thick = on;
-      if (on) { this.clear = [scene.fog.near, scene.fog.far]; [scene.fog.near, scene.fog.far] = [2, 52]; } else [scene.fog.near, scene.fog.far] = this.clear;
+      this.thick = !!(match.sim && match.mode && match.rules.includes('f'));
+      const { storm } = match.mountain;   // Schneesturm auf COLD SUMMIT: Sicht rund 85 m
+      const [near, far] = this.clear, goal = this.thick ? [2, 52] : [near + (4 - near) * storm, far + (85 - far) * Math.sqrt(storm)];
+      if (scene.fog.near !== goal[0] || scene.fog.far !== goal[1]) [scene.fog.near, scene.fog.far] = goal;
     }
 
     wear(on) {

@@ -23,6 +23,7 @@
       this.breakables = new FPS.Breakables(this);
       this.caves = [];      // Stollen unter dem Gelände: { x0, z0, x1, z1, y = Boden, top = Decke (Infinity: nach oben offen) }
       this.slides = [];     // Lawinenhänge (avalanche.js): { path: [[x, z], …], width }
+      this.rides = [];      // Seilbahnen und Aufzüge (mountain.js)
       this.lamps = [];      // Grubenlampen [x, y, z]: die nächsten leuchten wirklich (glow)
       this.terrain = null;  // Höhenfeld der Map (oder null = ebener Boden)
       this.space = new FPS.Space(this);
@@ -41,7 +42,7 @@
         this.scene.remove(this.root);
         this.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
       }
-      this.caves.length = this.lamps.length = this.slides.length = this.barrels.length = this.bushes.length = this.solids.length = this.colliders.length = this.clouds.length = this.pads.length = this.pits.length = this.gates.length = this.vents.length = this.posts.length = this.mgs.length = this.guns.length = this.vehicles.length = 0;
+      this.caves.length = this.rides.length = this.lamps.length = this.slides.length = this.barrels.length = this.bushes.length = this.solids.length = this.colliders.length = this.clouds.length = this.pads.length = this.pits.length = this.gates.length = this.vents.length = this.posts.length = this.mgs.length = this.guns.length = this.vehicles.length = 0;
       this.terrain = null;
       this.breakables.clear();
       this.space.dirty();
@@ -119,7 +120,7 @@
       this.bulbs.forEach((bulb, i) => {
         const [d, l] = near[i];
         bulb.position.set(...l);
-        bulb.intensity = 26 * Math.min(1, (edge - d) / 5) * Math.max(0, Math.min(1, (60 - d) / 20));
+        bulb.intensity = 26 * (this.flicker ?? 1) * Math.min(1, (edge - d) / 5) * Math.max(0, Math.min(1, (60 - d) / 20));
       });
     }
 

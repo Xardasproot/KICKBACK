@@ -9,7 +9,7 @@
   };
 
   class Weather {
-    /** ctx: { scene, world, camera, sound } */
+    /** ctx: { scene, world, camera, sound, match } */
     constructor(ctx) {
       this.ctx = ctx;
       this.drops = Array.from({ length: DROPS }, () => ({ x: 0, y: -1e3, z: 0, floor: 0 }));
@@ -36,7 +36,9 @@
       const { world, camera, sound } = this.ctx;
       const eye = camera.position;
       const a = this.rain.geometry.attributes.position;
-      const { speed, wind, lean, length } = this.kind;
+      const { length } = this.kind;
+      const storm = this.ctx.match.mountain.storm;   // Schneesturm: Flocken jagen waagerecht vorbei
+      const speed = this.kind.speed + storm * 3, wind = this.kind.wind + storm * 19, lean = this.kind.lean + storm * 0.5;
       this.drops.forEach((d, i) => {
         d.y -= speed * dt;
         d.x += dt * wind;
