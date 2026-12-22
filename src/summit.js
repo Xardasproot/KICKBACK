@@ -465,17 +465,17 @@
     const mirror = (f) => { f(1); f(-1); };
     const post = (x, z, y, yaw, side) => w.posts.push([x, z, y, yaw, side]);
 
+    const INK = [0xb9b4ab, 0xe9f0f5, 0xc3cdd6, 0x7b828b, 0x646a71, 0xa4aeb8, 0xf0f5f9, SNOW].map((c) => new THREE.Color(c));   // einmal umrechnen statt pro Dreieck
     for (const mesh of T.meshes((x, z, h, slope, color) => {
       const n = noise(x, z, 6, 15), m = noise(x, z, 22, 18);
-      const [d] = path(x, z);
-      if (d < 2.2 + n * 0.8 && slope < 0.8) color.set(0xb9b4ab);
+      if (slope < 0.8 && path(x, z)[0] < 2.2 + n * 0.8) color.copy(INK[0]);
       else if (slope > 1.3 + n * 0.3 - Math.max(0, h - 45) * 0.004) {   // blanker Fels: schräge Schichten; hoch oben liegt Schnee in Rinnen und auf den Graten
         const high = clamp((h - 34) / 60, 0, 1), vein = noise(x, z, 9, 41) + noise(x, z, 4, 42) * 0.5;
-        if (vein > 0.62 - high * 0.75 && slope < 2 + high * 2.2) color.set(vein > 0.8 - high * 0.6 ? 0xe9f0f5 : 0xc3cdd6);
-        else color.set(h > 50 ? 0x7b828b : 0x646a71).multiplyScalar((1 + m * 0.14) * (Math.sin(h * 0.62 + x * 0.05 + m * 2.4) > 0.35 ? 0.82 : 1.04));
+        if (vein > 0.62 - high * 0.75 && slope < 2 + high * 2.2) color.copy(vein > 0.8 - high * 0.6 ? INK[1] : INK[2]);
+        else color.copy(h > 50 ? INK[3] : INK[4]).multiplyScalar((1 + m * 0.14) * (Math.sin(h * 0.62 + x * 0.05 + m * 2.4) > 0.35 ? 0.82 : 1.04));
       }
-      else if (slope > 0.95 + m * 0.15) color.set(0xa4aeb8);
-      else color.set(n > 0.2 ? 0xf0f5f9 : SNOW);
+      else if (slope > 0.95 + m * 0.15) color.copy(INK[5]);
+      else color.copy(n > 0.2 ? INK[6] : INK[7]);
       color.multiplyScalar(1 + noise(x, z, 2.6, 16) * 0.05);
     })) {
       w.root.add(mesh);

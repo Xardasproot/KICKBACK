@@ -8,6 +8,7 @@
 
   // Das Menü trennt zwei Spiele: Movement-Shooter und Krieg (alle Modi mit real). Jede Map gehört zu einem davon.
   const isWar = (mode) => !!FPS.MODES[mode].real;
+  const STARS = ['frontline', 'summit'];   // Hauptmaps der Kriegssimulation; die letzte steht in der Liste ganz oben
   const isWarMap = (id) => !!FPS.MAPS[id].sim || id === 'frontline' || id === 'valley';
   /** Passt diese Map zu diesem Modus? only: eigener Modus (Schießplatz), not: dafür ist kein Platz (Zug). */
   const fits = (mode, id) => {
@@ -97,12 +98,12 @@
       this.mapInfo = document.getElementById('map-info');
       this.lobbyMapInfo = document.getElementById('lobby-map-info');
       // Kriegsmaps gibt es nur in der Lobby
-      this.mapButtons = ['maps', 'lobby-maps'].flatMap((box) => Object.entries(FPS.MAPS).sort(([a], [b]) => (b === 'frontline') - (a === 'frontline')).filter(([id]) => !isWarMap(id) || box === 'lobby-maps').map(([id, map]) => {
+      this.mapButtons = ['maps', 'lobby-maps'].flatMap((box) => Object.entries(FPS.MAPS).sort(([a], [b]) => STARS.indexOf(b) - STARS.indexOf(a)).filter(([id]) => !isWarMap(id) || box === 'lobby-maps').map(([id, map]) => {
         const button = document.createElement('button');
         button.type = 'button';
         button.setAttribute('role', 'radio');
         button.dataset.map = id;
-        button.textContent = id === 'frontline' ? `★ ${map.name} ★` : map.name;
+        button.textContent = STARS.includes(id) ? `★ ${map.name} ★` : map.name;
         button.addEventListener('click', () => this.pickMap(id));
         document.getElementById(box).appendChild(button);
         return button;

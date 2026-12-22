@@ -56,26 +56,28 @@
 
   /** Viele Meshes zu einer Geometrie zusammenfassen (ein Zeichenaufruf). matrixOf: Lage jedes Meshes. */
   const merge = (meshes, matrixOf) => {
-    const position = [], normal = [], index = [];
+    let corners = 0, corner = 0, base = 0, at = 0;
+    for (const { geometry: g } of meshes) { corners += g.attributes.position.count; corner += (g.index || g.attributes.position).count; }
+    const position = new Float32Array(corners * 3), normal = new Float32Array(corners * 3), index = new Uint32Array(corner);
     const v = new THREE.Vector3();
     const n = new THREE.Matrix3();
     for (const mesh of meshes) {
-      const base = position.length / 3;
       const g = mesh.geometry;
       const matrix = matrixOf(mesh);
       n.getNormalMatrix(matrix);
       const { count } = g.attributes.position;
       for (let i = 0; i < count; i++) {
-        position.push(...v.fromBufferAttribute(g.attributes.position, i).applyMatrix4(matrix).toArray());
-        normal.push(...v.fromBufferAttribute(g.attributes.normal, i).applyMatrix3(n).normalize().toArray());
+        v.fromBufferAttribute(g.attributes.position, i).applyMatrix4(matrix).toArray(position, (base + i) * 3);
+        v.fromBufferAttribute(g.attributes.normal, i).applyMatrix3(n).normalize().toArray(normal, (base + i) * 3);
       }
-      if (g.index) for (const i of g.index.array) index.push(base + i);
-      else for (let i = 0; i < count; i++) index.push(base + i);
+      if (g.index) for (let i = 0; i < g.index.count; i++) index[at++] = base + g.index.array[i];
+      else for (let i = 0; i < count; i++) index[at++] = base + i;
+      base += count;
     }
     const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-    geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
-    geometry.setIndex(index);
+    geometry.setAttribute('position', new THREE.BufferAttribute(position, 3));
+    geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
+    geometry.setIndex(new THREE.BufferAttribute(index, 1));
     return geometry;
   };
 

@@ -216,6 +216,7 @@
     const near = 1 - smooth(clamp((Math.abs(wz) - 12) / 88, 0, 1));
     let h = crest * near * (0.5 + 0.72 * r) + 15 * r ** 1.6 * (0.55 + 0.45 * noise(x, z, 70, 36)) + noise(x, z, 60, 33) * 2 + 0.8;
     for (const [px, pz, up, rad] of PEAKS) {
+      if (Math.abs(wx - px) >= rad || Math.abs(wz - pz) >= rad) continue;
       const d = Math.hypot(wx - px, wz - pz) / rad;
       if (d >= 1) continue;
       const turn = Math.atan2(wz - pz, wx - px), rib = Math.abs(noise(Math.cos(turn) * 9 + px, Math.sin(turn) * 9 + pz, 3.4, 43));   // Rippen, die vom Gipfel herunterlaufen
@@ -230,8 +231,10 @@
   /** Nächster Weg: [Abstand, Höhe]. */
   function path(x, z) {
     let best = Infinity, y = 0;
-    for (const [p, q, s] of paths) {
-      const [d, t] = gap(x * s, z * s, p[0], p[1], q[0], q[1]);
+    for (const [p, q, s] of paths) {   // läuft beim Laden rund 300.000-mal: erst grob aussortieren, dann rechnen
+      const u = x * s, v = z * s;
+      if (u < Math.min(p[0], q[0]) - best || u > Math.max(p[0], q[0]) + best || v < Math.min(p[1], q[1]) - best || v > Math.max(p[1], q[1]) + best) continue;
+      const [d, t] = gap(u, v, p[0], p[1], q[0], q[1]);
       if (d < best) { best = d; y = lerp(p[2], q[2], t); }
     }
     return [best, y];
@@ -239,15 +242,23 @@
 
   const s0 = (z) => (z < 0 ? -1 : 1);
   /** 0 an den Öffnungen (dort liegt der Fels knapp über der Decke), 1 ab 16 m Abstand. */
-  const calm = (x, z) => Math.min(1, ...[...GATES, ...PORTS].map((g) => clamp((Math.hypot(x * s0(z) - g.x, z * s0(z) - g.z) - 9) / 7, 0, 1)));
+  const MOUTHS = [...GATES, ...PORTS];
+  const calm = (x, z) => {
+    const u = x * s0(z), v = z * s0(z);
+    let least = 1;
+    for (const g of MOUTHS) if (Math.abs(u - g.x) < 16 && Math.abs(v - g.z) < 16) least = Math.min(least, clamp((Math.hypot(u - g.x, v - g.z) - 9) / 7, 0, 1));
+    return least;
+  };
   function shape(x, z) {
     const w = smooth(clamp((z + 26) / 52, 0, 1));   // die beiden Hälften gehen am Grat ineinander über
     let h = w >= 1 ? range(x, z) : w <= 0 ? range(-x, -z) : lerp(range(-x, -z), range(x, z), w);
     const [d, y] = path(x, z);
     h = lerp(h, y, 1 - smooth(clamp((d - 2.8) / 7, 0, 1)));
-    for (const s of [1, -1]) for (const [px, pz, r, up, fall] of PADS) h = lerp(h, up, 1 - smooth(clamp((Math.hypot(x - px * s, z - pz * s) - r) / fall, 0, 1)));
+    for (const s of [1, -1]) for (const [px, pz, r, up, fall] of PADS) if (Math.abs(x - px * s) < r + fall && Math.abs(z - pz * s) < r + fall) h = lerp(h, up, 1 - smooth(clamp((Math.hypot(x - px * s, z - pz * s) - r) / fall, 0, 1)));
     for (const s of [1, -1]) for (const [x0, z0, x1, z1] of DITCHES) {
-      const [far] = gap(x * s, z * s, x0, z0, x1, z1);
+      const u = x * s, v = z * s;
+      if (u < Math.min(x0, x1) - 5 || u > Math.max(x0, x1) + 5 || v < Math.min(z0, z1) - 5 || v > Math.max(z0, z1) + 5) continue;
+      const [far] = gap(u, v, x0, z0, x1, z1);
       if (far < 5) h += far < 1.6 ? -1.5 : far < 2.9 ? -1.5 * (2.9 - far) / 1.3 : 0.5 * (1 - Math.abs(far - 3.7) / 1.3);
     }
     const least = need(x, z);

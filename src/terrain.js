@@ -2,6 +2,8 @@
 (() => {
   const CHUNK = 24;   // Felder pro Teilmesh: hält Raycasts billig und lässt Unsichtbares weg
 
+  const known = new WeakMap();   // shape → Höhenraster
+
   class Terrain {
     /** half: halbe Kantenlänge des Rasters, cell: Feldgröße (Meter), shape(x, z): Höhe. */
     constructor(half, cell, shape) {
@@ -9,7 +11,9 @@
       this.cell = cell;
       this.n = Math.round((half * 2) / cell);
       this.holes = new Set();   // Felder ohne Boden: Tunneleingänge und Schächte
-      this.h = new Float32Array((this.n + 1) * (this.n + 1));
+      this.h = known.get(shape);   // dieselbe Map noch einmal: Höhen nicht neu rechnen
+      if (this.h) return;
+      known.set(shape, this.h = new Float32Array((this.n + 1) * (this.n + 1)));
       for (let j = 0; j <= this.n; j++) for (let i = 0; i <= this.n; i++) this.h[j * (this.n + 1) + i] = shape(i * cell - half, j * cell - half);
     }
 
@@ -65,24 +69,28 @@
       this.tint = new Float32Array(n * n * 3);   // Farbe pro Feld, für die Karte
       for (let cj = 0; cj < n; cj += CHUNK) {
         for (let ci = 0; ci < n; ci += CHUNK) {
-          const position = [], colors = [];
+          const most = (Math.min(n, cj + CHUNK) - cj) * (Math.min(n, ci + CHUNK) - ci) * 18;
+          const position = new Float32Array(most), colors = new Float32Array(most);
+          let at = 0;
           for (let j = cj; j < Math.min(n, cj + CHUNK); j++) {
             for (let i = ci; i < Math.min(n, ci + CHUNK); i++) {
               if (this.holes.has(j * n + i)) continue;
               const x0 = i * cell - half, z0 = j * cell - half;
-              const p = (di, dj) => [x0 + di * cell, h[(j + dj) * (n + 1) + i + di], z0 + dj * cell];
-              for (const tri of [[p(0, 0), p(1, 1), p(1, 0)], [p(0, 0), p(0, 1), p(1, 1)]]) {
-                const cx = (tri[0][0] + tri[1][0] + tri[2][0]) / 3, cz = (tri[0][2] + tri[1][2] + tri[2][2]) / 3;
-                const ys = tri.map((v) => v[1]);
-                paint(cx, cz, (ys[0] + ys[1] + ys[2]) / 3, (Math.max(...ys) - Math.min(...ys)) / cell, color);
+              const x1 = x0 + cell, z1 = z0 + cell, k = j * (n + 1) + i, a = h[k], d = h[k + n + 2];
+              for (let second = 0; second < 2; second++) {   // zwei Dreiecke: (0,0) (1,1) (1,0) und (0,0) (0,1) (1,1)
+                const b = second ? h[k + n + 1] : h[k + 1];
+                const cx = second ? (x0 + x0 + x1) / 3 : (x0 + x1 + x1) / 3, cz = second ? (z0 + z1 + z1) / 3 : (z0 + z1 + z0) / 3;
+                paint(cx, cz, second ? (a + b + d) / 3 : (a + d + b) / 3, (Math.max(a, b, d) - Math.min(a, b, d)) / cell, color);
                 color.toArray(this.tint, (j * n + i) * 3);
-                for (const v of tri) { position.push(...v); colors.push(color.r, color.g, color.b); }
+                position.set(second ? [x0, a, z0, x0, b, z1, x1, d, z1] : [x0, a, z0, x1, d, z1, x1, b, z0], at);
+                for (let v = 0; v < 3; v++) color.toArray(colors, at + v * 3);
+                at += 9;
               }
             }
           }
           const geometry = new THREE.BufferGeometry();
-          geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-          geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+          geometry.setAttribute('position', new THREE.BufferAttribute(position.slice(0, at), 3));
+          geometry.setAttribute('color', new THREE.BufferAttribute(colors.slice(0, at), 3));
           geometry.computeVertexNormals();
           geometry.computeBoundingSphere();
           const mesh = new THREE.Mesh(geometry, material);

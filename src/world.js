@@ -154,18 +154,20 @@
         groups.get(mesh.material).push(mesh);
         mesh.visible = false;
       }
-      const solid = new Set(this.solids);
+      const solid = new Set(this.solids), gone = new Set();
       for (const [material, meshes] of groups) {
         const merged = new THREE.Mesh(FPS.util.merge(meshes, (mesh) => mesh.matrixWorld), material);
         merged.castShadow = merged.receiveShadow = true;
         for (const mesh of meshes) {
           mesh.matrixAutoUpdate = false;
           if (solid.has(mesh)) continue;
-          this.root.remove(mesh);
+          gone.add(mesh);
           mesh.geometry.dispose();
         }
         this.root.add(merged);
       }
+      this.root.children = this.root.children.filter((mesh) => !gone.has(mesh));   // auf einmal: remove() sucht jedes Teil einzeln und dauert bei Tausenden zu lange
+      for (const mesh of gone) mesh.parent = null;
     }
 
     addLights() {
