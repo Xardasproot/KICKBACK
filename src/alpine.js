@@ -21,10 +21,10 @@
         gl_Position = projectionMatrix * view;
       }`,
     fragmentShader: `
-      uniform vec3 uColor; varying float vFade;
+      uniform vec3 uColor; uniform float uClear; varying float vFade;
       void main() {
         float d = length(gl_PointCoord - 0.5);
-        gl_FragColor = vec4(uColor, smoothstep(0.5, 0.05, d) * vFade * 0.34);
+        gl_FragColor = vec4(uColor, smoothstep(0.5, 0.05, d) * vFade * uClear * 0.34);
       }`
   };
 
@@ -45,7 +45,7 @@
       this.clouds = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), this.cloud, BANKS * PUFFS);
       this.clouds.frustumCulled = false;
       this.root.add(this.clouds);
-      this.uniforms = { uTime: { value: 0 }, uScale: { value: 500 }, uColor: { value: new THREE.Color(1, 1, 1) } };
+      this.uniforms = { uTime: { value: 0 }, uScale: { value: 500 }, uClear: { value: 1 }, uColor: { value: new THREE.Color(1, 1, 1) } };
       this.plumes = new THREE.Points(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ ...PLUME, uniforms: this.uniforms, transparent: true, depthWrite: false }));
       this.plumes.frustumCulled = false;
       this.root.add(this.plumes);
@@ -67,8 +67,8 @@
       this.plumes.geometry.setAttribute('aSeed', new THREE.Float32BufferAttribute(seed, 4));
     }
 
-    /** dark: 0 = Tag, 1 = Nacht. */
-    update(dark) {
+    /** dark: 0 = Tag, 1 = Nacht. storm: Schneesturm 0..1, dann sieht man die Fahnen nicht. */
+    update(dark, storm) {
       const { world, match } = this.ctx;
       if (this.map !== world.mapId) { this.map = world.mapId; this.load((FPS.MAPS[world.mapId] || {}).peaks); }
       if (!this.root.visible) return;
@@ -80,10 +80,12 @@
         for (const p of b.puffs) { const r = Math.max(0.01, p.r * edge); this.clouds.setMatrixAt(n++, m.makeScale(r * 1.35, r * 0.42, r).setPosition(x + p.x, b.y + p.y, z + p.z)); }
       }
       this.clouds.instanceMatrix.needsUpdate = true;
-      const light = 1 - 0.82 * dark;
+      const light = 1 - 0.2 * dark;   // die Nacht selbst macht night.js: das ganze Bild wird dunkler
       this.cloud.emissive.setRGB(0.43 * light, 0.48 * light, 0.53 * light);
       this.uniforms.uColor.value.setRGB(0.97 * light, 0.99 * light, light);
       this.uniforms.uTime.value = t;
+      this.uniforms.uClear.value = Math.max(0, 1 - storm * 2);
+      this.plumes.visible = storm < 0.5;
       this.uniforms.uScale.value = window.innerHeight * 0.75;
     }
   }

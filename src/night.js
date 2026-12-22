@@ -114,7 +114,7 @@
       }
       const { level } = this;
       this.sky.update(match.since || 0, this.map.dusk ? level : 0, match.mountain.storm);
-      this.alpine.update(this.map.dusk ? level : 0);
+      this.alpine.update(this.map.dusk ? level : 0, match.mountain.storm);
       if (playing && this.map.dusk && level > this.was && !this.was) match.announce('NIGHT IS FALLING');
       this.was = level;
       const cut = playing && match.sim && this.blackout;
