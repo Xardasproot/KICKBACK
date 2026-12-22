@@ -19,6 +19,7 @@
   MODES.wave.hold = true;
   MODES.elim = { name: 'REALISTIC: ONE LIFE', info: 'Red vs Blue in rounds. No respawn: whoever falls watches until the round is over, unless a mate revives them in time. Three minutes per round, first team to win 4 rounds. War simulation rules.', limit: 0, unit: ' kills', map: 'city', real: true, sim: true, teams: true, rounds: true };
   MODES.sab = { name: 'REALISTIC: SABOTAGE', info: 'Rounds without respawn. Attackers plant a charge at ammo depot A or B (hold F), defenders stop them or defuse it. Teams swap roles every round, first to win 4 rounds. War simulation rules.', limit: 0, unit: ' points', map: 'jungle', real: true, sim: true, teams: true, rounds: true };
+  MODES.convoy = { name: 'REALISTIC: CONVOY', info: 'Red escorts a supply truck across the whole map, Blue stops it. It drives with an escort, crawls without one and stops as long as a Blue soldier stands next to it. Two checkpoints add time. Ammo comes from the truck. War simulation rules.', limit: 0, unit: ' kills', map: 'valley', real: true, sim: true, teams: true };
   const REAL_WEAPONS = ['ar15', 'lmg', 'shotgun', 'sniper', 'rocket', 'deagle'];
   // Party-Regeln, die der Host in der Lobby einschaltet (als Buchstaben-String übers Netz)
   const RULES = { b: 'Big heads', l: 'Low gravity', i: 'Instagib (one hit kills)', h: 'Short match (half the score limit)', c: 'CHAOS (a new random rule every 35 s)', n: 'Night battle (REALISTIC: flares and night vision)', f: 'Thick fog (REALISTIC)' };
@@ -453,6 +454,7 @@
       if (this.conquest.active) this.conquest.start(); else this.conquest.stop();
       if (this.holds) this.stand.start();
       if (this.byRounds) this.rounds.start();
+      this.convoy.start();
       this.respawn();
       if (this.forced && this.onWeapon) this.onWeapon(this.forced);
       if (this.onStart) this.onStart();
@@ -695,7 +697,7 @@
     respawn() {
       const map = FPS.MAPS[this.net.map];
       const spawns = map.sides && this.teams ? map.spawns.filter((_, i) => i % 2 === this.teamOf(this.net.peer.id)) : map.spawns;
-      FPS.CONFIG.arena.spawn = (this.conquest.active && this.conquest.spot(this.conquest.flags.find((f) => f.name === this.conquest.choice), this.teamOf(this.net.peer.id))) || (this.mode === 'wave' && this.stand.seat()) || this.safest(spawns);
+      FPS.CONFIG.arena.spawn = (this.conquest.active && this.conquest.spot(this.conquest.flags.find((f) => f.name === this.conquest.choice), this.teamOf(this.net.peer.id))) || (this.holds && this.stand.seat()) || (this.convoy.active && this.convoy.seat(this.teamOf(this.net.peer.id))) || this.safest(spawns);
       this.player.spawn();
       if (this.onRespawn) this.onRespawn();
       this.hp = MAX_HP;
@@ -968,6 +970,7 @@
         : this.mode === 'inf' ? ''
         : this.holds ? this.stand.text
         : this.byRounds ? this.rounds.text
+        : this.convoy.active ? this.convoy.text
         : teams ? ` · RED ${teamScore[0]} : ${teamScore[1]} BLUE · YOU ARE ${TEAMS[myTeam].name}` : '';
       this.status.textContent = `${cfg.name} · YOU ${this.net.score}${limit ? `/${limit}` : ''}${cfg.unit}${extra}${this.party.text}${this.safe > 0 ? ' · SPAWN PROTECTION' : ''}${this.xray > 0 ? ` · WALLHACK ${Math.ceil(this.xray)}s` : ''}`;
       this.hpBar.style.width = `${Math.min(100, Math.max(0, this.hp))}%`;

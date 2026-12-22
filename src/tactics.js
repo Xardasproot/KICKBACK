@@ -208,7 +208,7 @@
       const { match } = this.ctx;
       const name = FPS.keys.name;
       const line = (kind) => `${kind.name.padEnd(10)} ${this.placing === kind ? 'LMB CONFIRM' : this.points >= this.price(kind) ? `READY – ${kind.key.slice(5)}` : `${this.points} / ${kind.cost}`}`;
-      return `${this.calls.map(line).join('\n')}\nGRENADE    ${this.frags} – ${name('KeyG')}\nSMOKE      ${this.smokes} – ${name('KeyX')}${this.uav > 0 ? `\nRECON ON   ${Math.ceil(this.uav)}s` : ''}${match.sim ? match.stand.lines + match.charge.lines + match.equipment.lines + match.squad.line + match.missions.lines + (match.night.active ? `\nGOGGLES    ${match.night.goggles ? 'ON' : 'OFF'} – ${name('KeyL')}` : '') : ''}`;
+      return `${this.calls.map(line).join('\n')}\nGRENADE    ${this.frags} – ${name('KeyG')}\nSMOKE      ${this.smokes} – ${name('KeyX')}${this.uav > 0 ? `\nRECON ON   ${Math.ceil(this.uav)}s` : ''}${match.sim ? match.convoy.lines + match.stand.lines + match.charge.lines + match.equipment.lines + match.squad.line + match.missions.lines + (match.night.active ? `\nGOGGLES    ${match.night.goggles ? 'ON' : 'OFF'} – ${name('KeyL')}` : '') : ''}`;
     }
 
     update(dt) {

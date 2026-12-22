@@ -18,6 +18,8 @@
     rounds: { wins: 4, time: 180, pause: 6, settle: 4, watch: 4 },
     // Treibstofffass (hazards.js): back = Sekunden, bis es wieder steht; burn = so lange brennt der Boden
     drum: { radius: 6.5, launchSpeed: 17, launchLift: 9, shockwaveTime: 0.4, debris: 34, damage: 135, back: 80, burn: 7 },
+    // Modus CONVOY (convoy.js): Sekunden am Start und je Etappe, Dauer der reinen Fahrt, Reichweite von Begleitung und Blockade
+    convoy: { time: 180, bonus: 80, ride: 150, creep: 0.45, escort: 9, block: 7, supply: 30, behind: 16, ahead: 85 },
     // Modus SABOTAGE (sabotage.js): Sekunden zum Legen, Entschärfen und bis zur Explosion
     sabotage: { plant: 4, defuse: 6, fuse: 40, reach: 2.8, points: 2 },
     // Messer: behind = Schaden von hinten, charge = Bajonett aus dem Lauf

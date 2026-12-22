@@ -139,7 +139,11 @@
       const owned = conquest.active ? conquest.options(team).slice(1).sort((a, b) => gap(a) - gap(b)).slice(0, 2) : [];
       const deploy = owned.length && Math.random() < 0.75 && conquest.spot(pick(owned), team);
       if (stand.active) at = stand.place(bot, this.nav);
-      else if (deploy) {
+      else if (match.convoy.active) {
+        const [x, z, yaw, y] = match.convoy.seat(match.teamOf(bot.id));
+        at = this.nav.at(this.nav.near(x, y, z));
+        bot.player.yaw = yaw;
+      } else if (deploy) {
         at = this.nav.at(this.nav.near(deploy[0], this.ground(deploy[0], deploy[1]), deploy[1]));
         bot.player.yaw = deploy[2];
       } else if (map.sides && match.teams) {

@@ -175,7 +175,7 @@
       if (!target && !shaken && !weak && bot.goal && !bot.goal.aid && !bot.climbing && medic.near(bot.id, p.position, FPS.CONFIG.revive.help, true)) { bot.goal = bot.cover = null; }
 
       // Deckung suchen
-      if (bot.threat && !bot.cover && bot.coverTry <= 0 && !bots.busy && p.onGround && !bot.flank && !(bot.goal && bot.goal.aid && !shaken) && (target || shaken || weak || bot.ammo <= 0)) {
+      if (bot.threat && !bot.cover && bot.coverTry <= 0 && !bots.busy && p.onGround && !bot.flank && !(bot.goal && bot.goal.press && !weak) && !(bot.goal && bot.goal.aid && !shaken) && (target || shaken || weak || bot.ammo <= 0)) {
         bots.busy = true;
         bot.coverTry = rand(1.5, 3);
         const spot = this.findCover(bot, weak);
@@ -195,7 +195,7 @@
       if (bot.goal && bot.goal.hurry !== undefined && (bot.goal.hurry -= dt) <= 0 && !bot.climbing) bot.goal = null;
       if (!bot.goal && !bots.busy && p.onGround) {
         bots.busy = true;
-        const goal = this.ctx.squad.goal(bot) || this.ctx.stand.goal(bot) || match.charge.goal(bot) || this.ctx.missions.goal(bot) || bots.choose(bot);
+        const goal = this.ctx.squad.goal(bot) || this.ctx.stand.goal(bot) || match.charge.goal(bot) || match.convoy.goal(bot) || this.ctx.missions.goal(bot) || bots.choose(bot);
         if (this.go(bot, goal.at, goal)) bot.wait = goal.wait || 0;
         else if (++bot.stuck > 5) return bots.spawn(bot);
       }
@@ -211,7 +211,7 @@
       if (bot.ride) return;
 
       // Kontakt unterwegs ohne Deckung: kurz stehen und schießen, dann weiter; der Schrotschütze geht ran
-      const moveOn = bot.cover || bot.flank > 0 || (bot.weapon === 'pump' && !close) || (match.since + bots.list.indexOf(bot) * 1.7) % 5 > 2.6;
+      const moveOn = bot.cover || (bot.goal && bot.goal.press) || bot.flank > 0 || (bot.weapon === 'pump' && !close) || (match.since + bots.list.indexOf(bot) * 1.7) % 5 > 2.6;
       if (dir && target && !bot.climbing && !moveOn) dir = null;
 
       let low = !!(bot.goal && bot.goal.aid && arrived);

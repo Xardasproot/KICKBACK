@@ -119,6 +119,14 @@
         pen.fillStyle = '#000b'; pen.fillRect(px - 8 * k, py - 8 * k, 16 * k, 16 * k); pen.strokeStyle = pen.fillStyle = '#ffd32a'; pen.lineWidth = 2; pen.strokeRect(px - 8 * k, py - 8 * k, 16 * k, 16 * k);
         pen.font = `bold ${12 * k}px Bahnschrift, sans-serif`; pen.textAlign = 'center'; pen.textBaseline = 'middle'; pen.fillText(s.name, px, py + 1);
       }
+      if (match.convoy.active) {   // CONVOY: Strecke und Lastwagen
+        const { convoy } = match;
+        pen.strokeStyle = '#ffd32a99'; pen.lineWidth = 2; pen.beginPath();
+        for (let s = convoy.s; s <= convoy.length; s += 6) { const p = convoy.at(s); pen.lineTo(...place(p.x, p.z)); }
+        pen.stroke();
+        const [px, py] = edge(convoy.truck.position.x, convoy.truck.position.z);
+        pen.fillStyle = '#ffd32a'; pen.fillRect(px - 5 * k, py - 5 * k, 10 * k, 10 * k);
+      }
       for (const v of vehicles.list) {
         if (v.dead > 0) continue;
         const crew = vehicles.crewTeam(v);

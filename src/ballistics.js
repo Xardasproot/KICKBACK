@@ -22,7 +22,7 @@
       this.size = Math.ceil(this.half * 2 / CELL);
       this.cells = Array.from({ length: this.size * this.size }, () => []);
       for (const mesh of solids) {
-        if (mesh.userData.turret || mesh.userData.vehicle) { this.moving.push(mesh); continue; }
+        if (mesh.userData.turret || mesh.userData.vehicle || mesh.userData.roll) { this.moving.push(mesh); continue; }
         if (this.world.terrain && mesh.material.vertexColors) { this.ground = mesh; continue; }   // Gelände geht über die Höhenfunktion
         mesh.updateWorldMatrix(true, false);
         const item = { mesh, box: new THREE.Box3().setFromObject(mesh), run: 0 };

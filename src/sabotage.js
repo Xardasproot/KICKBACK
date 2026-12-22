@@ -217,6 +217,13 @@
     const add = (geometry, color, x, y, z, turn = 0) => { const m = new THREE.Mesh(geometry, flat(color)); m.position.set(x, y, z); m.rotation.y = turn; m.castShadow = true; g.add(m); };
     for (const [x, y, turn] of [[-0.75, 0.3, 0.1], [0.75, 0.3, -0.08], [0, 0.9, 0.2]]) { add(new THREE.BoxGeometry(1.3, 0.6, 0.8), 0x55603c, x, y, 0, turn); add(new THREE.BoxGeometry(1.32, 0.1, 0.82), 0xd1a63a, x, y + 0.08, 0, turn); }
     for (const x of [-1.2, -0.7, 1.2]) add(new THREE.CylinderGeometry(0.28, 0.28, 0.9, 9), 0x8a2f22, x, 0.45, -0.85);
+    g.userData.mark = sign(name);
+    g.add(g.userData.mark);
+    return g;
+  }
+
+  /** Schild, das man durch Wände sieht. */
+  function sign(name) {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 64;
     const pen = canvas.getContext('2d');
@@ -226,9 +233,7 @@
     const mark = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.7), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, depthTest: false, fog: false }));
     mark.position.y = 2.7;
     mark.renderOrder = 5;
-    g.add(mark);
-    g.userData.mark = mark;
-    return g;
+    return mark;
   }
 
   function charge() {
@@ -241,5 +246,6 @@
     return g;
   }
 
+  Sabotage.sign = sign;
   FPS.Sabotage = Sabotage;
 })();
