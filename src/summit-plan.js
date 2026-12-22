@@ -217,7 +217,9 @@
     let h = crest * near * (0.5 + 0.72 * r) + 15 * r ** 1.6 * (0.55 + 0.45 * noise(x, z, 70, 36)) + noise(x, z, 60, 33) * 2 + 0.8;
     for (const [px, pz, up, rad] of PEAKS) {
       const d = Math.hypot(wx - px, wz - pz) / rad;
-      if (d < 1) h += up * (1 - d) ** 1.3 * (0.5 + 0.85 * r);
+      if (d >= 1) continue;
+      const turn = Math.atan2(wz - pz, wx - px), rib = Math.abs(noise(Math.cos(turn) * 9 + px, Math.sin(turn) * 9 + pz, 3.4, 43));   // Rippen, die vom Gipfel herunterlaufen
+      h += up * (1 - d) ** 1.3 * (0.5 + 0.85 * r) + up * (0.5 - rib) * 0.34 * Math.sin(Math.PI * Math.min(1, d * 1.15)) * (0.6 + 0.8 * r);
     }
     const out = (wx ** 4 + wz ** 4) ** 0.25 - 272 - noise(x, z, 80, 37) * 24;   // Kranz aus hohen Bergen
     if (out > 0) h += smooth(clamp(out / 105, 0, 1)) * (40 + 74 * r);
