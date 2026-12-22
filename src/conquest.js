@@ -129,12 +129,17 @@
     }
 
     /** Host: ein Spieler ist gestorben. */
-    death(id) {
+    death(id, change = -1) {
       const { net, match } = this.ctx;
       if (net.session.mode !== 'host' || match.ending > 0) return;
       const team = match.teamOf(id);
       if (this.push && team === 1) return;   // Verteidiger haben unbegrenzt Leute
-      this.tickets[team] = Math.max(0, this.tickets[team] - 1);
+      this.tickets[team] = Math.max(0, this.tickets[team] + change);
+    }
+
+    /** Wiederbelebt: das Ticket kommt zurück. */
+    refund(id) {
+      this.death(id, 1);
     }
 
     /** Alle Lebenden mit Ort: [ID, Position, Team]. */
@@ -192,7 +197,12 @@
         for (const [, at, team] of bodies) if (this.inside(f, at)) f.count[team]++;
       }
       if (net.session.mode === 'host' && !(match.ending > 0)) {
-        for (const f of this.open) { advance(f, f.count, this.push ? dt * this.rate.pace : dt); const o = f.owner; f.owner = f.last ?? -1; this.own(f, o); }
+        for (const f of this.open) {
+          advance(f, f.count, this.push ? dt * this.rate.pace : dt);
+          const o = f.owner;
+          f.owner = f.last ?? -1;
+          this.own(f, o);
+        }
         if (this.push) for (const f of this.flags) if (f.owner !== 0 && f.sector < front(this.flags)) this.own(f, 0);
         // CONQUEST: Wer weniger Flaggen hält, verliert laufend Tickets
         const held = [0, 1].map((t) => this.flags.filter((f) => f.owner === t).length);

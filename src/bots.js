@@ -11,6 +11,7 @@
     hard: { name: 'HARD', react: 0.2, turn: 11, error: 0.014, damage: 1 }
   };
   const SEND = 1 / 20;
+  const REVIVE = FPS.CONFIG.revive;
   const SAFE = 1.5;             // Sekunden unverwundbar nach dem Respawn
   const GUNS = ['ar15', 'ar15', 'shotgun', 'sniper', 'deagle'];
   const GUNS_REAL = ['ar15', 'lmg', 'sniper', 'ar15', 'shotgun'];
@@ -41,7 +42,7 @@
         hp: 100, dead: 0, safe: SAFE, target: null, seen: 0, lost: null, alert: null, look: rand(0, 0.2), path: null, goal: null, wait: 0,
         stuck: 0, stuckTime: 0, stuckAt: null, side: 1, strafe: 0, errX: 0, errY: 0, errTime: 0,
         ammo: FPS.CONFIG.weapons[this.weapon].magSize, cooldown: 0, reload: 0, burst: 0, turret: null, headOnly: false, ride: null,
-        frags: FPS.CONFIG.support.frags, nade: rand(0.4, 2.5)
+        frags: FPS.CONFIG.support.frags, smokes: FPS.CONFIG.support.smokes, nade: rand(0.4, 2.5)
       });
     }
 
@@ -128,7 +129,8 @@
       let at;
       // CONQUEST: meist an einer eigenen Flagge nahe der Front, sonst am Hauptquartier (dort stehen die Fahrzeuge)
       const team = conquest.active ? match.teamOf(bot.id) : 0;
-      const owned = conquest.active ? conquest.options(team).slice(1) : [];
+      const gap = (f) => Math.min(...conquest.open.filter((o) => o.owner !== team).map((o) => Math.hypot(o.x - f.x, o.z - f.z)));
+      const owned = conquest.active ? conquest.options(team).slice(1).sort((a, b) => gap(a) - gap(b)).slice(0, 2) : [];
       const deploy = owned.length && Math.random() < 0.75 && conquest.spot(pick(owned), team);
       if (deploy) {
         at = this.nav.at(this.nav.near(deploy[0], this.ground(deploy[0], deploy[1]), deploy[1]));
@@ -241,6 +243,7 @@
         if (msg.d > 0) this.hurt(bot, me, msg.d, msg.w, msg.n === 1);
       }
       if (msg.e === 'died' && msg.by) this.credit(this.byId(msg.by));
+      if (msg.e === 'aid') this.aided(this.byId(msg.to), me, msg.n);
       if (msg.e === 'end') for (const bot of this.list) this.tell(bot, { e: 'stats', a: [bot.kills, bot.deaths, 0, 0, bot.best] });
       if (msg.e === 'boom') {
         for (const bot of this.list) if (bot.id === msg.to) this.die(bot, null, 'bomb'); else bot.score++;
@@ -285,10 +288,39 @@
       this.credit(this.byId(from));
       bot.deaths++;
       bot.run = 0;
-      bot.dead = match.deathTime;
+      bot.dead = match.deathTime(bot.id);
       p.knock.set(0, 0, 0);
       this.state(bot);
       match.party.burst(p.position, (point, cfg, d, why) => this.blast(bot, point, cfg, d, why));
+    }
+
+    /** Jemand hilft einem gefallenen Bot: 0 = fängt an (der Respawn wartet), 1 = fertig. */
+    aided(bot, by, n) {
+      const fallen = bot && this.ctx.medic.fallen.get(bot.id);
+      if (!fallen || !(bot.dead > 0)) return;
+      if (n !== 1) { bot.dead = Math.max(bot.dead, REVIVE.time + 0.6); return; }
+      const { frags, smokes, player } = bot;
+      bot.reset();
+      Object.assign(bot, { hp: REVIVE.hp, frags, smokes });
+      player.position.copy(fallen.at);
+      player.velocity.set(0, 0, 0);
+      player.knock.set(0, 0, 0);
+      this.state(bot);
+      this.tell(bot, { e: 'up', by });
+    }
+
+    /** Ein Bot kniet neben einem Gefallenen. */
+    help(bot, dt) {
+      const { goal } = bot;
+      const { medic, net } = this.ctx;
+      const { aid } = goal;
+      if (aid.done || medic.fallen.get(aid.id) !== aid || aid.at.distanceTo(bot.player.position) > REVIVE.reach * 1.5) { bot.goal = null; return; }
+      bot.input.keys.add('KeyC');
+      const n = goal.time === undefined ? 0 : (goal.time += dt) >= REVIVE.time ? 1 : -1;
+      if (n < 0) return;
+      goal.time = goal.time || 0;
+      if (aid.id === net.peer.id) this.tell(bot, { e: 'aid', to: aid.id, n }); else this.aided(this.byId(aid.id), bot.id, n);
+      if (n === 1) { aid.done = true; bot.goal = null; }
     }
 
     /** Treffer eines Bots auf einen Gegner. */
@@ -346,7 +378,7 @@
 
     /** Handgranate auf das Ziel (oder dorthin, wo es verschwunden ist), wenn es in Wurfweite ist und kein Mitspieler daneben steht. */
     lobFrag(bot, foe, dt) {
-      const { match, projectiles, player, net } = this.ctx;
+      const { match, player, net } = this.ctx;
       if (!match.real || bot.frags <= 0 || foe.vehicle || (bot.nade -= dt) > 0) return;
       const eye = bot.eye;
       const dx = foe.at.x - eye.x, dz = foe.at.z - eye.z, d = Math.hypot(dx, dz);
@@ -358,10 +390,29 @@
       if (match.teamOf(net.peer.id) === team && !(match.dead > 0) && near(player.position)) return;
       bot.nade = rand(6, 14);
       bot.frags--;
-      const { speed, gravity } = FPS.CONFIG.projectiles.frag;
-      const up = FPS.lob(d, foe.at.y - eye.y, speed, gravity);
+      this.toss(bot, 'frag', foe.at);
+    }
+
+    /** Unterwegs zu einer Flagge unter Beschuss: Rauch vor den Schützen legen und darunter weiter vorrücken. */
+    lobSmoke(bot, foe) {
+      const { conquest, projectiles } = this.ctx;
+      const flag = bot.goal && bot.goal.flag;
+      const p = bot.player.position;
+      if (!conquest.active || !flag || bot.smokes <= 0 || foe.vehicle || bot.seen < 0.5 || conquest.inside(flag, p)) return;
+      const d = foe.at.distanceTo(p);
+      if (d < 26 || projectiles.clouds.length + projectiles.list.filter((s) => s.kind === 'smoke').length > 3) return;   // höchstens 6 Wolken gleichzeitig: Platz für den Spieler lassen
+      bot.smokes--;
+      this.toss(bot, 'smoke', p.clone().lerp(foe.at, 15 / d));
+    }
+
+    /** Wurf, der ungefähr bei at landet. */
+    toss(bot, kind, at) {
+      const eye = bot.eye;
+      const { speed, gravity } = FPS.CONFIG.projectiles[kind];
+      const dx = at.x - eye.x, dz = at.z - eye.z;
+      const up = FPS.lob(Math.hypot(dx, dz), at.y - eye.y, speed, gravity);
       const yaw = Math.atan2(-dx, -dz) + rand(-1, 1) * this.level.error * 2;
-      projectiles.fire('frag', eye, new THREE.Vector3(-Math.sin(yaw) * Math.cos(up), Math.sin(up), -Math.cos(yaw) * Math.cos(up)).multiplyScalar(speed), bot);
+      this.ctx.projectiles.fire(kind, eye, new THREE.Vector3(-Math.sin(yaw) * Math.cos(up), Math.sin(up), -Math.cos(yaw) * Math.cos(up)).multiplyScalar(speed), bot);
     }
 
     /** Ein Schuss (oder eine Schrotladung) in Blickrichtung. */
@@ -447,6 +498,7 @@
         return;
       }
       this.lobFrag(bot, foe, dt);
+      this.lobSmoke(bot, foe);
       if (bot.reload > 0 || this.ctx.match.mode === 'bomb') return;
       if (bot.ammo <= 0) { bot.reload = cfg.reloadTime; return; }
       const distance = Math.hypot(dx, dz);
@@ -503,6 +555,11 @@
         return { at: nav.random() };
       }
       if (match.party.infected(bot.id)) return nearest ? { at: node(nearest.at), hurry: 0.8 } : { at: nav.random() };
+      const aid = match.real && this.ctx.medic.near(bot.id, p, REVIVE.help, true);
+      if (aid) {   // ein Helfer pro Gefallenem
+        aid.helper = bot.id;
+        return { at: node(aid.at), aid };
+      }
       if (bot.hp < 55) {   // verletzt: nächstes Medipack
         const packs = match.packs.filter((k) => !k.power && k.mesh.visible).map((k) => k.mesh.position).sort((a, b) => a.distanceTo(p) - b.distanceTo(p));
         if (packs[0] && packs[0].distanceTo(p) < 60) return { at: node(packs[0]) };
@@ -565,6 +622,7 @@
       const { goal } = bot;
       const { artillery } = this.ctx;
       bot.wait -= dt;
+      if (goal.aid) return this.help(bot, dt);
       if (goal.ride) {
         const v = goal.ride;
         if (v.dead <= 0 && v.seats[0] === null && this.ctx.vehicles.gapTo(v, bot.player.position) < 5) return this.drivers.board(bot, v, 0);
@@ -639,6 +697,7 @@
         return;
       }
 
+      if (real && !bot.target && bot.goal && !bot.goal.aid && !bot.climbing && this.ctx.medic.near(bot.id, p.position, REVIVE.help, true)) bot.goal = null;   // Kamerad gefallen: hin da
       // Neues Ziel suchen. Pro Frame rechnet höchstens ein Bot einen Weg aus.
       if (bot.goal && bot.goal.hurry !== undefined && (bot.goal.hurry -= dt) <= 0 && !bot.climbing) bot.goal = null;
       if (bot.lost && (bot.lost.time -= dt) <= 0) bot.lost = null;
@@ -685,7 +744,7 @@
         if (real) {
           // Realistic: stehen bleiben und schießen, zum Nachladen ducken; nur die Shotgun muss ran
           // Unterwegs zu einer Flagge: im Wechsel feuern und weiter vorrücken, sonst kommt nie jemand übers Feld
-          const rush = bot.goal && bot.goal.flag && d > 12 && bot.seen % 4.5 > 1.8 && !(bot.reload > 0);
+          const rush = bot.goal && (bot.goal.flag || bot.goal.aid) && d > 12 && (match.since + this.list.indexOf(bot) * 1.7) % 4.5 > 1.8 && !(bot.reload > 0);   // Takt nach der Uhr: bot.seen springt bei jedem Zielwechsel auf 0
           if (!rush && (!close || d < 14)) dir = null;
           if (bot.reload > 0 || (bot.hp < 50 && bot.cooldown > 0.3)) input.keys.add('KeyC');
         } else if (d < 45 && match.mode !== 'koth') {

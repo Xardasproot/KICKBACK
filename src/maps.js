@@ -436,7 +436,7 @@
       low: 1.2,      // darunter liegt man im Graben: Bots gehen lieber dort entlang
       spawns: [[0, 96, 0], [0, -96, Math.PI], [40, 96, 0], [-40, -96, Math.PI], [-40, 96, 0], [40, -96, Math.PI]],
       zone: [0, 0, 0.4, 4],
-      flags: [{ name: 'A', title: 'WEST VILLAGE', x: -90, z: -2, r: 13 }, { name: 'B', title: 'SOUTH TRENCH', x: 0, z: 46, r: 12 }, { name: 'C', title: 'NO MAN\'S LAND', x: 0, z: 0, r: 25 }, { name: 'D', title: 'NORTH TRENCH', x: 0, z: -46, r: 12 }, { name: 'E', title: 'EAST VILLAGE', x: 90, z: 2, r: 13 }],
+      flags: [{ name: 'A', title: 'WEST VILLAGE', x: -90, z: -2, r: 13 }, { name: 'B', title: 'SOUTH TRENCH', x: 0, z: 46, r: 16 }, { name: 'C', title: 'NO MAN\'S LAND', x: 0, z: 0, r: 25 }, { name: 'D', title: 'NORTH TRENCH', x: 0, z: -46, r: 16 }, { name: 'E', title: 'EAST VILLAGE', x: 90, z: 2, r: 13 }],
       packs: [[0, 63], [0, -63], [64, 0], [-64, 0], [92, 12, 1.6], [-92, -12, 1.6], [-61, 92], [61, -92]],
       build: (w) => FPS.frontline.build(w),
       targets: {}
@@ -451,7 +451,7 @@
       spawns: [[0, 180, 0], [0, -180, Math.PI], [-12, 180, 0], [12, -180, Math.PI], [12, 180, 0], [-12, -180, Math.PI], [-4, 176, 0], [4, -176, Math.PI]],
       zone: [0, 0, 0, 8],
       flags: FPS.valley.FLAGS,
-      push: { tickets: 45, reward: 10, pace: 0.8 },   // Angreifer haben hier Fahrzeuge
+      push: { tickets: 45, reward: 10, pace: 0.45, hold: 0 },   // Angreifer haben hier Fahrzeuge
       packs: [[6, -14], [-6, 14], [-128, 22], [128, -22], [-46, 90], [46, -90], [0, 162], [0, -162]],
       build: (w) => FPS.valley.build(w),
       targets: {}

@@ -392,9 +392,9 @@ h1 span { color: #ff7a3d; }
 #lowhp { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at center, transparent 45%, rgba(120, 0, 0, .75) 100%); }
 
 /* ---------- Fahrzeuge, CONQUEST, Karte ---------- */
-#vehicle { position: absolute; left: 50%; bottom: 74px; transform: translateX(-50%); text-align: center; font-size: 15px; font-weight: 700; letter-spacing: 2px; width: max-content; max-width: calc(100vw - 2 * (min(200px, 26vmin) + 44px)); }
-#vehicle .bar { width: 260px; height: 8px; margin: 8px auto 0; background: rgba(0, 0, 0, .55); }
-#vehicle b { display: block; height: 100%; width: 100%; background: #3dff7a; }
+#vehicle, #medic { position: absolute; left: 50%; bottom: 74px; transform: translateX(-50%); text-align: center; font-size: 15px; font-weight: 700; letter-spacing: 2px; width: max-content; max-width: calc(100vw - 2 * (min(200px, 26vmin) + 44px)); }
+#vehicle .bar, #medic .bar { width: 260px; height: 8px; margin: 8px auto 0; background: rgba(0, 0, 0, .55); }
+#vehicle b, #medic b { display: block; height: 100%; width: 100%; background: #3dff7a; }
 #gunmark { position: absolute; left: 0; top: 0; width: 26px; height: 26px; margin: -13px 0 0 -13px; border: 3px solid #ff5a3d; border-radius: 50%; opacity: .85; }
 #gunmark.ready { border-color: #3dff7a; }
 #hud:has(#conquest:not(.hidden)) #match-feed { margin-top: 74px; }
@@ -410,7 +410,7 @@ h1 span { color: #ff7a3d; }
 #marks div { position: absolute; left: 0; top: 0; text-align: center; color: var(--team); opacity: .85; }
 #marks b { display: block; width: 24px; height: 24px; line-height: 20px; margin: 0 auto; font-size: 15px; border: 2px solid var(--team); background: rgba(0, 0, 0, .45); }
 #marks small { font-size: 11px; letter-spacing: 1px; }
-#deploy { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); display: flex; gap: 8px; }
+#deploy { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: max-content; max-width: calc(100vw - 2 * (min(200px, 26vmin) + 44px)); }
 #deploy span { padding: 9px 14px; font-size: 14px; font-weight: 700; letter-spacing: 1px; background: rgba(10, 16, 28, .75); border: 2px solid #33445f; white-space: nowrap; }
 #deploy span.on { border-color: #ffd32a; color: #ffd32a; }
 #tacmap { position: absolute; left: 22px; bottom: 22px; width: min(200px, 26vmin); height: min(200px, 26vmin); border: 2px solid rgba(255, 255, 255, .35); opacity: .92; }
@@ -443,6 +443,6 @@ h1 span { color: #ff7a3d; }
 }
 /* Große Bildschirme: Anzeige und Menü mitwachsen lassen. Marken, Fadenkreuz und Vollbild-Effekte rechnen in Pixeln und bleiben. */
 @media (min-height: 1250px) and (min-width: 2000px) {
-  :is(#match, #match-banner, #announce, #death, #bomb-alert, #power, #mg, #arty, #vehicle, #conquest, #deploy, #tacmap, #charge, #uplink, #wallrun, #move, #reload, #score, #ammo, #help), .panel, #chat { zoom: 1.4; }
+  :is(#match, #match-banner, #announce, #death, #bomb-alert, #power, #mg, #arty, #vehicle, #medic, #conquest, #deploy, #tacmap, #charge, #uplink, #wallrun, #move, #reload, #score, #ammo, #help), .panel, #chat { zoom: 1.4; }
   #tacmap.full { zoom: 1; }   /* rechnet schon in Fensterhöhe */
 }

@@ -90,7 +90,7 @@
   FPS.suppression = 0;   // 0..1: wie stark man gerade unter Beschuss steht (nur REALISTIC)
 
   class Match {
-    /** Danach von game.js gesetzt: vehicles, conquest, tactics. */
+    /** Danach von game.js gesetzt: vehicles, conquest, tactics, medic. */
     constructor({ net, player, hud, sound, scene }) {
       Object.assign(this, { net, player, hud, sound, scene });
       this.packs = [];        // { mesh, timer, power?, turn } – Medipacks und Power-ups der Map, nur während eines Matches
@@ -197,8 +197,9 @@
       }
     }
 
-    get deathTime() {
-      return this.real ? FPS.CONFIG.realism.deathTime : DEATH_TIME;
+    /** Sekunden bis zum Wiedereinstieg. Verteidiger in BREAKTHROUGH warten länger, sonst steht der Graben sofort wieder voll. */
+    deathTime(id) {
+      return this.real ? FPS.CONFIG.realism.deathTime + (this.conquest.push && this.teamOf(id) === 1 ? this.conquest.rate.hold : 0) : DEATH_TIME;
     }
 
     allowed(weapon) {
@@ -364,7 +365,7 @@
       this.log(`${MODES[mode].name}${rules.length ? ` + ${rules.join(' + ')}` : ''} – GO!`, true);
       if (MODES[mode].real) {   // die Tastenhilfe unten ist hier ausgeblendet
         const key = FPS.keys.name;
-        this.log(`${key('KeyQ')} SPOT · ${key('KeyG')} GRENADE · ${key('KeyX')} SMOKE · ${key('KeyE')} VEHICLE · ${key('KeyF')} MG/GUN · ${key('KeyM')} MAP`);
+        this.log(`${key('KeyQ')} SPOT · ${key('KeyG')} FRAG · ${key('KeyX')} SMOKE · ${key('KeyE')} VEHICLE · ${key('KeyF')} MG/REVIVE · ${key('KeyM')} MAP`);
       }
       this.clearPacks();
       this.packs = (FPS.MAPS[this.net.map].packs || []).map(([x, z, y = 0]) => {
@@ -625,6 +626,17 @@
       this.deathText.classList.add('hidden');
     }
 
+    /** Von einem Kameraden wiederbelebt: aufstehen, wo man gefallen ist. */
+    revive(at) {
+      this.player.position.copy(at);
+      this.player.velocity.set(0, 0, 0);
+      this.player.knock.set(0, 0, 0);
+      this.hp = FPS.CONFIG.revive.hp;
+      this.safe = SPAWN_SAFE;
+      this.dead = 0;
+      this.deathText.classList.add('hidden');
+    }
+
     /** Treffer an einen Mitspieler schicken: Schaden nur im Match, Wegschleudern (k) immer. */
     send(id, d, head, k, cause) {
       if (this.teams && this.teamOf(id) === this.teamOf(this.net.peer.id)) return;   // kein Friendly Fire
@@ -723,7 +735,7 @@
       this.power = null;
       this.streak = 0;
       // Todesbildschirm: kurz auf den Killer schauen, dann Respawn. Die eigene Figur verschwindet so lange unter der Map.
-      this.dead = this.deathTime;
+      this.dead = this.deathTime(this.net.peer.id);
       this.killer = from;
       this.deathAt = this.player.position.clone();
       this.corpse = this.onDeath ? this.onDeath({ at, velocity, head }) : null;
@@ -802,7 +814,7 @@
       this.since += dt;
       this.safe -= dt;
       if (this.dead > 0) {
-        this.dead -= dt;
+        if (!this.medic.helper) this.dead -= dt;   // solange jemand hilft, wartet der Respawn
         if (this.dead <= 0) this.respawn();
       }
       this.updatePacks(dt);

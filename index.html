@@ -26,6 +26,7 @@
     <div id="mg" class="hidden"><span></span><div class="bar"><b></b></div></div>
     <div id="arty" class="hidden"></div>
     <div id="vehicle" class="hidden"><span></span><div class="bar"><b></b></div></div>
+    <div id="medic" class="hidden"><span></span><div class="bar"><b></b></div></div>
     <div id="gunmark" class="hidden"></div>
     <div id="marks"></div>
     <div id="conquest" class="hidden"></div>
@@ -197,7 +198,7 @@
       <p id="menu-hint"></p>
       <button id="back" class="link">← Back</button>
       <button class="link" data-open-settings>⚙ Settings</button>
-      <p class="keys"><b>WASD</b> Move · <b>Mouse</b> Aim · <b>Shift</b> Sprint · <b>Space</b> Jump, in the air double jump (on walls: wallrun) · <b>C</b> Slide / Crouch, in the air Slam · <b>Q</b> Dash · <b>E</b> Grappling hook · <b>V</b> Kick · <b>LMB</b> Fire (Supernova / Ragnarök: hold) · <b>RMB</b> Zoom · <b>R</b> Reload · <b>1/2/Wheel</b> Swap to the Deagle and back · <b>X</b> Missile (6 kills) · <b>B</b> Heavy MG (8 kills) · <b>F</b> Use an MG / artillery · <b>G</b> Gunship (10 kills) · <b>T</b> Honk · <b>Enter</b> Chat (multiplayer) · <b>TAB/ESC</b> Menu</p>
+      <p class="keys"><b>WASD</b> Move · <b>Mouse</b> Aim · <b>Shift</b> Sprint · <b>Space</b> Jump, in the air double jump (on walls: wallrun) · <b>C</b> Slide / Crouch, in the air Slam · <b>Q</b> Dash · <b>E</b> Grappling hook · <b>V</b> Kick · <b>LMB</b> Fire (Supernova / Ragnarök: hold) · <b>RMB</b> Zoom · <b>R</b> Reload · <b>1/2/Wheel</b> Swap to the Deagle and back · <b>X</b> Missile (6 kills) · <b>B</b> Heavy MG (8 kills) · <b>F</b> Use an MG / artillery, hold to revive a mate (Realistic modes) · <b>G</b> Gunship (10 kills) · <b>T</b> Honk · <b>Enter</b> Chat (multiplayer) · <b>TAB/ESC</b> Menu</p>
     </div>
   </div>
 
@@ -211,7 +212,7 @@
     // Klassische Skripte statt ES-Module, damit ein Doppelklick auf index.html genügt.
     const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
     const FILES = [
-      'config', 'util', 'audio', 'input', 'glass', 'figure', 'ragdoll', 'space', 'terrain', 'breakables', 'world', 'frontline', 'valley', 'maps', 'effects', 'viewmodels', 'scope-optic', 'shotgun', 'deagle', 'heavy-weapons', 'rail-cannon', 'supernova', 'ragnarok', 'attachments', 'explosion', 'singularity', 'orbital', 'gunship', 'missile', 'turret', 'projectiles', 'vehicles', 'conquest', 'tactics', 'tacmap',
+      'config', 'util', 'audio', 'input', 'glass', 'figure', 'ragdoll', 'space', 'terrain', 'breakables', 'world', 'frontline', 'valley', 'maps', 'effects', 'viewmodels', 'scope-optic', 'shotgun', 'deagle', 'heavy-weapons', 'rail-cannon', 'supernova', 'ragnarok', 'attachments', 'explosion', 'singularity', 'orbital', 'gunship', 'missile', 'turret', 'projectiles', 'vehicles', 'conquest', 'tactics', 'medic', 'tacmap',
       'camera-rig', 'player', 'weapons', 'targets', 'hud', 'net', 'party', 'career', 'weather', 'match', 'gadgets', 'artillery', 'nav', 'bot-drivers', 'bots', 'chat', 'cheats', 'menu', 'game'
     ];
     if (new URLSearchParams(location.search).has('debug')) FILES.splice(1, 0, 'selftest');

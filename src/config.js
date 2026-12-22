@@ -127,15 +127,18 @@ FPS.CONFIG = {
       mantle: { time: 0.6, exitSpeed: 2 }
     }
   },
-  realism: { damage: 1.7, push: 0.15, hipSpread: 0.03, deathTime: 5 },   // mehr Schaden, kaum Wegschleudern, ungenau aus der Hüfte
+  realism: { damage: 1.7, push: 0.15, hipSpread: 0.03, deathTime: 7 },   // mehr Schaden, kaum Wegschleudern, ungenau aus der Hüfte
 
   // Geschütze auf der Map FRONTLINE (F): Ziel von oben wählen, Granate fliegt ein paar Sekunden.
   artillery: { radius: 9, damage: 240, flight: 2.6, reload: 7, spread: 2.5, minRange: 45, reach: 3, launchSpeed: 20, launchLift: 16, shockwaveTime: 0.6, debris: 110 },
 
+  // Wiederbeleben (F halten). time: Sekunden, reach: Meter, hp: Leben danach, skip: so lange wartet man mindestens, help: Umkreis, aus dem Bots kommen, show: Sichtweite des Kreuzes
+  revive: { time: 2, reach: 2.4, hp: 50, skip: 2.5, help: 14, show: 70 },
+
   // Modus CONQUEST. captureTime: Sekunden von neutral bis erobert (allein), bleedTime: Takt, in dem das schwächere Team Tickets verliert.
   conquest: { tickets: 120, captureTime: 9, maxCrew: 3, bleedTime: 5 },
-  // BREAKTHROUGH: Tickets der Angreifer, Nachschub pro eroberter Flagge; pace = so viel schneller als in CONQUEST wechselt eine Flagge; Maps überschreiben Werte mit push: {…}; line = Grenze des mittleren Abschnitts (Anteil der halben Map)
-  breakthrough: { tickets: 70, reward: 20, pace: 2.2, line: 0.1 },
+  // BREAKTHROUGH: Tickets der Angreifer, Nachschub pro eroberter Flagge; pace = so viel schneller als in CONQUEST wechselt eine Flagge; Maps überschreiben Werte mit push: {…}; hold = so viele Sekunden länger warten Verteidiger auf den Wiedereinstieg; line = Grenze des mittleren Abschnitts (Anteil der halben Map)
+  breakthrough: { tickets: 70, reward: 12, pace: 1.5, hold: 10, line: 0.1 },
   // Unterstützung in REALISTIC und CONQUEST: Kosten in Punkten (Kill 1, Flagge 2, Fahrzeug 2), dazu Granaten pro Leben. boing: Sekunden zwischen zwei Schleudergranaten.
   support: { recon: 2, barrage: 4, strike: 6, max: 9, reconTime: 25, shells: 10, spotTime: 7, frags: 2, smokes: 1, boing: 5 },
 

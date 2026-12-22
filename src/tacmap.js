@@ -65,7 +65,7 @@
     }
 
     draw() {
-      const { player, net, match, vehicles, tactics, conquest } = this.ctx;
+      const { player, net, match, vehicles, tactics, medic, conquest } = this.ctx;
       const { pen, canvas, half, big } = this;
       const size = big ? 640 : 220;
       if (canvas.width !== size) canvas.width = canvas.height = size;
@@ -126,6 +126,11 @@
         if (v.kind === 'heli') { pen.fillRect(-8 * k, -3 * k, 16 * k, 3 * k); }
         pen.fillStyle = '#000'; pen.fillRect(-1, -h - 3, 2, h);
         pen.restore();
+      }
+      for (const f of medic.fallen.values()) {   // gefallene Kameraden
+        if (!f.mark) continue;
+        const [px, py] = place(f.at.x, f.at.z);
+        pen.fillStyle = '#ff5a6a'; pen.fillRect(px - 5 * k, py - 1.7 * k, 10 * k, 3.4 * k); pen.fillRect(px - 1.7 * k, py - 5 * k, 3.4 * k, 10 * k);
       }
       for (const [id, r] of net.remotes) {
         if (r.target.y < -50) continue;

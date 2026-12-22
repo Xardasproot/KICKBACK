@@ -430,7 +430,9 @@
   const match = new FPS.Match({ net, player, hud, sound, scene });
   match.onDeath = ({ at, velocity, head }) => {
     mirror.setGun(mirrorGun = weapons.current ? weapons.current.cfg.id : 'ar15');
-    return ragdolls.spawn(mirror, { at, head, velocity: vec(...velocity), material: match.bodyMaterial(net.peer.id) || undefined });
+    const doll = ragdolls.spawn(mirror, { at, head, velocity: vec(...velocity), material: match.bodyMaterial(net.peer.id) || undefined });
+    medic.fell(net.peer.id, at, doll);
+    return doll;
   };
 
   // Gunship im Multiplayer: Einschläge treffen Mitspieler, die anderen sehen die Explosion.
@@ -466,13 +468,15 @@
     if (msg.e === 'seat' || msg.e === 'veh' || msg.e === 'gun' || msg.e === 'vhit' || msg.e === 'vh') return vehicles.receive(id, msg);
     if (msg.e === 'spot' || msg.e === 'uav' || msg.e === 'plane') return tactics.receive(id, msg);
     if (msg.e === 'chaos' || msg.e === 'infect') return match.party.receive(msg);
+    if (msg.e === 'aid' || msg.e === 'up') return medic.receive(id, msg);
     if (msg.e === 'flag') return conquest.active && conquest.receive(msg.a);
     if (msg.e === 'died' && remote) {
       // trust boundary: Lage und Schwung nur als endliche Zahlen
       const numbers = (v, n) => Array.isArray(v) && v.length === n && v.every(Number.isFinite);
       const velocity = numbers(msg.k, 3) ? vec(...msg.k).clampLength(0, 60) : vec(0, 2, 0);
       const at = numbers(msg.a, 4) ? msg.a : [...remote.group.position.toArray(), remote.group.rotation.y];
-      ragdolls.spawn(remote.figure, { at, velocity, head: msg.n === 1, material: remote.wantMat || remote.mainMat });
+      const doll = ragdolls.spawn(remote.figure, { at, velocity, head: msg.n === 1, material: remote.wantMat || remote.mainMat });
+      medic.fell(id, at, doll);
       burst(vec(at[0], at[1], at[2]), remote.figure.tint[0].material.color);
     }
     if (msg.e === 'lance') {   // trust boundary: 3 endliche Zahlen
@@ -640,9 +644,10 @@
     eye: eyePosition,
     aim: () => new THREE.Vector3(0, 0, -1).applyQuaternion(rig.aimQuaternion(player, aim))
   });
-  const tacmap = new FPS.TacMap({ world, net, match, player, vehicles, tactics, conquest, camera });
+  const medic = match.medic = new FPS.Medic({ scene, net, match, player, vehicles, ragdolls, conquest, hud, sound, camera, space: () => world.space });
+  const tacmap = new FPS.TacMap({ world, net, match, player, vehicles, tactics, medic, conquest, camera });
   const weather = new FPS.Weather({ scene, world, camera, sound });
-  const bots = new FPS.Bots({ world, net, match, player, turrets, artillery, projectiles, vehicles, conquest, tactics, sound, camera });
+  const bots = new FPS.Bots({ world, net, match, player, turrets, artillery, projectiles, vehicles, conquest, tactics, medic, sound, camera });
 
   const menu = new FPS.Menu({
     sound, input, video,
@@ -907,6 +912,7 @@
       vehicles.place();
       match.update(dt);
       tactics.update(dt);
+      medic.update(dt);
     }
     singularities.update(dt);
     orbital.update(dt);
@@ -928,6 +934,7 @@
     } else if (playing && match.dead > 0) {
       player.hook = null;
       if (conquest.active) conquest.pick(input);
+      medic.wait(input);
       match.deathView(camera);   // Todesbildschirm: keine Steuerung, Blick auf den Killer
       input.dx = input.dy = 0;
     } else if (playing && vehicles.frame(dt, input, camera)) {
@@ -959,6 +966,7 @@
       boosts(dt);
       gadgets.control(dt, input);
       swapWeapon();
+      medic.control(dt, input);
       turrets.control(input);
       artillery.control(input);
       weapons.update(dt, input, player);
@@ -1116,7 +1124,7 @@
       gadgets,
       turrets,
       artillery,
-      projectiles, vehicles, conquest, tactics, tacmap,
+      projectiles, vehicles, conquest, tactics, medic, tacmap,
       bots,
       ragdolls,
       chat,

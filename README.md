@@ -8,7 +8,7 @@ Locally: double-click `index.html`. No build, no install. Three.js (CDN) needs a
 
 ## Solo vs bots
 
-**SOLO VS BOTS** on the start screen plays every game mode against 1–25 bots (easy, normal, hard) without a connection. The lobby picks map, mode, rules, number and difficulty. The game pauses while the menu is open. Bots walk, climb, fetch medipacks, use the fixed MGs and the artillery, throw grenades, and in Conquest and Breakthrough they capture flags, drive tanks and jeeps and fly helicopters. A bot is a fake guest: it sends the same packets as a real player (`src/bots.js`), and finds its way on a grid built from the map's collision boxes (`src/nav.js`), so it works on every map.
+**SOLO VS BOTS** on the start screen plays every game mode against 1–25 bots (easy, normal, hard) without a connection. The lobby picks map, mode, rules, number and difficulty. The game pauses while the menu is open. Bots walk, climb, fetch medipacks, use the fixed MGs and the artillery, throw grenades, revive fallen mates, and in Conquest and Breakthrough they capture flags, drive tanks and jeeps and fly helicopters. A bot is a fake guest: it sends the same packets as a real player (`src/bots.js`), and finds its way on a grid built from the map's collision boxes (`src/nav.js`), so it works on every map.
 
 ## Multiplayer
 
@@ -20,7 +20,7 @@ Game modes (100 HP; all weapons allowed – Supernova and Ragnarök blasts kill 
 - **Team Deathmatch** – Red vs Blue (the host shuffles the teams), first team to 15 kills wins, no friendly fire.
 - **Gun Game** – every kill gives you the next weapon (AR-15 → Super Shotgun → Sniper → Rail-Cannon → Super Shotgun → Sniper), first through the ladder wins.
 - **Hot Potato** – one player carries a bomb with a 15 s fuse. Kick or touch someone to pass it on; when it blows, everyone else scores. First to 5. Guns only push.
-- **Realistic** – Red vs Blue, slow movement: no hook, dash, slide, double jump, slam or wallrun, no recoil jumps. Damage × 1.7, 5 s respawn, no crosshair, inaccurate from the hip, no killstreaks or power-ups, enemy names hidden. Only AR-15, LMG, Super Shotgun, Sniper, Rocket Launcher and Deagle. Same grenades, spotting and support as Conquest. First team to 20 kills. Values: `realistic` and `realism` in `src/config.js`.
+- **Realistic** – Red vs Blue, slow movement: no hook, dash, slide, double jump, slam or wallrun, no recoil jumps. Damage × 1.7, 7 s respawn (**Space** deploys earlier), hold **F** next to a fallen mate to revive them, no crosshair, inaccurate from the hip, no killstreaks or power-ups, enemy names hidden. Only AR-15, LMG, Super Shotgun, Sniper, Rocket Launcher and Deagle. Same grenades, spotting and support as Conquest. First team to 20 kills. Values: `realistic` and `realism` in `src/config.js`.
 - **Conquest** – Red vs Blue with the Realistic rules, made for IRON VALLEY: see below.
 - **Breakthrough** – the flags of Conquest, one sector after the other: Red attacks from the south, Blue defends. Taken flags stay taken, and most of a sector's flags (2 of 3) open the next one. Red wins with the last flag, Blue wins when Red has no tickets left (70, plus 20 per flag; fewer on IRON VALLEY). Made for FRONTLINE, great on IRON VALLEY. Values: `breakthrough` in `src/config.js`.
 - **Infected** – one player (one in six) starts infected: no gun, but claws (left click) and the hook. Whoever dies joins the hunt. Survive 2 minutes to win.
@@ -117,6 +117,7 @@ Values: `conquest`, `support`, `vehicles` and `projectiles` in `src/config.js`.
 | `src/vehicles.js` | Tanks and jeeps: driving, seats, guns, damage |
 | `src/conquest.js` | Conquest and Breakthrough: flags, sectors, tickets, deploying |
 | `src/tactics.js` | Spotting, grenades, recon, barrage, air strike |
+| `src/medic.js` | Reviving fallen team mates in the realistic modes |
 | `src/tacmap.js` | Minimap and big map |
 | `src/party.js` | CHAOS rules and Infected |
 | `src/nav.js`, `src/bots.js`, `src/bot-drivers.js` | Path finding, bots, bots in vehicles |
