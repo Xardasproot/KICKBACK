@@ -202,6 +202,9 @@
       const before = this.storm;
       this.storm = map.blizzard && match.real && match.mode ? stormAt(match.since) : 0;
       if (this.storm && !before && playing) match.announce('BLIZZARD');
+      const under = match.real && match.mode && world.caves.length;   // Klang im Stollen, nur in den Kriegsmodi
+      sound.cave = under ? world.space.cave(camera.position.x, camera.position.z, camera.position.y) : null;
+      sound.inside = under ? (at) => world.space.cave(at.x, at.z, at.y + 0.5) : null;
       this.skis.update(dt, playing);
       if (!this.rides.length) { sound.wind(0); if (this.shown) this.show(''); return; }
       this.move();

@@ -202,6 +202,19 @@
       this.hall.buffer = hallImpulse;
       this.hall.connect(this.master);
 
+      // Nachhall im Stollen: kurz, dicht und ohne Höhen (cave: siehe place)
+      const rock = ctx.createBuffer(2, ctx.sampleRate * 1.1, ctx.sampleRate);
+      for (let c = 0; c < 2; c++) {
+        const channel = rock.getChannelData(c);
+        for (let i = 0, low = 0; i < channel.length; i++) {
+          low += ((Math.random() * 2 - 1) - low) * 0.35;
+          channel[i] = low * Math.pow(1 - i / channel.length, 2.2) * (i % 3300 < 260 ? 1.6 : 1);
+        }
+      }
+      this.tunnel = ctx.createConvolver();
+      this.tunnel.buffer = rock;
+      this.tunnel.connect(this.master);
+
       // Verzerrer für den übersteuerten Knall.
       this.distortion = ctx.createWaveShaper();
       const curve = new Float32Array(1024);
@@ -221,17 +234,24 @@
       node.gain.exponentialRampToValueAtTime(gain, t + attack);
       node.gain.exponentialRampToValueAtTime(0.0001, t + duration);
       const out = drive ? this.distortion : this.master;
+      let tail = node;
+      if (this.muffled) {   // nur in place(): dazwischen liegt Fels
+        tail = ctx.createBiquadFilter();
+        tail.type = 'lowpass';
+        tail.frequency.value = 420;
+        node.connect(tail);
+      }
       if (this.side) {   // nur in place(): Richtung des Geräuschs
         const pan = ctx.createStereoPanner();
         pan.pan.value = this.side;
-        node.connect(pan);
+        tail.connect(pan);
         pan.connect(out);
-      } else node.connect(out);
-      for (const [amount, target] of [[wet, this.reverb], [long, this.hall]]) {
+      } else tail.connect(out);
+      for (const [amount, target] of [[wet, this.reverb], [long, this.hall], [this.cave && gain > 0.12 ? (this.muffled ? 0.15 : 0.4) : 0, this.tunnel]]) {
         if (amount <= 0) continue;
         const send = ctx.createGain();
         send.gain.value = amount;
-        node.connect(send);
+        tail.connect(send);
         send.connect(target);
       }
       return { node, t };
@@ -243,9 +263,11 @@
         const { position: p, matrixWorld: { elements: m } } = this.ear;
         const x = at.x - p.x, z = at.z - p.z, d = Math.hypot(x, z);
         this.side = d < 0.5 ? 0 : (x * m[0] + z * m[2]) / d * 0.85 * Math.min(1, d / 4);
+        this.muffled = !!this.inside && !!this.inside(at) !== !!this.cave;   // inside(at): liegt der Ort im Stollen? cave: steht man selbst in einem?
       }
       play();
       this.side = 0;
+      this.muffled = false;
     }
 
     noise({ duration, gain, type = 'lowpass', from, to = from, delay = 0, ...routing }) {
