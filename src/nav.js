@@ -69,7 +69,7 @@
 
     /** Passt ein Körper zwischen y und top in das Feld? Niedrige Stufen zählen nicht. */
     clear(c, y, top) {
-      return !this.boxes[c].some((b) => b.min.y < top - 0.01 && b.max.y > y + STEP);
+      return !this.boxes[c].some((b) => b.min.y < top - 0.01 && b.max.y > y + STEP && !b.door)   /* Tore öffnen Bots selbst */;
     }
 
     /** Knoten im Feld c nahe der Höhe y (oder -1). */

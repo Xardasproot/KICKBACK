@@ -218,12 +218,44 @@
       for (const z of [-12, 1]) { w.box(197.5 * s, 0, z * s, 3, 2.4, 1.1, WOOD); for (let i = 0; i < 3; i++) deco(197.5 * s, 0.5 + i * 0.75, z * s, 3.1, 0.28, 1.3, OLIVE); }
       w.crate(191 * s, -8 * s, 1.2, 0);
       post(189 * s, -9 * s, 0, yaw, 2);
+      for (const [x, z, alongX] of [[0, 21, false], [0, 78, false], [-55, 20, false], [72.5, 17.5, false], [117, 0, true]]) blastDoor(w, x * s, z * s, 0, alongX);
       // Gleis im Hauptstollen, Sperren in den Seitenstollen
       for (const x of [-0.75, 0.75]) deco(x * s, 0, 24 * s, 0.1, 0.1, 17, STEEL);
       k.bags(-81 * s, 82 * s, 1.7, 0.6, 1.05, 0); post(-81 * s, 80.8 * s, 0, yaw + Math.PI, side);
       k.bags(76 * s, 84 * s, 1.7, 0.6, 1.05, 0); post(76 * s, 82.8 * s, 0, yaw + Math.PI, side);
       k.bags(211 * s, 78 * s, 1.7, 0.6, 1.05, 0); post(211 * s, 76.8 * s, 0, yaw + Math.PI, side);
     });
+  }
+
+  /** Panzertor quer im Stollen; alongX: der Gang läuft in x-Richtung. Fährt nach oben in den Fels. */
+  function blastDoor(w, x, z, y, alongX, half = 2.5, tall = 4) {
+    const side = (o) => (cells.get(`${Math.floor((alongX ? x : x + o) / CELL)},${Math.floor((alongX ? z + o : z) / CELL)}`) || []).some((c) => c.y === y);
+    console.assert([-half + 0.5, 0.1, half - 0.5].every(side) && !side(half + 0.5) && !side(-half - 0.5), 'summit: blast door does not fit', x, z);
+    const mesh = new THREE.Group();
+    const part = (sx, sy, sz, px, py, pz, color, solid = false) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(...(alongX ? [sz, sy, sx] : [sx, sy, sz])), FPS.util.flat(color));
+      m.position.set(alongX ? pz : px, py, alongX ? px : pz);
+      m.userData.roll = true;   // bewegt sich: Kugeln prüfen es einzeln
+      mesh.add(m);
+      if (solid) w.solids.push(m);
+    };
+    part(half * 2, tall, 0.26, 0, tall / 2, 0, 0x59636b, true);
+    for (const e of [-1, 1]) {
+      for (const f of [-0.62, 0, 0.62]) part(0.22, tall - 0.1, 0.12, f * half, tall / 2, e * 0.17, 0x434b52);
+      for (const h of [0.5, tall - 0.6]) part(half * 2 - 0.1, 0.22, 0.12, 0, h, e * 0.17, 0x434b52);
+      for (let i = 0; i < half * 2 - 0.5; i++) part(0.5, 0.2, 0.05, -half + 0.5 + i, 0.14, e * 0.15, 0xd9a520);
+      part(0.7, 0.7, 0.1, 0, tall * 0.42, e * 0.2, 0x7b2f28);
+    }
+    mesh.position.set(x, y + tall, z);
+    w.root.add(mesh);
+    const glow = (color) => FPS.util.flat(color, { emissive: color, emissiveIntensity: 1.1 });
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(...(alongX ? [0.9, 0.12, 0.3] : [0.3, 0.12, 0.9])), glow(0x3ddc6a));
+    lamp.position.set(x, y + tall - 0.07, z);
+    w.root.add(lamp);
+    const box = new THREE.Box3(new THREE.Vector3(x - (alongX ? 0.15 : half), y + tall, z - (alongX ? half : 0.15)), new THREE.Vector3(x + (alongX ? 0.15 : half), y + tall * 2, z + (alongX ? half : 0.15)));
+    box.door = true;
+    w.colliders.push(box);
+    w.doors.push({ x, y, z, alongX, half, tall, mesh, lamp, box, red: glow(0xff3b30), green: glow(0x3ddc6a) });
   }
 
   /** Seilbahn (cable) oder Lastenaufzug: Fahrkorb und Fahrplan für mountain.js. a und b: Boden des Korbs an den beiden Enden. */
@@ -454,6 +486,7 @@
     spawns: [[0, 146, 0], [0, -146, Math.PI], [-20, 148, 0], [20, -148, Math.PI], [22, 150, 0], [-22, -150, Math.PI], [-10, 156, 0], [10, -156, Math.PI], [12, 158, 0], [-12, -158, Math.PI], [40, 162, 0], [-40, -162, Math.PI]],
     zone: [0, 0, TOP, 8], stand: [0, 128, 0],
     flags: FLAGS,
+    rooms: ROOMS.flatMap((r) => [1, -1].map((s) => [r.name.toUpperCase(), (r.x0 + r.x1) / 2 * s, (r.z0 + r.z1) / 2 * s, r.y])).filter(([name], i) => name !== 'GUARD' && (name !== 'HALL' || i === 0)),
     names: [['SUMMIT', 0, 16], ['WEST PASS', -135, 0], ['EAST PASS', 135, 0], ['RED HQ', 0, 266], ['BLUE HQ', 0, -266], ['RED VILLAGE', 62, 172], ['BLUE VILLAGE', -62, -172]],
     spotter: { name: 'SUMMIT', x: 0, y: TOP, z: 0, r: 30 },   // wer hier jemanden stehen hat, schießt genauer mit Haubitze und Mörser
     hot: [['FORTRESS HALL', 0, 0, 0], ['WEST PASS', -135, 22, 0], ['SUMMIT', 0, TOP, 0], ['EAST PASS', 135, 22, 0]].map(([title, x, y, z]) => ({ title, x, y, z })),

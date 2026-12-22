@@ -2,6 +2,7 @@
 (() => {
   const SIZE = 400;          // Pixel des Hintergrunds
   const RANGE = 62;          // Meter vom Spieler bis zum Rand der Minikarte
+  const INSIDE = 105;         // … der großen Karte unter Tage
   const TEAM = ['#ff4757', '#3b8dff'];
   const FOE = '#ff3b2f';
   const FRIEND = '#5dff9b';
@@ -100,15 +101,16 @@
       if (canvas.width !== size) canvas.width = canvas.height = size;
       const { yaw } = player;
       const at = match.dead > 0 ? match.deathAt : player.position;
-      const scale = big ? size / (half * 2) : size / 2 / Math.min(RANGE, half);
+      const shaft = this.ctx.world.caves.length && match.mode && this.ctx.world.space.cave(at.x, at.z, at.y + 0.5);
+      const whole = big && !(shaft && half > INSIDE * 2);   // unter Tage zeigt auch die große Karte nur die Umgebung
+      const scale = size / 2 / (whole ? half : Math.min(big ? INSIDE : RANGE, half));
       const cos = big ? 1 : Math.cos(yaw), sin = big ? 0 : Math.sin(yaw);
-      const cx = big ? 0 : at.x, cz = big ? 0 : at.z;
+      const cx = whole ? 0 : at.x, cz = whole ? 0 : at.z;
       const place = (x, z) => { const dx = (x - cx) * scale, dz = (z - cz) * scale; return [size / 2 + dx * cos - dz * sin, size / 2 + dx * sin + dz * cos]; };
       pen.setTransform(1, 0, 0, 1, 0, 0);
       pen.fillStyle = '#161d28';
       pen.fillRect(0, 0, size, size);
       pen.setTransform(cos, sin, -sin, cos, size / 2, size / 2);
-      const shaft = this.ctx.world.caves.length && match.mode && this.ctx.world.space.cave(at.x, at.z, at.y + 0.5);
       const sheet = shaft ? this.plan(levelOf(shaft.y)) : this.back, px0 = sheet.width;
       pen.scale(scale * half * 2 / px0, scale * half * 2 / px0);
       pen.drawImage(sheet, -(cx + half) * px0 / (half * 2), -(cz + half) * px0 / (half * 2));
@@ -165,7 +167,7 @@
       }
       match.toys.mark(pen, place, k);
       const { world } = this.ctx, { names } = FPS.MAPS[world.mapId];
-      if (big) this.weapons(place);
+      if (big) this.weapons(place, (y) => !shaft || levelOf(y) === levelOf(shaft.y));
       pen.setLineDash([3, 3]);
       for (const { a, b } of this.ctx.world.ropes) {   // Abseilseile: gestrichelt, Punkt am oberen Ende
         const [ax, ay] = place(a.x, a.z), [bx, by] = place(b.x, b.z);
@@ -173,6 +175,11 @@
         pen.fillStyle = '#e08a2c'; pen.beginPath(); pen.arc(ax, ay, 2 * k, 0, 7); pen.fill();
       }
       pen.setLineDash([]);
+      if (shaft) for (const { x, z, alongX, half, state } of this.ctx.world.doors) {   // Panzertore im Stollenplan: rot = zu
+        const [dx, dz] = alongX ? [0, half] : [half, 0];
+        pen.strokeStyle = state === 1 ? '#ff4b3e' : '#4be07a'; pen.lineWidth = big ? 4 : 3;
+        pen.beginPath(); pen.moveTo(...place(x - dx, z - dz)); pen.lineTo(...place(x + dx, z + dz)); pen.stroke();
+      }
       for (const ride of this.ctx.world.rides) {   // Seilbahn: Seil und fahrende Kabine, Aufzug: Kästchen
         const [x, y] = place(ride.at.x, ride.at.z), r = 3 * k;
         if (ride.sag) {
@@ -208,6 +215,10 @@
         else if (this.visible(id)) dot(p.x, p.z, 4 * k, FOE);
       }
       arrow(at.x, at.z, yaw, 8 * k, '#fff');
+      if (shaft && big) {
+        pen.textBaseline = 'middle'; pen.textAlign = 'center'; pen.font = 'bold 13px Bahnschrift, sans-serif'; pen.lineWidth = 3; pen.strokeStyle = '#000c'; pen.fillStyle = '#fff';
+        for (const [name, x, z, y] of FPS.MAPS[world.mapId].rooms || []) if (levelOf(y) === levelOf(shaft.y)) { const [px, py] = place(x, z); pen.strokeText(name, px, py); pen.fillText(name, px, py); }
+      }
       if (shaft) {
         pen.fillStyle = '#000a'; pen.fillRect(6, size - 24, 118, 18);
         pen.fillStyle = '#e7d8ae'; pen.font = 'bold 12px Bahnschrift, sans-serif'; pen.textAlign = 'left'; pen.textBaseline = 'middle';
@@ -226,16 +237,18 @@
     }
 
     /** Große Karte: feste MGs (Keil in Schussrichtung) und Geschütze (Kreis mit Rohr). */
-    weapons(place) {
+    weapons(place, shown) {
       const { pen } = this, { mgs, guns } = this.ctx.world;
       pen.strokeStyle = '#000'; pen.lineWidth = 1;
-      for (const [x, , z, yaw, kind] of mgs) {
+      for (const [x, y, z, yaw, kind] of mgs) {
+        if (!shown(y)) continue;
         const [px, py] = place(x, z);
         pen.save(); pen.translate(px, py); pen.rotate(-yaw);
         pen.beginPath(); pen.moveTo(0, 2); pen.lineTo(-4, -7); pen.lineTo(4, -7); pen.closePath();
         pen.fillStyle = kind ? '#ff9a5a' : '#ffe27a'; pen.fill(); pen.stroke(); pen.restore();
       }
-      for (const [x, , z, yaw] of guns) {
+      for (const [x, y, z, yaw] of guns) {
+        if (!shown(y)) continue;
         const [px, py] = place(x, z);
         pen.save(); pen.translate(px, py); pen.rotate(-yaw); pen.fillStyle = '#ff7a6a';
         pen.beginPath(); pen.arc(0, 0, 3.6, 0, 7); pen.fill(); pen.stroke(); pen.fillRect(-1, -9, 2, 7); pen.restore();

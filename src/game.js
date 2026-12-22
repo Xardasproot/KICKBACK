@@ -548,6 +548,7 @@
       if (remote) remote.kick = 1;
       return;
     }
+    if (msg.e === 'door' || msg.e === 'doors') return mountain.doors.receive(msg);
     if (msg.e === 'shell') return artillery.receive(msg);
     if (msg.e === 'proj' || msg.e === 'bang') return projectiles.receive(id, msg);
     if (msg.e === 'seat' || msg.e === 'veh' || msg.e === 'gun' || msg.e === 'vhit' || msg.e === 'vh') return vehicles.receive(id, msg);
@@ -851,7 +852,7 @@
   sound.ear = camera;
   match.senses = new FPS.Senses({ world, net, match, player, get soldier() { return soldier; }, sound, camera });
   const avalanche = new FPS.Avalanche({ scene, world, player, match, artillery, mayhem, smoke, debris, sound, rig, camera });
-  const mountain = match.mountain = new FPS.Mountain({ world, net, match, player, smoke, sound, rig, camera });
+  const mountain = match.mountain = new FPS.Mountain({ world, net, match, player, smoke, sound, rig, camera, bots: () => bots });
   const frost = new FPS.Frost({ scene, world, net, match, player, soldier: () => soldier, weapons, smoke, camera });
   match.crows = new FPS.Crows({ scene, world, net, match, player, bots: () => bots, sound, camera });
   match.express = new FPS.Express({ world, match, net, player, bots: () => bots, smoke, sound, rig });
