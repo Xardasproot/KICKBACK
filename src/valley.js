@@ -347,5 +347,5 @@
     }
   }
 
-  FPS.valley = { build, FLAGS, HALF };
+  FPS.valley = { build, FLAGS, HALF, roadGap };
 })();

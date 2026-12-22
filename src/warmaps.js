@@ -327,6 +327,7 @@
     const { roll } = k;
     const slope = (x, z, r) => { const hs = [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].map(([a, b]) => at(x + a, z + b)); return Math.max(...hs) - Math.min(...hs); };
     const free = (x, z, r, steep) => Math.abs(x) < 190 && Math.abs(z) < 190 && slope(x, z, r) < steep
+      && FPS.valley.roadGap(x, z) > r + 4 && !w.posts.some((p) => Math.hypot(p[0] - x, p[1] - z) < r + 1.5)
       && !w.colliders.some((b) => x > b.min.x - r && x < b.max.x + r && z > b.min.z - r && z < b.max.z + r)
       && !w.breakables.list.some((i) => Math.hypot(i.at.x - x, i.at.z - z) < r + 1);
     /** Nächster freier, flacher Platz um einen Wunschpunkt, für beide Seiten zugleich. */
@@ -339,7 +340,7 @@
     };
     const tube = (r0, r1, len) => new THREE.CylinderGeometry(r0, r1, len, 9).rotateX(Math.PI / 2);
     // Abgestürzter Bomber: Rumpf in zwei Teilen, abgerissene Tragfläche, Leitwerk
-    place(86, 104, 7, 2.6, (x, z, s) => {
+    place(74, 96, 7, 2.6, (x, z, s) => {
       const y = at(x, z);
       k.prop(tube(1.5, 1.25, 9), 0x59633f, x, y + 1.1, z, [0.05, 0.3 * s, 0], true);
       k.prop(tube(0.9, 1.5, 2.4), 0x7f8b93, x - s * 1.7, y + 1.0, z - 5.4, [0.05, 0.3 * s, 0], true);
