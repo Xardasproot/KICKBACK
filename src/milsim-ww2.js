@@ -10,6 +10,8 @@
   /** Gerades Magazin. */
   const straight = (color, w, h, d, y, z, tilt = 0) => { const g = new THREE.Group(); box(g, color, w, h, d, 0, y, z, tilt); return g; };
 
+  Object.assign(FPS.milsimKit, { hands });
+
   FPS.viewmodels.garand = () => {
     const group = new THREE.Group();
     box(group, WALNUT, 0.054, 0.056, 0.5, 0, -0.02, -0.16);

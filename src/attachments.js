@@ -1,7 +1,7 @@
 // Aufsätze: verändern die Werte einer Waffe (Faktoren auf Pfade in config.js) und bauen sichtbare Teile ans Modell.
 (() => {
   const { box, tube } = FPS.viewmodelKit;
-  const SIM = ['ak', 'famas', 'smg', 'dmr', 'pistol', 'scar', 'kar', 'p90', 'revolver', 'g18', 'amr', 'val', 'aa12', 'mg42', 'garand', 'stg', 'bar', 'mp40', 'thompson', 'luger'];   // gibt es nur im Modus REALISTIC
+  const SIM = ['ak', 'famas', 'smg', 'dmr', 'pistol', 'scar', 'kar', 'p90', 'revolver', 'g18', 'amr', 'val', 'aa12', 'mg42', 'garand', 'stg', 'bar', 'mp40', 'thompson', 'luger', 'ppsh', 'svd', 'pkm', 'crossbow', 'coach'];   // gibt es nur im Modus REALISTIC
   const LIGHT = ['ar15', 'sniper', 'deagle', 'lmg', ...SIM];
   const NORMAL = ['ar15', 'shotgun', 'sniper', 'deagle', 'lmg', 'rocket', ...SIM, 'pump', 'm79'];
   const ALL = Object.keys(FPS.CONFIG.weapons);
@@ -98,6 +98,11 @@
     bar: { sight: [0, 0.1, 0.0, 0.045], mag: [0, -0.19, -0.1, 0.042, 0.09, 0], stock: [0, -0.04, 0.29, 0.056, 0.06, 0.1], side: [0.045, 0.0, -0.36] },
     mp40: { sight: [0, 0.078, -0.02, 0.036], mag: [0, -0.23, -0.12, 0.032, 0.042, 0], stock: [0, -0.02, 0.27, 0.06, 0.03, 0.08], side: [0.04, 0.0, -0.22] },
     thompson: { sight: [0, 0.09, 0.0, 0.036], mag: [0, -0.21, -0.08, 0.032, 0.056, 0], stock: [0, -0.045, 0.3, 0.056, 0.06, 0.1], side: [0.04, 0.0, -0.28] },
+    ppsh: { sight: [0, 0.076, 0.0, 0.036], mag: [0, -0.18, -0.13, 0.05, 0.05, 0], stock: [0, -0.065, 0.28, 0.056, 0.06, 0.1], side: [0.04, 0.0, -0.26] },
+    svd: { sight: [0, 0.112, -0.07, 0.05], mag: [0, -0.18, -0.1, 0.04, 0.084, -0.2], stock: [0, -0.06, 0.29, 0.056, 0.06, 0.1], side: [0.045, 0.0, -0.36] },
+    pkm: { sight: [0, 0.112, -0.02, 0.045], mag: [0.02, -0.19, -0.08, 0.094, 0.17, 0], stock: [0, -0.01, 0.28, 0.056, 0.06, 0.1], side: [0.045, 0.0, -0.36] },
+    crossbow: { sight: [0, 0.074, 0.0, 0.036], stock: [0, -0.03, 0.24, 0.056, 0.05, 0.1], mag: [0, -0.06, -0.1, 0.05, 0.05, 0], side: [0.04, -0.03, -0.24] },
+    coach: { sight: [0, 0.044, 0.0, 0.026], stock: [0, -0.1, 0.1, 0.042, 0.03, 0.058], mag: [0, 0.0, 0.0, 0.05, 0.05, 0], side: [0.0, -0.04, -0.13] },
     luger: { sight: [0, 0.054, 0.0, 0.026], mag: [0, -0.125, 0.066, 0.036, 0.05, 0.42], stock: [0, -0.1, 0.055, 0.042, 0.03, 0.058], side: [0, -0.02, -0.1] },
     revolver: { sight: [0, 0.07, 0.02, 0.028], mag: [0, 0.0, 0.0, 0.05, 0.05, 0], stock: [0, -0.1, 0.085, 0.044, 0.03, 0.056], side: [0, -0.012, -0.17] },
     g18: { sight: [0, 0.056, 0.0, 0.026], mag: [0, -0.22, 0.0, 0.034, 0.05, 0.22], stock: [0, -0.1, 0.03, 0.044, 0.03, 0.062], side: [0, -0.034, -0.11] },

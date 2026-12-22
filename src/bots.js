@@ -293,6 +293,7 @@
         const shooter = from === this.ctx.net.peer.id ? this.ctx.player.position : this.byId(from)?.player.position;
         if (shooter) this.tactics.suppress(bot, 0.4, shooter);
       } else bot.hp -= damage * match.harm(bot.id);
+      if (cause === 'cryo') match.mayhem.chill(bot.player);
       bot.alert = { id: from, time: 4 };
       bot.look = Math.min(bot.look, 0.1);
       if (bot.hp <= 0) this.die(bot, from, cause, head);
@@ -817,7 +818,7 @@
       this.unstick(bot, dt, !!dir, input);
       const cfg = FPS.CONFIG.weapons[bot.weapon];
       if (this.ctx.vehicles.list.length) this.ctx.vehicles.pushOut(p);
-      p.update(dt, input, !!target && real, (cfg.moveSpeedFactor || 1) * (match.bomb && match.bomb.to === bot.id ? 1.2 : 1) * (hunter ? 0.98 : 1) * match.party.speed * 0.92);
+      p.update(dt, input, !!target && real, (cfg.moveSpeedFactor || 1) * (match.bomb && match.bomb.to === bot.id ? 1.2 : 1) * (hunter ? 0.98 : 1) * (match.fun ? match.mayhem.pace(p) : 1) * match.party.speed * 0.92);
     }
 
     /** Ist ein Schritt in diese Richtung sicher (Boden auf ähnlicher Höhe)? */

@@ -485,6 +485,7 @@ h1 span { color: #ff7a3d; }
 .card.sim.crazy svg { fill: #ffb52e; }
 .card.sim.crazy.selected { border-color: #ffb52e; }
 #hud.disco::before { content: ''; position: absolute; inset: 0; background: linear-gradient(120deg, #ff2ad4, #2ad4ff, #d4ff2a); opacity: .28; animation: disco 1.92s linear infinite; }
+#hud.frozen::before { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 16vmin 5vmin rgba(200, 240, 255, .8); }
 @keyframes disco { to { filter: hue-rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { #hud.disco::before { animation: none; } }
 .card.sim small { font-size: 11px; letter-spacing: 2px; opacity: .7; }

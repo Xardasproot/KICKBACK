@@ -249,6 +249,44 @@
       recoil: { pitch: 0.02, yaw: 0.007, escalation: 0, maxHeat: 14, permanent: 0.35, recover: 8, shake: 0.26, fovKick: 1.8, roll: 0.02 }, pattern: [[1, 0.2], [1, -0.3]],
       viewKick: { back: 0.06, up: 0.014, rise: 0.22, roll: 0.06, side: 0.012 }
     },
+    ppsh: {
+      name: 'PPSH-41', kind: 'SUBMACHINE GUN', caliber: '7.62 × 25', velocity: 488, drag: 0.0026, damage: 38, pen: 17, wall: 0.16, modes: ['auto', 'semi'], mags: 4, weight: 5.3, zero: 50,
+      info: 'Seventy-one rounds in a drum and a thousand a minute. Buzzes like a hornet. The drum takes ages to change.',
+      fireInterval: 0.062, reloadTime: 3.6, reloadEmpty: 4.3, adsTime: 0.26, adsFov: 56, magSize: 71, handling: 1.02, flash: 1, loud: 0.9,
+      spread: { base: 0.028, ads: 0.0026, perShot: 0.0005, max: 0.012, recover: 0.022, move: 0.009, air: 0.08 },
+      recoil: { pitch: 0.0075, yaw: 0.0065, escalation: 0, permanent: 0.7, recover: 8, shake: 0.24, fovKick: 1.3 }, pattern: RIFLE
+    },
+    svd: {
+      name: 'SVD DRAGUNOV', kind: 'MARKSMAN RIFLE', caliber: '7.62 × 54 R', velocity: 830, drag: 0.0008, damage: 106, pen: 60, wall: 0.76, modes: ['semi'], mags: 7, weight: 4.4, zero: 150,
+      info: 'Lighter and harder hitting than the MK14, but only ten rounds and it climbs. One chest hit without a plate kills.',
+      fireInterval: 0.24, reloadTime: 2.6, reloadEmpty: 3.4, adsTime: 0.36, adsFov: 19, magSize: 10, handling: 1.2, flash: 1.7, loud: 1.4, scope: true, vignette: 0.9,
+      spread: { base: 0.045, ads: 0.0004, perShot: 0.0018, max: 0.006, recover: 0.008, move: 0.02, air: 0.1 },
+      recoil: { pitch: 0.046, yaw: 0.015, escalation: 0, permanent: 0.6, recover: 4.5, shake: 0.6, fovKick: 3.8 }, pattern: [[1, 0.3], [1, 0.4], [1, -0.4], [1, 0.2]],
+      viewKick: { back: 0.15, up: 0.03, rise: 0.32, roll: 0.12, side: 0.02, ads: { back: 0.25, rise: 0.4, shift: 0.45 } }
+    },
+    pkm: {
+      name: 'PKM', kind: 'GENERAL PURPOSE MG', caliber: '7.62 × 54 R', velocity: 825, drag: 0.0009, damage: 88, pen: 56, wall: 0.72, modes: ['auto'], mags: 3, weight: 9.2, zero: 100, tracer: 4, bipod: true,
+      info: 'Slower than the MG 42 and far easier to hold. A hundred rounds that go through walls and the men behind them.',
+      fireInterval: 0.09, reloadTime: 5.8, reloadEmpty: 6.6, adsTime: 0.56, adsFov: 54, magSize: 100, handling: 1.78, flash: 1.7, loud: 1.35,
+      spread: { base: 0.06, ads: 0.0016, perShot: 0.0005, max: 0.009, recover: 0.015, move: 0.032, air: 0.13 },
+      recoil: { pitch: 0.021, yaw: 0.014, escalation: 0, permanent: 0.68, recover: 6, shake: 0.45, fovKick: 2.3 }, pattern: RIFLE
+    },
+    crossbow: {
+      sound: 'bowstring', name: 'CROSSBOW', kind: 'SILENT', caliber: 'BROADHEAD BOLT', velocity: 112, drag: 0.0012, damage: 150, pen: 54, wall: 0.1, modes: ['semi'], mags: 14, weight: 3.4, zero: 30, tracer: 0, quiet: true,
+      info: 'No flash, no bang – nobody knows you exist. One bolt kills. Aim well above anyone further than 40 m, then crank again.',
+      fireInterval: 0.3, reloadTime: 3.1, reloadEmpty: 3.1, adsTime: 0.28, adsFov: 46, magSize: 1, handling: 1, flash: 0.01, loud: 0.16,
+      spread: { base: 0.03, ads: 0.0008, perShot: 0, max: 0.01, recover: 0.05, move: 0.012, air: 0.07 },
+      recoil: { pitch: 0.012, yaw: 0.005, escalation: 0, permanent: 0.2, recover: 7, shake: 0.18, fovKick: 1.4 }, pattern: [[1, 0.2]],
+      viewKick: { back: 0.05, up: 0.01, rise: 0.08, roll: 0.05, side: 0.01 }
+    },
+    coach: {
+      name: 'SAWED-OFF', kind: 'SIDEARM', caliber: '12 GA 00 BUCK', velocity: 380, drag: 0.009, damage: 25, pen: 6, wall: 0.06, modes: ['semi'], mags: 9, weight: 2, zero: 15, side: true, tracer: 0, pellets: 9, headMultiplier: 1.5,
+      info: 'Two barrels, no stock, no range. The last argument in a trench – then you need both hands to reload.',
+      fireInterval: 0.18, reloadTime: 2.6, reloadEmpty: 2.6, adsTime: 0.2, adsFov: 62, magSize: 2, handling: 0.75, flash: 3, loud: 1.4,
+      spread: { base: 0.066, ads: 0.052, perShot: 0.004, max: 0.02, recover: 0.06, move: 0.006, air: 0.03 },
+      recoil: { pitch: 0.085, yaw: 0.03, escalation: 0, permanent: 0.4, recover: 4.5, shake: 0.9, fovKick: 6, roll: 0.04 }, pattern: [[1, 0.3], [1, -0.3]],
+      viewKick: { back: 0.18, up: 0.04, rise: 0.5, roll: 0.18, side: 0.03 }
+    },
     m79: {
       sound: 'thump', near: 14, reach: 120, name: 'M79', kind: 'GRENADE LAUNCHER', caliber: '40 × 46 MM', modes: ['semi'], projectile: 'grenade40', mags: 11, weight: 2.9, zero: 0,
       info: 'One 40 mm grenade at a time, in a high arc. Clears trenches from above. Arms at any range – mind your own feet.',
@@ -312,6 +350,22 @@
       recoil: { pitch: 0.006, yaw: 0.006, escalation: 0, permanent: 0.2, recover: 9, shake: 0.3, fovKick: 1.4 }, pattern: [[1, 0.2], [1, -0.2]],
       viewKick: { back: 0.03, up: 0.01, rise: 0.05, roll: 0.05, side: 0.01 }
     },
+    cryo: {
+      sound: 'hiss', name: 'CRYO GUN', kind: 'BAD SCIENCE', caliber: 'LIQUID NITROGEN', velocity: 30, drag: 0, damage: 4, pen: 0, wall: 0, modes: ['auto'], mags: 9, weight: 5, zero: 0, flame: { range: 19, angle: 0.24, cold: true }, reach: 15,
+      info: 'Freezes soldiers where they stand. A second of ice and they can only watch you walk up with the knife.',
+      fireInterval: 0.1, reloadTime: 2.2, reloadEmpty: 2.2, adsTime: 0.22, adsFov: 68, magSize: 50, handling: 0.9, flash: 0.01, loud: 0.5,
+      spread: { base: 0.02, ads: 0.01, perShot: 0, max: 0.01, recover: 0.05, move: 0.005, air: 0.02 },
+      recoil: { pitch: 0.002, yaw: 0.002, escalation: 0, permanent: 0.2, recover: 9, shake: 0.06, fovKick: 0.3 }, pattern: [[1, 0.2], [1, -0.2]],
+      viewKick: { back: 0.006, up: 0.002, rise: 0.01, roll: 0.01, side: 0.004 }
+    },
+    vacuum: {
+      sound: 'flame', name: 'WAR VACUUM', kind: 'HOUSEHOLD', caliber: 'BAGLESS', velocity: 30, drag: 0, damage: 3, pen: 0, wall: 0, modes: ['auto'], mags: 9, weight: 3, zero: 0, flame: { range: 26, angle: 0.26, blow: -17 }, reach: 20,
+      info: 'Sucks soldiers out of their cover and right in front of your knife. Also pulls you along.',
+      fireInterval: 0.09, reloadTime: 2, reloadEmpty: 2, adsTime: 0.2, adsFov: 70, magSize: 60, handling: 0.8, flash: 0.01, loud: 0.5,
+      spread: { base: 0.02, ads: 0.01, perShot: 0, max: 0.01, recover: 0.05, move: 0.005, air: 0.02 },
+      recoil: { pitch: 0.001, yaw: 0.001, escalation: 0, permanent: 0.2, recover: 9, shake: 0.06, fovKick: 0.2 }, pattern: [[1, 0.2], [1, -0.2]],
+      viewKick: { back: -0.004, up: 0.002, rise: 0.01, roll: 0.01, side: 0.004 }
+    },
     cowgun: {
       sound: 'moo', near: 10, reach: 80, name: 'BOVINE BALLISTICS', kind: 'LIVESTOCK', caliber: '1 COW', velocity: 38, drag: 0, pen: 0, wall: 0, projectile: 'cowgun', modes: ['semi'], mags: 20, weight: 7, zero: 0, damage: 230,
       info: 'Launches a full-grown cow. Aim high, listen to it fly, feel bad for a moment.',
@@ -373,8 +427,8 @@
     drone: { speed: 0, gravity: 0, radius: 6, damage: 170, vehicle: 380, life: 9, launchSpeed: 18, launchLift: 10, shockwaveTime: 0.4, debris: 60, cover: true }
   });
 
-  const PRIMARIES = ['ar15', 'ak', 'famas', 'scar', 'smg', 'p90', 'val', 'dmr', 'sniper', 'amr', 'lmg', 'pump', 'aa12', 'garand', 'kar', 'stg', 'mp40', 'thompson', 'bar', 'mg42', 'm79', 'rocket'];
-  const SIDEARMS = ['pistol', 'revolver', 'deagle', 'g18', 'luger'];
+  const PRIMARIES = ['ar15', 'ak', 'famas', 'scar', 'smg', 'p90', 'val', 'dmr', 'svd', 'sniper', 'amr', 'lmg', 'pkm', 'pump', 'aa12', 'crossbow', 'garand', 'kar', 'stg', 'mp40', 'thompson', 'ppsh', 'bar', 'mg42', 'm79', 'rocket'];
+  const SIDEARMS = ['pistol', 'revolver', 'deagle', 'g18', 'luger', 'coach'];
   const CRAZY = Object.keys(FUN);
   // Fest eingebaute MGs auf der Map
   const HMG = { id: 'mg', name: 'M2 .50 CAL', kind: 'EMPLACEMENT', caliber: '.50 BMG', velocity: 890, drag: 0.0005, damage: 120, pen: 100, wall: 1.3, tracer: 3, loud: 1.6, zero: 100, spread: { ads: 0.0022 } };

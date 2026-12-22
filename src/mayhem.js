@@ -424,13 +424,14 @@
     update(dt) {
       this.updateAtoms(dt);
       const { match, player, net, sound, weapons } = this.ctx;
-      if (!match.fun || match.ending > 0) { if (this.id) this.stop(); return; }
+      if (!match.fun || match.ending > 0) { if (this.id) this.stop(); player.frost = 0; this.ctx.hud.root.classList.remove('frozen'); return; }
       // Keiner hat Zeit für Verbände: wer kurz nicht getroffen wird, heilt von selbst
       const { soldier } = match;
       soldier.stamina = 1;
       this.calm = match.hp < this.hp - 0.01 && soldier.body.bleed <= 0 ? 0 : this.calm + dt;
       if (this.calm > HEAL_AFTER && !(match.dead > 0)) { soldier.body.bleed = 0; if (match.hp < 100) match.hp = Math.min(100, match.hp + HEAL * dt); }
       this.hp = match.hp;
+      this.thaw(dt);
       if (!this.id) return;
       this.t += dt;
       const { t } = this;
@@ -478,6 +479,16 @@
         every(0.48, () => { sound.beat(Math.round(this.next / 0.48)); if (Math.round(this.next / 0.48) % 2) for (const remote of net.remotes.values()) remote.spin = 1; });
       }
     }
+
+    /** Eisstrahler: jeder Treffer friert fester, danach taut man in gut zwei Sekunden auf. */
+    chill(p) { p.frost = Math.min(1, (p.frost || 0) + 0.14); }
+    thaw(dt) {
+      const { player, match, hud } = this.ctx;
+      for (const p of [player, ...this.ctx.bots().list.map((bot) => bot.player)]) if (p.frost > 0) p.frost = p.position.y < -50 ? 0 : Math.max(0, p.frost - dt * 0.42);
+      hud.root.classList.toggle('frozen', player.frost > 0.15 && !(match.dead > 0));
+    }
+    /** Tempo-Faktor eines Eingefrorenen. */
+    pace(p) { return 1 - (p.frost || 0) * 0.92; }
 
     rain(dt, every) {
       const { scene, sound, camera, explosions } = this.ctx;

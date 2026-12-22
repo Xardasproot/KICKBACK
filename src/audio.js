@@ -653,6 +653,10 @@
       this.noise({ duration: 0.16 + heavy * 0.14 + distance / 700, gain: g, from: 500 + 4200 * near ** 3, to: heavy ? 130 : 240, delay, wet: 0.3 + 0.6 * (1 - near) });
       this.tone({ wave: 'triangle', from: heavy ? 130 : 185, to: heavy ? 32 : 45, duration: 0.12 + heavy * 0.12, gain: 0.95 * g, delay });
     }
+    bowstring() {
+      this.tone({ wave: 'triangle', from: 240, to: 90, duration: 0.14, gain: 0.7 });
+      this.noise({ duration: 0.09, gain: 0.3, type: 'bandpass', from: 2400, to: 700 });
+    }
     /** Fremde Kugel am Kopf vorbei: Überschallknall oder dumpfes Surren. */
     crack(gap, supersonic) {
       const g = Math.max(0.12, 1 - gap / 5);

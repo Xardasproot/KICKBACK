@@ -591,7 +591,7 @@
     /** Lauftempo-Faktor aus Power-up und Bombe. */
     get speedFactor() {
       const me = this.net.peer && this.net.peer.id;
-      return this.party.speed * (this.unarmed ? 1.2 : 1) * (this.power && this.power.id === 'speed' ? 1.45 : 1) * (this.bomb && this.bomb.to === me ? 1.2 : 1);
+      return this.party.speed * (this.fun ? this.mayhem.pace(this.player) : 1) * (this.unarmed ? 1.2 : 1) * (this.power && this.power.id === 'speed' ? 1.45 : 1) * (this.bomb && this.bomb.to === me ? 1.2 : 1);
     }
 
     // ---------- Hot Potato ----------
@@ -790,6 +790,7 @@
     hurt(from, d, cause, head = false, zone = undefined) {
       if (this.safe > 0 || this.dead > 0 || (this.cheats && this.cheats.has('god')) || (d < 900 && this.vehicles.armored(this.net.peer.id))) return;
       this.lastZone = zone;
+      if (cause === 'cryo') this.mayhem.chill(this.player);
       this.hp -= this.sim ? this.soldier.wound(d, zone, cause, from) : d * this.harm(this.net.peer.id);
       this.damage.style.opacity = 0.7;
       // Richtungsanzeige: Winkel zum Schützen relativ zur Blickrichtung (0 = vorne, im Uhrzeigersinn)

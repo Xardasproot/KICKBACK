@@ -5,9 +5,9 @@
   const CFG = FPS.CONFIG.milsim;
   const SIGHT = 170;
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-  const GUNS = ['ar15', 'lmg', 'ak', 'dmr', 'smg', 'famas', 'pump', 'scar', 'sniper', 'kar', 'p90', 'mg42', 'val', 'aa12', 'ak', 'ar15'];
-  const OLD = ['garand', 'kar', 'stg', 'mp40', 'thompson', 'bar', 'mg42', 'garand', 'stg', 'kar'];   // auf Maps mit old: Waffen des Zweiten Weltkriegs
-  const FUN = ['minigun', 'ak', 'shotgun', 'mgl', 'cowgun', 'firework', 'flamer', 'rail', 'chicken', 'scar', 'pump', 'rocket', 'lmg', 'davy', 'p90', 'tesla', 'blunder'];   // MAYHEM
+  const GUNS = ['ar15', 'lmg', 'ak', 'dmr', 'smg', 'famas', 'pump', 'scar', 'sniper', 'kar', 'p90', 'mg42', 'val', 'aa12', 'ak', 'ar15', 'svd', 'pkm'];
+  const OLD = ['garand', 'kar', 'stg', 'mp40', 'thompson', 'bar', 'mg42', 'garand', 'stg', 'kar', 'ppsh'];   // auf Maps mit old: Waffen des Zweiten Weltkriegs
+  const FUN = ['minigun', 'ak', 'shotgun', 'mgl', 'cowgun', 'firework', 'flamer', 'rail', 'chicken', 'scar', 'pump', 'rocket', 'lmg', 'davy', 'p90', 'tesla', 'blunder', 'cryo', 'vacuum'];   // MAYHEM
 
   /** Sekunden, bis ein Gegner auffällt. */
   function noticeTime(distance, react, { height, moving, fired, aside }) {
