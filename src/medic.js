@@ -37,6 +37,11 @@
       return !!match.mode && match.real && !(match.ending > 0);
     }
 
+    /** Sekunden, bis man mit der Leertaste neu einsteigen darf. */
+    get left() {
+      return this.ctx.match.dead - (FPS.CONFIG.realism.deathTime - CFG.skip);
+    }
+
     friend(a, b = this.me) {
       const { match } = this.ctx;
       return a !== b && match.teams && match.teamOf(a) === match.teamOf(b);
@@ -123,7 +128,7 @@
     /** Am Todesbildschirm: Leertaste wartet nicht länger auf Hilfe. */
     wait(input) {
       const { match } = this.ctx;
-      if (this.active && !this.helper && input.pressed.has('Space') && match.dead < FPS.CONFIG.realism.deathTime - CFG.skip) match.dead = 1e-6;
+      if (this.active && !this.helper && input.pressed.has('Space') && this.left <= 0) match.dead = 1e-6;
     }
 
     update(dt) {
@@ -154,7 +159,7 @@
         let mate = Infinity;
         for (const [id, r] of net.remotes) if (own && r.target.y > -50 && this.friend(id)) mate = Math.min(mate, r.target.distanceTo(own.at));
         text = this.helper ? `${match.nameOf(this.helper.id)} IS REVIVING YOU`
-          : `${mate < CFG.show ? `NEAREST MATE ${Math.round(mate)} m · ` : ''}${match.dead < FPS.CONFIG.realism.deathTime - CFG.skip ? `${key('Space')} DEPLOY NOW` : 'WAIT FOR HELP'}`;
+          : `${mate < CFG.show ? `NEAREST MATE ${Math.round(mate)} m · ` : ''}${this.left <= 0 ? `${key('Space')} DEPLOY NOW` : `DEPLOY IN ${Math.ceil(this.left)} s`}`;
       } else if (this.active && !this.ctx.vehicles.mine) {
         const f = this.mate || this.near(this.me, player.position, CFG.reach);
         if (f && !f.done) text = this.mate ? `REVIVING ${match.nameOf(f.id)}` : `HOLD ${key('KeyF')} · REVIVE ${match.nameOf(f.id)}`;
