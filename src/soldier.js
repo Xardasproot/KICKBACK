@@ -34,6 +34,10 @@
     return false;
   }
 
+  /** Schaut das Opfer (Blickwinkel a) in dieselbe Richtung wie der Angreifer (b)? Dann kommt der Stich von hinten. */
+  const behindOf = (a, b) => Math.cos(a - b) > 0.35;
+  console.assert(behindOf(1, 1.2) && !behindOf(0, Math.PI) && behindOf(3.1, -3.1), 'soldier: behind');
+
   class Soldier {
     /** ctx: { net, match, player, weapons, rig, sound, hud, camera, world, tactics, ballistics, side() } */
     constructor(ctx) {
@@ -60,6 +64,7 @@
     reset(hp = 100) {
       this.body.reset(hp);
       this.pack();
+      for (const w of Object.values(this.ctx.weapons.weapons)) w.temp = w.jam = 0;
       Object.assign(this, { stamina: 1, rest: 0, air: 1, gasp: false, holding: false, lean: 0, ready: 1, rested: false, treating: null, held: 0, note: '', noteTime: 0, magTime: 0, stun: 0, sprinting: false });
       const { player } = this.ctx;
       player.prone = false;
@@ -170,6 +175,8 @@
         input.keys.delete('KeyR');
         this.pressing = 0;
       }
+
+      this.stoppage(dt, w, input);
 
       // Waffe: Feuermodus (B), kurz R = nachladen, lang R = Magazin prüfen
       if (input.pressed.has('KeyB')) this.switchMode(w);
@@ -282,11 +289,68 @@
       return [cfg.recoil.pitch * up * k * rand(0.92, 1.08), -cfg.recoil.yaw * side * k * rand(0.85, 1.15)];
     }
 
+    // ---------- Messer und Bajonett ----------
+    /** Zustechen; aus dem Lauf mit Gewehr wird daraus ein Bajonettstoß. Liefert die Abklingzeit. */
+    stab() {
+      const { net, match, player, sound, rig, weapons } = this.ctx;
+      const k = CFG.knife;
+      const charge = this.sprinting && FPS.milsim.PRIMARIES.includes(this.cfg.id);
+      const eye = this.eye, look = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw));
+      this.tire(k.stamina);
+      this.thrust = 1;
+      weapons.kickBack.kick(-0.35, -2);   // Waffe stößt nach vorn
+      sound.kick();
+      net.event({ e: 'kick' });
+      let best = null, least = charge ? k.reach : k.range;
+      for (const [id, remote] of net.remotes) {
+        const to = remote.group.position.clone().sub(player.position);
+        if (Math.abs(to.y) > 1.4 || match.teamOf(id) === match.teamOf(net.peer.id)) continue;
+        to.y = 0;
+        const d = to.length();
+        if (d > least || (d > 0.6 && to.divideScalar(d).dot(look) < 0.6) || this.ctx.world.space.blocked(eye, remote.group.position.clone().setY(remote.group.position.y + 1))) continue;
+        best = { id, remote };
+        least = d;
+      }
+      if (best) {
+        const behind = behindOf(best.remote.group.rotation.y, player.yaw);
+        match.send(best.id, behind ? k.behind : charge ? k.charge : k.damage, false, undefined, charge ? 'bayonet' : 'knife');
+        sound.kickHit();
+        rig.addShake(0.35);
+      }
+      return k.cooldown;
+    }
+
+    /** Lauf wird heiß; zu heiß kann die Hülse klemmen. */
+    warm(w) {
+      const b = CFG.barrel;
+      if (this.ctx.match.fun || w.cfg.shells || w.cfg.projectile) return;
+      w.temp = Math.min(1, (w.temp || 0) + b.heat);
+      if (w.temp > b.limit && w.ammo > 0 && Math.random() < (w.temp - b.limit) * b.chance) { w.jam = b.clear; w.burst = 0; this.say(`STOPPAGE – ${FPS.keys.name('KeyR')} TO CLEAR`); this.ctx.sound.empty(); }
+    }
+
+    /** Ladehemmung: kein Schuss, bis R sie behoben hat. */
+    stoppage(dt, w, input) {
+      for (const other of Object.values(this.ctx.weapons.weapons)) if (other.temp > 0) other.temp = Math.max(0, other.temp - CFG.barrel.cool * dt);
+      if (!(w.jam > 0)) return;
+      if (w.reloading > 0) { w.jam = 0; return; }   // neues Magazin: Verschluss ist ohnehin offen
+      if (input.firePressed) { this.ctx.sound.empty(); this.say(`STOPPAGE – ${FPS.keys.name('KeyR')} TO CLEAR`); }
+      input.fire = input.firePressed = false;
+      if (input.pressed.has('KeyR') && w.jam === CFG.barrel.clear) { w.jam -= 1e-3; this.ctx.sound.charge(); }
+      if (w.jam < CFG.barrel.clear) {
+        this.ready = 0;
+        if ((w.jam -= dt) <= 0) { w.jam = 0; w.ammo = Math.max(0, w.ammo - 1); this.ctx.sound.magIn(); this.say('CLEAR'); }
+      }
+      input.pressed.delete('KeyR');
+      input.keys.delete('KeyR');
+      this.pressing = 0;
+    }
+
     /** Schuss des Spielers. aimed() liefert eine zufällige Richtung im Streukegel. */
     shot(w, origin, start, aimed) {
       const { ballistics, net, rig } = this.ctx;
       const { cfg } = w;
       this.tour.shots++;
+      this.warm(w);
       if (cfg.flame) {
         const at = aimed();
         this.ctx.fire.jet(start, at, cfg, 'me');
@@ -489,7 +553,7 @@
         const known = this.magTime > 0 && !(w.reloading > 0);
         set(this.gunName, `${w.cfg.name} · ${MODE_NAMES[w.cfg.modes[w.mode]]}`);
         const left = w.cfg.shells ? `${w.mags[0]} SHELLS LEFT` : `${w.mags.length} ${w.mags.length === 1 ? 'MAG' : 'MAGS'} LEFT`;
-        set(this.gunState, w.reloading > 0 ? 'RELOADING' : known ? `${amount(w.ammo / w.cfg.magSize)} · ${left}` : '');
+        set(this.gunState, w.jam > 0 ? 'STOPPAGE' : w.reloading > 0 ? 'RELOADING' : known ? `${amount(w.ammo / w.cfg.magSize)} · ${left}` : w.temp > CFG.barrel.limit ? 'BARREL HOT' : '');
       }
 
       const wounds = [body.bleed > 0 ? `BLEEDING${body.bandages ? ` · HOLD ${FPS.keys.name('KeyH')}` : ' · NO BANDAGE'}` : '', body.armHurt ? 'ARM' : '', body.legHurt ? 'LEG' : ''].filter(Boolean).join(' · ');

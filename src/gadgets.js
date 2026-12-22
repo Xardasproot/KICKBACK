@@ -83,6 +83,7 @@
 
     kick() {
       const { player, net, match, targets, world, sound, hud, rig } = this.ctx;
+      if (FPS.sim && !FPS.fun) { this.kickCooldown = match.soldier.stab(); return; }   // Kriegssimulation: Messer statt Tritt
       const cfg = FPS.CONFIG.player.move.kick;
       this.kickCooldown = cfg.cooldown;
       this.kickTime = 0;

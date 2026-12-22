@@ -499,6 +499,7 @@
     if (msg.e === 'seat' || msg.e === 'veh' || msg.e === 'gun' || msg.e === 'vhit' || msg.e === 'vh') return vehicles.receive(id, msg);
     if (msg.e === 'spot' || msg.e === 'uav' || msg.e === 'plane') return tactics.receive(id, msg);
     if (msg.e === 'chaos' || msg.e === 'infect') return match.party.receive(msg);
+    if (msg.e === 'round') return rounds.receive(msg);
     if (msg.e === 'crate' || msg.e === 'intel') return missions.receive(id, msg);
     if (msg.e === 'drone' || msg.e === 'dhit') return equipment.receive(id, msg);
     if (msg.e === 'aid' || msg.e === 'up') return medic.receive(id, msg);
@@ -744,6 +745,7 @@
   const night = match.night = new FPS.Night({ scene, match, sound, canvas: renderer.domElement });
   const missions = match.missions = bots.ctx.missions = new FPS.Missions({ scene, world, net, match, player, bots: () => bots, sound });
   const stand = match.stand = bots.ctx.stand = new FPS.LastStand({ scene, world, net, match, player, bots: () => bots, artillery, projectiles, sound });
+  const rounds = match.rounds = new FPS.OneLife({ net, match, player, bots: () => bots, sound, projectiles });
   const squad = match.squad = bots.ctx.squad = new FPS.Squad({ net, match, player, bots: () => bots, sound, aimPoint });
   // Modus MAYHEM: Feuer und Kriegsereignisse
   const fire = bots.ctx.fire = projectiles.ctx.fire = new FPS.Fire({ world, net, match, player, bots: () => bots, smoke, sound, camera });
@@ -1022,6 +1024,7 @@
       equipment.update(dt);
       missions.update(dt);
       stand.update(dt);
+      rounds.update(dt);
       fire.update(dt);
       mayhem.update(dt);
       tactics.update(dt);
@@ -1049,7 +1052,7 @@
       player.hook = null;
       if (conquest.active) conquest.pick(input);
       medic.wait(input);
-      match.deathView(camera);   // Todesbildschirm: keine Steuerung, Blick auf den Killer
+      match.deathView(camera, input.pressed.has('Space'));   // Todesbildschirm: keine Steuerung, Blick auf den Killer
       input.dx = input.dy = 0;
     } else if (playing && equipment.frame(dt, input, camera)) {
       hud.update(realDt, { weapons, player, camera, rig });

@@ -14,6 +14,12 @@
     move: { speed: 3.1, jumpVelocity: 4.6, adsSpeedFactor: 0.5, move: { sprint: 5.4, crouchSpeed: 0.55, mantle: { time: 0.85, exitSpeed: 1 } } },
     // Modus MAYHEM: schnellere Beine, kurzer Tod, kräftiges Wegschleudern
     fun: { deathTime: 4, skip: 1.5, push: 0.7, move: { speed: 5.2, jumpVelocity: 6.6, adsSpeedFactor: 0.7, move: { sprint: 8.6, crouchSpeed: 0.6, mantle: { time: 0.4, exitSpeed: 3 } } } },
+    // Modus ONE LIFE (onelife.js): Siege bis zum Ende, Sekunden je Runde, Pause, Ruhe nach dem Aufstellen
+    rounds: { wins: 4, time: 180, pause: 6, settle: 4, watch: 4 },
+    // Messer: behind = Schaden von hinten, charge = Bajonett aus dem Lauf
+    knife: { range: 1.9, damage: 70, behind: 200, charge: 160, reach: 2.6, cooldown: 0.85, stamina: 0.09 },
+    // Heißer Lauf: heat je Schuss, cool je Sekunde; ab limit klemmt die Waffe mit chance × Überschuss je Schuss
+    barrel: { heat: 0.0075, cool: 0.032, limit: 0.6, chance: 0.045, clear: 1.3 },
     // Modus LAST STAND (laststand.js): Zeiten in Sekunden, Strecken in Metern; fall = so lange hält die leere Stellung, back = Kameraden kehren zurück
     stand: { mates: 4, lives: 4, first: 25, pause: 22, points: 3, radius: 8, fall: 20, near: 38, far: 62, refill: 3, back: 35, death: 7, plate: 2.6 },
     // Aufträge (missions.js): Zeiten in Sekunden, reach = so nah zum Aufheben

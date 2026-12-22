@@ -329,6 +329,12 @@
       const flight = foe.at.distanceTo(p.position) / (gun.velocity || 400);
       const aimY = foe.at.y + (foe.height < 0.9 ? 0.3 : bot.headOnly ? foe.eye : foe.height * 0.62);
       const { d, off } = this.aimAt(bot, foe.at.x + mover.velocity.x * flight, aimY, foe.at.z + mover.velocity.z * flight, dt, FPS.CONFIG.projectiles[gun.projectile]);
+      bot.claw = (bot.claw || 0) - dt;
+      if (d < 1.7 && bot.claw <= 0 && bot.seen > 0.3 && off < 0.6 && !this.bots.ctx.match.fun) {   // Nahkampf
+        bot.claw = 1.3;
+        this.bots.tell(bot, { e: 'kick' });
+        this.bots.strike(bot, foe, CFG.knife.damage, false, undefined, 'knife');
+      }
       this.bots.lobFrag(bot, foe, dt);
       if ((gun.pellets && d > 38) || d > gun.reach || d < gun.near) return;
       const steady = this.bots.level.react * (gun.scope ? 2 : 1);
