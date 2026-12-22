@@ -21,6 +21,9 @@
   MODES.sab = { name: 'REALISTIC: SABOTAGE', info: 'Rounds without respawn. Attackers plant a charge at ammo depot A or B (hold F), defenders stop them or defuse it. Teams swap roles every round, first to win 4 rounds. War simulation rules.', limit: 0, unit: ' points', map: 'jungle', real: true, sim: true, teams: true, rounds: true };
   MODES.convoy = { name: 'REALISTIC: CONVOY', info: 'Red escorts a supply truck across the whole map, Blue stops it. It drives with an escort, crawls without one and stops as long as a Blue soldier stands next to it. Two checkpoints add time. Ammo comes from the truck. War simulation rules.', limit: 0, unit: ' kills', map: 'valley', real: true, sim: true, teams: true };
   MODES.drill = { name: 'REALISTIC: FIRING RANGE', info: 'Try every weapon of the war simulation in peace: targets from 15 to 300 m, moving targets and walls to shoot through. Every hit is reported with zone, armor, damage and distance. Arrow keys switch weapons. Solo vs bots.', limit: 0, unit: ' kills', map: 'range', real: true, sim: true, solo: true, teams: true };
+  // ARMS RACE: Waffe pro Kill, von brauchbar bis verrückt
+  const RACE = ['ar15', 'ppsh', 'pump', 'garand', 'crossbow', 'mg42', 'revolver', 'flamer', 'blunder', 'tesla', 'cowgun', 'luger', 'davy'];
+  MODES.race = { name: 'REALISTIC: ARMS RACE', info: 'Free for all with war simulation ballistics. Every kill hands you the next of 13 weapons, from the M4A1 through flamethrower and cow cannon to the pocket nuke. A knife kill also throws the victim back one step. First through the ladder wins.', limit: RACE.length, unit: ' kills', map: 'metro', real: true, sim: true, fun: true, calm: true };
   const REAL_WEAPONS = ['ar15', 'lmg', 'shotgun', 'sniper', 'rocket', 'deagle'];
   // Party-Regeln, die der Host in der Lobby einschaltet (als Buchstaben-String übers Netz)
   const RULES = { b: 'Big heads', l: 'Low gravity', i: 'Instagib (one hit kills)', h: 'Short match (half the score limit)', c: 'CHAOS (a new random rule every 35 s)', n: 'Night battle (REALISTIC: flares and night vision)', f: 'Thick fog (REALISTIC)' };
@@ -184,8 +187,12 @@
 
     /** Gun Game: diese Waffe muss man gerade tragen (sonst null). */
     get forced() {
-      return this.mode === 'gg' ? LADDER[Math.min(this.net.score, LADDER.length - 1)] : null;
+      const { steps } = this;
+      return steps ? steps[Math.min(this.net.score, steps.length - 1)] : null;
     }
+
+    /** Waffenleiter des Modus: Gun Game oder ARMS RACE. */
+    get steps() { return this.mode === 'gg' ? LADDER : this.mode === 'race' ? RACE : null; }
 
     get real() {
       return !!this.mode && !!MODES[this.mode].real;
@@ -328,7 +335,7 @@
       if (shot && Object.hasOwn(FPS.CONFIG.weapons, cause)) this.stats.far = Math.max(this.stats.far, Math.round(shot.group.position.distanceTo(this.player.position)));
       this.earn(1);
       if (this.hud.onKills) this.hud.onKills(2);   // Spieler-Kills zählen doppelt: 5 Kills → Gunship
-      if (this.mode === 'gg' && this.net.score < LADDER.length && this.onWeapon) this.onWeapon(this.forced);
+      if (this.steps && this.net.score < this.steps.length && this.onWeapon) this.onWeapon(this.forced);
       this.streak++;
       this.stats.best = Math.max(this.stats.best, this.streak);
       this.multi = this.since - this.lastKill < 4 ? this.multi + 1 : 1;
@@ -418,7 +425,10 @@
       this.banner.classList.add('hidden');
       const rules = [...this.rules].filter((r) => this.sim || !'nf'.includes(r)).map((r) => RULES[r].split(' (')[0].toUpperCase());
       this.log(`${MODES[mode].name}${rules.length ? ` + ${rules.join(' + ')}` : ''} – GO!`, true);
-      if (this.fun) {
+      if (this.steps && this.sim) {
+        this.log(`EVERY KILL: NEXT WEAPON · KNIFE KILL (${FPS.keys.name('KeyV')}): VICTIM DROPS ONE STEP`);
+        this.log('AMMO NEVER RUNS OUT · WOUNDS HEAL BY THEMSELVES · NO SUPPORT CALLS');
+      } else if (this.fun) {
         this.log('ALL WEAPONS UNLOCKED · AMMO NEVER RUNS OUT · WOUNDS HEAL BY THEMSELVES');
         this.log(`A WAR EVENT EVERY HALF MINUTE · 3 – 0 SUPPORT CALLS · ${FPS.keys.name('KeyM')} MAP`);
       } else if (this.sim) {
@@ -819,6 +829,13 @@
       this.die(from, cause, head);
     }
 
+    /** ARMS RACE: wer erstochen wird, verliert eine Stufe. who: net oder ein Bot. */
+    setback(who, from, cause) {
+      if (this.mode !== 'race' || !from || (cause !== 'knife' && cause !== 'bayonet')) return;
+      who.score = Math.max(0, who.score - 1);
+      if (who === this.net && this.onWeapon) this.onWeapon(this.forced);
+    }
+
     /** Eigener Tod; from = null, wenn die Bombe schuld war. */
     die(from, cause, head = false) {
       if (this.dead > 0) return;
@@ -828,6 +845,7 @@
       this.conquest.death(this.net.peer.id);
       this.party.turn(this.net.peer.id);
       this.count(from, this.net.peer.id);
+      this.setback(this.net, from, cause);
       this.stats.deaths++;
       this.power = null;
       this.streak = 0;
@@ -969,7 +987,7 @@
       for (const p of all.slice(1)) this.net.remotes.get(p.id).figure.setCrown(crowned && p.score === first);
       const myTeam = this.teamOf(all[0].id);
       const extra = this.mode === 'koth' ? (inZone ? ' · IN THE ZONE' : ' · GET TO THE ZONE')
-        : this.mode === 'gg' ? ` · ${FPS.CONFIG.weapons[this.forced].name}`
+        : this.steps ? ` · ${FPS.gun(this.forced).name}`
         : this.mode === 'bomb' && this.bomb ? ` · BOMB ${Math.max(0, Math.ceil(this.bomb.time))}s`
         : this.mode === 'conq' ? ` · YOU ARE ${TEAMS[myTeam].name}`
         : this.mode === 'brk' ? (myTeam ? ' · DEFEND THE SECTOR' : ' · ATTACK THE SECTOR')
@@ -985,7 +1003,6 @@
     }
   }
 
-  FPS.LADDER = LADDER;
   FPS.MODES = MODES;
   FPS.RULES = RULES;
   FPS.Match = Match;

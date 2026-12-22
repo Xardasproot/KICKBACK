@@ -45,7 +45,7 @@
 
     get chaotic() {
       const { match } = this;
-      return !!match.mode && (match.fun || (!match.real && match.rules.includes('c')));
+      return !!match.mode && ((match.fun && !FPS.MODES[match.mode].calm) || (!match.real && match.rules.includes('c')));
     }
 
     /** Woraus gewürfelt wird: Chaos-Regeln oder im Modus MAYHEM die Kriegsereignisse (mayhem.js). */

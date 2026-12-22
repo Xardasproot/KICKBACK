@@ -304,7 +304,7 @@
       let best = null, least = charge ? k.reach : k.range;
       for (const [id, remote] of net.remotes) {
         const to = remote.group.position.clone().sub(player.position);
-        if (Math.abs(to.y) > 1.4 || match.teamOf(id) === match.teamOf(net.peer.id)) continue;
+        if (Math.abs(to.y) > 1.4 || (match.teams && match.teamOf(id) === match.teamOf(net.peer.id))) continue;
         to.y = 0;
         const d = to.length();
         if (d > least || (d > 0.6 && to.divideScalar(d).dot(look) < 0.6) || this.ctx.world.space.blocked(eye, remote.group.position.clone().setY(remote.group.position.y + 1))) continue;

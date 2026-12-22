@@ -55,12 +55,12 @@
     }
 
     /** Rufe, die es in diesem Modus gibt. */
-    get calls() { return CALLS.filter((c) => !c.fun || this.ctx.match.fun); }
+    get calls() { return this.ctx.match.steps ? [] : CALLS.filter((c) => !c.fun || this.ctx.match.fun); }
 
     /** Der OFFICER der Kriegssimulation zahlt einen Punkt weniger. */
     price(kind) { return Math.max(1, kind.cost - (this.ctx.match.sim ? FPS.milsim.role.cost : 0)); }
 
-    earn(n) { this.points = Math.min(CFG.max, this.points + n); }
+    earn(n) { if (!this.ctx.match.steps) this.points = Math.min(CFG.max, this.points + n); }
 
     /** Kennt mein Team gerade den Ort dieses Gegners? */
     known(id) { return this.spots.has(id); }
@@ -208,7 +208,7 @@
       const { match } = this.ctx;
       const name = FPS.keys.name;
       const line = (kind) => `${kind.name.padEnd(10)} ${this.placing === kind ? 'LMB CONFIRM' : this.points >= this.price(kind) ? `READY – ${kind.key.slice(5)}` : `${this.points} / ${kind.cost}`}`;
-      return `${this.calls.map(line).join('\n')}\nGRENADE    ${this.frags} – ${name('KeyG')}\nSMOKE      ${this.smokes} – ${name('KeyX')}${this.uav > 0 ? `\nRECON ON   ${Math.ceil(this.uav)}s` : ''}${match.sim ? match.convoy.lines + match.stand.lines + match.charge.lines + match.equipment.lines + match.squad.line + match.missions.lines + (match.night.active ? `\nGOGGLES    ${match.night.goggles ? 'ON' : 'OFF'} – ${name('KeyL')}` : '') : ''}`;
+      return `${this.calls.map((kind) => `${line(kind)}\n`).join('')}GRENADE    ${this.frags} – ${name('KeyG')}\nSMOKE      ${this.smokes} – ${name('KeyX')}${this.uav > 0 ? `\nRECON ON   ${Math.ceil(this.uav)}s` : ''}${match.sim ? match.convoy.lines + match.stand.lines + match.charge.lines + match.equipment.lines + match.squad.line + match.missions.lines + (match.night.active ? `\nGOGGLES    ${match.night.goggles ? 'ON' : 'OFF'} – ${name('KeyL')}` : '') : ''}`;
     }
 
     update(dt) {

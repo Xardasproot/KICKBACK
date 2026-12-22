@@ -94,3 +94,4 @@ CONQUEST und BREAKTHROUGH sind eigene Modi und bleiben, wie sie sind. Alles Neue
 - [x] MAYHEM: Glatteis, Platztausch, Erdbeben, Glasknochen, Eisstrahler, Staubsauger; wer still hockt, wird zur Kiste
 - [x] DEAD CITY, BLACK BEACH und WHITEOUT mit mehr Kulisse: Hubschrauberwrack, Plakatwände, Kräne; Kriegsschiffe, Sperrballons, Leuchtturm; Radar, Skilift, Feuerstellen
 - [x] LAST EXPRESS: Gefecht auf zwei fahrenden Panzerzügen, mit Dächern, Planken und niedrigen Brücken
+- [x] ARMS RACE: jeder gegen jeden durch 13 Waffen, Messerkill wirft das Opfer eine Stufe zurück

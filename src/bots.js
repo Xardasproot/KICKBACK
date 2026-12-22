@@ -119,7 +119,7 @@
       this.list.forEach((bot, i) => {
         bot.score = bot.zoneTime = bot.kills = bot.deaths = bot.best = bot.run = 0;
         const kit = match.fun ? FPS.BotTactics.FUN : FPS.MAPS[net.map].old ? FPS.BotTactics.OLD : FPS.BotTactics.GUNS;
-        bot.weapon = match.sim ? kit[Math.floor(i / 2) % kit.length] : match.mode === 'gg' ? FPS.LADDER[0] : (this.ctx.conquest.active ? GUNS_CONQUEST : match.real ? GUNS_REAL : GUNS)[Math.floor(i / (match.teams ? 2 : 1)) % 5];
+        bot.weapon = match.sim && !match.steps ? kit[Math.floor(i / 2) % kit.length] : match.steps ? match.steps[0] : (this.ctx.conquest.active ? GUNS_CONQUEST : match.real ? GUNS_REAL : GUNS)[Math.floor(i / (match.teams ? 2 : 1)) % 5];
         this.spawn(bot);
         bot.wait = rand(0, 1.5);
       });
@@ -264,13 +264,13 @@
     }
 
     credit(bot) {
-      const { mode } = this.ctx.match;
+      const { mode, steps } = this.ctx.match;
       if (!bot) return;
       bot.kills++;
       bot.best = Math.max(bot.best, ++bot.run);
       if (mode === 'koth' || mode === 'bomb') return;
       bot.score++;
-      if (mode === 'gg' && bot.score < FPS.LADDER.length) this.arm(bot, FPS.LADDER[bot.score]);
+      if (steps && bot.score < steps.length) this.arm(bot, steps[bot.score]);
     }
 
     arm(bot, weapon) {
@@ -309,6 +309,8 @@
       const p = bot.player;
       this.tell(bot, { e: 'died', by: from || undefined, w: cause, n: head ? 1 : undefined, k: match.fling(from, p, cause), a: [...p.position.toArray(), p.yaw].map(round) });
       this.credit(this.byId(from));
+      match.setback(bot, from, cause);
+      if (match.steps) bot.weapon = match.steps[Math.min(bot.score, match.steps.length - 1)];
       bot.deaths++;
       bot.run = 0;
       bot.dead = match.deathTime(bot.id);

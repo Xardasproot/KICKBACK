@@ -26,7 +26,7 @@
 
     get active() {
       const { net, match } = this.ctx;
-      return !!match.sim && !!net.session && !!net.session.local && !(match.ending > 0);
+      return !!match.sim && match.teams && !!net.session && !!net.session.local && !(match.ending > 0);
     }
 
     control(input) {

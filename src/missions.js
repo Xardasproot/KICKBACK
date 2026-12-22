@@ -97,7 +97,7 @@
       const { match } = this.ctx;
       if (!this.active) { if (this.crates.size || this.case.visible) this.clear(); return; }
       this.drops(dt);
-      if (!match.holds && match.mode !== 'sab') this.intel(dt);
+      if (!match.holds && match.mode !== 'sab' && match.teams) this.intel(dt);
     }
 
     spot(n) {
