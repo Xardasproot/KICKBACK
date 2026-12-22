@@ -4,6 +4,8 @@
   const { flat, rand, damp, clamp } = FPS.util;
   const { box, tube, anchor } = FPS.viewmodelKit;
   const CFG = FPS.CONFIG.turret;
+  // 5. Wert in world.mgs: 'flak' = Zwillingskanone mit Sprenggranaten
+  const KINDS = { mg: { ...CFG, id: 'mg', name: 'HEAVY MG' }, flak: { ...CFG, ...FPS.CONFIG.flak } };
   const PIVOT = 1.2;                                   // Höhe des Drehpunkts
   const SEAT = new THREE.Vector3(0, 0.38, 0.95);       // Auge des Schützen, vom Drehpunkt aus
   const SYNC = 1.5;                                    // Sekunden zwischen zwei Abgleichen durch den Besitzer
@@ -14,7 +16,7 @@
   const BLACK = 0x15181f;
   const BRASS = 0xe0b04a;
 
-  function build() {
+  function build(kind = 'mg') {
     const root = new THREE.Group();
     for (const [x, z] of [[0, -0.75], [-0.6, 0.42], [0.6, 0.42]]) {   // Dreibein
       const leg = box(root, STEEL, 0.07, 0.07, Math.hypot(x, z, PIVOT - 0.2), x / 2, (PIVOT - 0.2) / 2, z / 2);
@@ -52,8 +54,19 @@
       shield.push(box(head, GREEN, 0.5, 0.62, 0.045, side * 0.36, -0.06, -0.3, 0, side * -0.18, 0));
       box(head, BRASS, 0.5, 0.035, 0.05, side * 0.36, 0.2, -0.305, 0, side * -0.18, 0);
     }
+    if (kind === 'flak') {   // zwei lange Rohre, Drehkranz und breiter Schild
+      for (const side of [-1, 1]) {
+        tube(barrel, STEEL, 0.055, 1.9, side * 0.2, 0.03, -1.15);
+        tube(barrel, BLACK, 0.085, 0.24, side * 0.2, 0.03, -2.1, 6);
+        box(head, GREEN, 0.16, 0.3, 0.75, side * 0.2, 0.02, 0);
+        shield.push(box(head, GREEN, 0.55, 0.95, 0.05, side * 0.82, 0.04, -0.28, 0, side * -0.3, 0));
+      }
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.95, 0.24, 12), flat(STEEL));
+      base.position.y = 0.12;
+      root.add(base);
+    }
     root.traverse((o) => { o.castShadow = o.isMesh; });
-    const muzzle = anchor(barrel, 0, 0.03, -1.14);
+    const muzzle = anchor(barrel, 0, 0.03, kind === 'flak' ? -2.25 : -1.14);
     return { root, head, barrel, hot, shield, muzzle };
   }
 
@@ -74,7 +87,7 @@
     /** Neue Map oder neues Match: alles weg, die festen MGs der Map kommen neu hin (bei allen dieselben). */
     reset() {
       this.clear();
-      this.ctx.world.mgs.forEach((at, i) => { this.put(`map${i}`, at, Infinity).fixed = true; });
+      this.ctx.world.mgs.forEach(([x, y, z, yaw, kind], i) => { this.put(`map${i}`, [x, y, z, yaw], Infinity, kind).fixed = true; });
     }
 
     get me() {
@@ -82,9 +95,9 @@
     }
 
     // ---------- Aufstellen und Abbauen ----------
-    put(owner, [x, y, z, yaw], time) {
+    put(owner, [x, y, z, yaw], time, kind = 'mg') {
       this.remove(this.map.get(owner));
-      const t = { ...build(), owner, mine: owner === this.me, at: [x, y, z, yaw], time, user: null, since: 0, seen: 0, sync: 0, heat: 0, jam: 0, rest: 0, cooldown: 0, flash: new FPS.fx.MuzzleFlash() };
+      const t = { ...build(kind), cfg: KINDS[kind], owner, mine: owner === this.me, at: [x, y, z, yaw], time, user: null, since: 0, seen: 0, sync: 0, heat: 0, jam: 0, rest: 0, cooldown: 0, flash: new FPS.fx.MuzzleFlash() };
       t.muzzle.add(t.flash.group);
       t.root.position.set(x, y, z);
       t.head.rotation.y = yaw;
@@ -263,22 +276,23 @@
       player.velocity.set(0, 0, 0);
       this.seat();
       if (input.fire && t.cooldown <= 0 && t.jam <= 0) {
-        t.cooldown += CFG.fireInterval;
-        t.heat += CFG.heat;
+        const { cfg } = t;
+        t.cooldown += cfg.fireInterval;
+        t.heat += cfg.heat;
         t.rest = 0.3;
         if (t.heat >= 1) {
-          t.jam = CFG.jam;
+          t.jam = cfg.jam;
           sound.hiss();
         }
         const dir = this.ctx.aim();
-        dir.x += rand(-1, 1) * CFG.spread;
-        dir.y += rand(-1, 1) * CFG.spread;
-        dir.z += rand(-1, 1) * CFG.spread;
+        dir.x += rand(-1, 1) * cfg.spread;
+        dir.y += rand(-1, 1) * cfg.spread;
+        dir.z += rand(-1, 1) * cfg.spread;
         t.root.updateMatrixWorld(true);
         this.ctx.shoot(this.ctx.eye(), t.muzzle.getWorldPosition(new THREE.Vector3()), dir.normalize(), t);
         this.kick(t);
-        rig.addShot(CFG.recoil, 1, 0);
-        sound.turretShot(0);
+        rig.addShot(cfg.recoil, 1, 0);
+        if (cfg.id === 'flak') sound.cannon(60); else sound.turretShot(0);
       }
       rig.breathAmount = 0;
       rig.update(dt, player);
@@ -349,8 +363,8 @@
         t.cooldown = Math.max(t.cooldown - dt, -dt);
         if (t.jam > 0) {
           t.jam -= dt;
-          t.heat = Math.max(0, t.jam / CFG.jam);
-        } else if ((t.rest -= dt) <= 0) t.heat = Math.max(0, t.heat - CFG.cool * dt);
+          t.heat = Math.max(0, t.jam / t.cfg.jam);
+        } else if ((t.rest -= dt) <= 0) t.heat = Math.max(0, t.heat - t.cfg.cool * dt);
         t.hot.emissiveIntensity = t.heat * t.heat * 1.6;
         t.barrel.position.z = damp(t.barrel.position.z, 0, 26, dt);
         t.flash.update(dt);
@@ -361,9 +375,9 @@
     show() {
       const t = this.mounted;
       const near = !t && !this.placing && this.map.size ? this.near() : null;
-      const text = t ? `${t.jam > 0 ? 'OVERHEATED' : 'HEAVY MG'} · ${t.fixed ? '' : `${Math.ceil(t.time)}s · `}${FPS.keys.name('KeyF')} LEAVE`
+      const text = t ? `${t.jam > 0 ? 'OVERHEATED' : t.cfg.name} · ${t.fixed ? '' : `${Math.ceil(t.time)}s · `}${FPS.keys.name('KeyF')} LEAVE`
         : this.placing ? 'LMB PLACE MG · RMB CANCEL'
-        : near ? (near.user ? 'MG IN USE' : `${FPS.keys.name('KeyF')} USE MG`) : '';
+        : near ? (near.user ? `${near.cfg.name} IN USE` : `${FPS.keys.name('KeyF')} USE ${near.cfg.name}`) : '';
       if (text !== this.shown) {
         this.shown = text;
         this.label.textContent = text;

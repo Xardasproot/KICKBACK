@@ -3,7 +3,7 @@
   const CELL = 4;   // Meter pro Rasterfeld
 
   class Space {
-    /** world: { colliders: Box3[], pits, terrain } – die Arrays bleiben dieselben, der Inhalt wechselt mit der Map. */
+    /** world: { colliders: Box3[], pits, terrain, caves } – die Arrays bleiben dieselben, der Inhalt wechselt mit der Map. */
     constructor(world) {
       this.world = world;
       this.count = -1;      // Anzahl Boxen beim letzten Aufbau
@@ -55,10 +55,18 @@
       return found;
     }
 
-    /** Höhe des Bodens ohne Boxen: Gelände, Senke oder 0. */
-    floor(x, z) {
-      const { pits, terrain } = this.world;
-      if (terrain) return terrain.height(x, z);
+    /** Stollen unter dem Gelände an dieser Stelle, wenn der Punkt unter seiner Decke liegt. */
+    cave(x, z, y) {
+      return this.world.caves.find((c) => x >= c.x0 && x <= c.x1 && z >= c.z0 && z <= c.z1 && y < c.top);
+    }
+
+    /** Höhe des Bodens ohne Boxen: Gelände, Senke oder 0. y = von wo aus man schaut: unter dem Berg zählt der Stollenboden. */
+    floor(x, z, y = Infinity) {
+      const { pits, terrain, caves } = this.world;
+      if (terrain) {
+        const cave = caves.length && this.cave(x, z, y);
+        return cave ? cave.y : terrain.height(x, z);
+      }
       const pit = pits.find((r) => x >= r[0] && x <= r[2] && z >= r[1] && z <= r[3]);   // Ränder zählen mit, sonst Lücke zwischen zwei Stollenstücken
       return pit ? -pit[4] : 0;
     }
@@ -66,7 +74,7 @@
     /** Oberste Fläche unter dem Punkt: Boden oder eine Box. */
     ground(x, y, z) {
       this.refresh();
-      let best = this.floor(x, z);
+      let best = this.floor(x, z, y);
       for (const { min, max } of this.cells[this.index(z) * this.size + this.index(x)]) {
         if (max.y <= y + 0.3 && max.y > best && x >= min.x && x <= max.x && z >= min.z && z <= max.z) best = max.y;
       }
@@ -81,7 +89,7 @@
       const far = Math.hypot(dx, dz);
       if (terrain) {
         const n = Math.ceil(far / 1.5);
-        for (let k = 1; k < n; k++) if (terrain.height(a.x + dx * k / n, a.z + dz * k / n) > a.y + dy * k / n) return true;
+        for (let k = 1; k < n; k++) if (terrain.height(a.x + dx * k / n, a.z + dz * k / n) > a.y + dy * k / n && this.floor(a.x + dx * k / n, a.z + dz * k / n, a.y + dy * k / n) > a.y + dy * k / n) return true;
       }
       // Rasterfelder entlang der Strecke, das jeweils nächste ist das mit der kleineren Kreuzung
       const run = ++this.run;
@@ -112,7 +120,7 @@
 
   // Selbsttest: Raster liefert dasselbe wie der Vergleich mit jeder einzelnen Box.
   {
-    const world = { colliders: [], pits: [[-10, -10, -5, -5, 4]], terrain: null };
+    const world = { colliders: [], pits: [[-10, -10, -5, -5, 4]], terrain: null, caves: [] };
     let seed = 7;
     const roll = (a, b) => { seed = (seed * 16807) % 2147483647; return a + (seed / 2147483647) * (b - a); };
     for (let k = 0; k < 60; k++) {
@@ -134,6 +142,11 @@
       same = same && space.near(x - 1, z - 1, x + 1, z + 1).length === world.colliders.filter((c) => c.max.x >= x - 1 && c.min.x <= x + 1 && c.max.z >= z - 1 && c.min.z <= z + 1).length;
     }
     console.assert(same && space.floor(-7, -7) === -4 && space.floor(0, 0) === 0, 'space: grid matches brute force');
+    // Stollen durch einen 20 m hohen Berg: unten der Boden des Stollens, oben der Berg, daneben Fels
+    const hill = new Space({ colliders: [], pits: [], terrain: { height: () => 20 }, caves: [{ x0: -2, z0: -30, x1: 2, z1: 30, y: 0, top: 5 }] });
+    const v = (x, y, z) => new THREE.Vector3(x, y, z);
+    console.assert(hill.floor(0, 0, 1) === 0 && hill.floor(0, 0, 8) === 20 && hill.floor(0, 0) === 20 && hill.floor(4, 0, 1) === 20
+      && !hill.blocked(v(0, 1, -20), v(0, 1, 20)) && hill.blocked(v(0, 1, 0), v(8, 1, 0)) && !hill.blocked(v(0, 22, 0), v(8, 22, 0)), 'space: tunnel under a hill');
   }
 
   FPS.Space = Space;

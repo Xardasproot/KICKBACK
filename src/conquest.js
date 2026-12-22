@@ -82,10 +82,10 @@
       this.root = new THREE.Group();
       scene.add(this.root);
       this.flags = flagsOf(FPS.MAPS[net.map]).map((f) => {
-        const y = world.terrain ? world.space.floor(f.x, f.z) : world.space.ground(f.x, 30, f.z);
+        const y = f.y ?? (world.terrain ? world.space.floor(f.x, f.z) : world.space.ground(f.x, 30, f.z));
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 9, 6), flat(0xd5d9e0));
         const spot = [f.x + (world.terrain ? 3 : 0), f.z];
-        const py = world.terrain ? world.space.floor(...spot) : y;
+        const py = world.terrain ? world.space.floor(...spot, y + 2) : y;
         pole.position.set(spot[0], py + 4.5, spot[1]);
         const material = new THREE.MeshStandardMaterial({ color: NEUTRAL, side: THREE.DoubleSide, roughness: 0.9, flatShading: true });
         const cloth = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.5, 6, 1).translate(1.35, 0, 0), material);
@@ -249,7 +249,7 @@
       for (let i = 0; i < 14; i++) {
         const a = Math.random() * Math.PI * 2, r = flag.r * (0.6 + Math.random() * 0.8);
         const x = flag.x + Math.cos(a) * r, z = flag.z + Math.sin(a) * r;
-        const y = world.terrain ? world.space.floor(x, z) : world.space.ground(x, 2, z);
+        const y = world.terrain ? world.space.floor(x, z, flag.y + 2) : world.space.ground(x, 2, z);
         if (!this.ctx.player.fits(x, y + 0.05, z)) continue;
         const d = Math.min(50, ...foes.map((p) => Math.hypot(p.x - x, p.z - z)));
         if (d > far) { far = d; best = [x, z, Math.atan2(x - flag.x, z - flag.z), y]; }

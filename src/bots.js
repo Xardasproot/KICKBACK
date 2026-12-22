@@ -166,9 +166,9 @@
     }
 
     /** Bodenhöhe für die Wegsuche. Ohne Gelände zählen niedrige Boxen mit: FRONTLINEs Boden liegt auf 1,6 m. */
-    ground(x, z) {
+    ground(x, z, from = Infinity) {
       const { terrain, space } = this.ctx.world;
-      return terrain ? space.floor(x, z) : space.ground(x, FPS.MAPS[this.ctx.world.mapId].deck ?? 2, z);   // deck: Bohrinsel
+      return terrain ? space.floor(x, z, from) : space.ground(x, FPS.MAPS[this.ctx.world.mapId].deck ?? 2, z);   // deck: Bohrinsel
     }
 
     /** Positionspaket, genau wie von einem echten Mitspieler. */
@@ -511,7 +511,7 @@
       const p = bot.player;
       const { level } = this;
       const turret = bot.turret;
-      const cfg = turret ? FPS.CONFIG.turret : FPS.CONFIG.weapons[bot.weapon];
+      const cfg = turret ? turret.cfg : FPS.CONFIG.weapons[bot.weapon];
       const eye = bot.eye;
       bot.seen += dt;
       bot.errTime -= dt;
@@ -535,7 +535,7 @@
         if (bot.burst < -0.7) bot.burst = rand(0.6, 1.5);
         if (bot.burst > 0 && bot.seen > level.react && off < 0.06 && bot.cooldown <= 0) {
           bot.cooldown = cfg.fireInterval;
-          this.shoot(bot, cfg, 'mg', eye, null, Math.hypot(dx, dz));
+          this.shoot(bot, cfg, cfg.id, eye, null, Math.hypot(dx, dz));
         }
         return;
       }
@@ -620,7 +620,7 @@
         if (f) {
           const a = rand(0, Math.PI * 2), r = f.r * Math.sqrt(Math.random()) * 0.85;
           const x = f.x + Math.cos(a) * r, z = f.z + Math.sin(a) * r;
-          return { at: nav.near(x, this.ground(x, z), z), flag: f, face: rand(-3, 3), wait: rand(5, 12) };
+          return { at: nav.near(x, this.ground(x, z, f.y + 2), z), flag: f, face: rand(-3, 3), wait: rand(5, 12) };
         }
       }
       const toy = match.toys.goal(bot);

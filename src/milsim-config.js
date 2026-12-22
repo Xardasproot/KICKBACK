@@ -450,6 +450,8 @@
   // Fest eingebaute MGs auf der Map
   const HMG = { id: 'mg', name: 'M2 .50 CAL', kind: 'EMPLACEMENT', caliber: '.50 BMG', velocity: 890, drag: 0.0005, damage: 120, pen: 100, wall: 1.3, tracer: 3, loud: 1.6, zero: 100, spread: { ads: 0.0022 } };
 
+  const FLAK = { ...HMG, id: 'flak', name: '37 MM FLAK', caliber: '37 mm', velocity: 820, damage: 90, pen: 0, wall: 0, tracer: 1, loud: 2, burst: FPS.CONFIG.flak.burst, spread: { ads: 0.006 } };
+
   /** Kopie von base mit überschriebenen (auch verschachtelten) Werten. Listen werden ersetzt. */
   function merge(base, patch) {
     const out = structuredClone(base);
@@ -463,7 +465,7 @@
     return out;
   }
 
-  const ready = { mg: HMG };
+  const ready = { mg: HMG, flak: FLAK };
   const base = FPS.CONFIG.weapons;
   for (const [id, patch] of Object.entries(GUNS)) {
     const own = Object.hasOwn(base, id);
@@ -494,7 +496,7 @@
   };
   for (const id of Object.keys(ROLES)) ROLES[id] = { ...NONE, ...ROLES[id], id };
 
-  FPS.milsim = { ROLES, role: ROLES.rifleman, GUNS: ready, PRIMARIES, SIDEARMS, CRAZY, HMG, materialOf, merge };
+  FPS.milsim = { ROLES, role: ROLES.rifleman, GUNS: ready, PRIMARIES, SIDEARMS, CRAZY, HMG, FLAK, materialOf, merge };
 
   // Selbsttest: alte Waffen unverändert, neue vollständig, FPS.gun schaltet mit dem Modus um.
   {

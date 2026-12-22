@@ -56,11 +56,11 @@ All war modes except Conquest and Breakthrough share their own rules, weapons an
 - **Bullets** fly, slow down, drop and go through wood, plaster, brick and sheet metal. Helmet, plate, belly, arms and legs count separately; wounds bleed.
 - **No crosshair, no hit markers, no ammo counter, no automatic reload.** Magazines are counted one by one.
 - **Modes**: TEAM BATTLE, MAYHEM (every weapon plus a war event every half minute), ARMS RACE (free for all through 13 weapons), ONE LIFE, SABOTAGE, CONVOY; solo only: LAST STAND, NIGHT OF THE DEAD, FIRING RANGE.
-- **Maps** only for these modes: DEAD CITY, BLACK BEACH, WHITEOUT, GREEN HELL, BLACK GOLD (oil rig), LAST STOP (subway), LAST EXPRESS (two moving trains), IRON KEEP (castle), FIRING RANGE.
+- **Maps** only for these modes: DEAD CITY, BLACK BEACH, WHITEOUT, GREEN HELL, BLACK GOLD (oil rig), LAST STOP (subway), LAST EXPRESS (two moving trains), IRON KEEP (castle), FIRING RANGE. COLD SUMMIT (mountains and a fortress below) also runs Conquest and Breakthrough.
 
 | Key | Action in the simulation |
 |---|---|
-| C / Z (German keyboards: Y or Z) | Crouch / prone (also in Conquest and Breakthrough) |
+| C / Z (German keyboards: Y or Z) | Crouch / prone (prone works in every mode) |
 | Q / E | Lean |
 | Shift while aiming | Hold breath |
 | R / R (hold) | Reload / check the magazine |
@@ -143,7 +143,8 @@ Numbers of all weapons: `SCHOOL_REPORT.md`.
 | `src/gunship.js` | Gunship killstreak: circling flight, thermal view, three onboard guns |
 | `src/missile.js` | Missile killstreak: steer a rocket from high above in thermal view into the enemies |
 | `src/turret.js` | Heavy MG killstreak: placing, mounting, firing, sync |
-| `src/artillery.js` | Artillery guns of the map: aiming from above, shells, impact |
+| `src/artillery.js` | Howitzers and mortars of the map: aiming from above, shells, impact |
+| `src/avalanche.js` | Avalanches: a shell on a marked slope releases them |
 | `src/projectiles.js` | Shells, rockets, grenades, smoke |
 | `src/vehicles.js` | Tanks and jeeps: driving, seats, guns, damage |
 | `src/conquest.js` | Conquest and Breakthrough: flags, sectors, tickets, deploying |
@@ -162,7 +163,7 @@ Numbers of all weapons: `SCHOOL_REPORT.md`.
 | `src/mayhem.js` | War events of MAYHEM |
 | `src/laststand.js`, `src/undead.js`, `src/onelife.js`, `src/sabotage.js`, `src/convoy.js`, `src/range.js` | Modes and the firing range |
 | `src/warkit.js`, `src/warmaps.js`, `src/warmap-details.js` | Building kit · DEAD CITY, BLACK BEACH, WHITEOUT · their scenery |
-| `src/jungle.js`, `src/rig.js`, `src/metro.js`, `src/express.js`, `src/castle.js` | GREEN HELL, BLACK GOLD, LAST STOP, LAST EXPRESS, IRON KEEP |
+| `src/jungle.js`, `src/rig.js`, `src/metro.js`, `src/express.js`, `src/castle.js`, `src/summit.js` | GREEN HELL, BLACK GOLD, LAST STOP, LAST EXPRESS, IRON KEEP, COLD SUMMIT |
 | `src/player.js` | Movement: slide, dash, double jump, slam, climbing, wallrun, collision, knockback |
 | `src/weapons.js` | Magazine, fire rate, reloading, weapon animation |
 | `src/targets.js` | Enemies and target boards |
@@ -235,9 +236,11 @@ Pick the map in the lobby, for a practice run on the start screen (in a room the
 - **Football** in no man's land: run into the ball or kick it with **V**. A goal is worth +3 points in MAYHEM and gives the scoring team ammo and health
 - **Gramophone** (♫): **F** plays the Can-Can, everybody nearby dances, dancing bots don't shoot
 
-**FRONTLINE** – 240 × 240 m: zigzag front trenches with fire steps and sandbags, a second line and communication trenches, no man's land with craters, wire and tank wrecks, a sunken road and a ruined village on each flank. Per side two fixed **MGs** (F, no time limit) and two **artillery guns** (F): seen from above, the mouse moves the target, left click fires, the shell lands 2.6 s later, 7 s reload, at least 45 m away. Walls, dugout roofs and other trenches protect from the blast. Teams start on fixed sides.
+**FRONTLINE** – 240 × 240 m: zigzag front trenches with fire steps and sandbags, a second line and communication trenches, no man's land with craters, wire and tank wrecks, a sunken road and a ruined village on each flank. Per side two fixed **MGs** (F, no time limit) and two **artillery guns** (F): seen from above, the mouse moves the target, left click fires, the shell lands 3.4 s later (6 shells, then the crew brings more), 7 s reload, at least 45 m away. Walls, dugout roofs and other trenches protect from the blast. Teams start on fixed sides.
 
 **IRON VALLEY** – 400 × 400 m: two radio hills, a village with houses you can enter and blow up, two farms, forest, roads, and an HQ with vehicles and artillery on each end.
+
+**COLD SUMMIT** – 480 × 480 m, the biggest map: a snowy mountain range with a fortress inside. Three levels: tunnels at 0 m (main tunnel, cross gallery, hall, two depots), batteries on the slopes at 12 m (stairs from the tunnels) and the summit bunker at 30 m. Per side two howitzers and three mortars, fixed MGs in the tunnels and on the slopes, and **flak cannons** with explosive shells at the summit and at each HQ. A shell near the snow cornices above the valley starts an **avalanche**; inside the tunnels you are safe. Conquest flag C lies underground.
 
 ### TEST PLACE
 

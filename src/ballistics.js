@@ -169,7 +169,7 @@
           const d = length * k / n;
           if (best && d > best.distance + 1.5) break;
           const p = b.at.clone().addScaledVector(dir, d);
-          if (world.terrain.height(p.x, p.z) < p.y) continue;
+          if (world.terrain.height(p.x, p.z) < p.y || world.space.floor(p.x, p.z, p.y) < p.y) continue;
           const back = length / n / 2;
           if (!best || d - back < best.distance) best = { distance: Math.max(0, d - back), point: p.addScaledVector(dir, -back), face: { normal: new THREE.Vector3(0, 1, 0) }, object: this.grid.ground };
           break;

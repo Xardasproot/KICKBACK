@@ -488,6 +488,7 @@
     net.map = FPS.mayhemMap = id;
     turrets.reset();
     artillery.load();
+    avalanche.load();
     vehicles.load();
     match.toys.load();
     tacmap.half = undefined;   // Karte neu malen
@@ -571,7 +572,7 @@
     if (start.distanceTo(end) > 300) return;
     const known = Object.hasOwn(FPS.milsim.GUNS, msg.w) ? msg.w : 'ar15';
     if (match.sim && FPS.milsim.GUNS[known].velocity) {   // fliegt hier als Kugel zum Ansehen mit, der Knall kommt nach der Entfernung
-      if (known === 'mg') turrets.fired(id);
+      if (known === 'mg' || known === 'flak') turrets.fired(id);
       return soldier.remoteShot(start, end.sub(start).normalize(), known, msg.n === 1, id);
     }
     const gun = gunshipGun(msg.w);
@@ -733,8 +734,9 @@
 
   /** Schweres MG (Stellung oder Fahrzeug) im Modus REALISTIC. */
   function heavyShot(origin, start, direction, skip) {
-    ballistics.fire({ gun: FPS.milsim.HMG, origin, dir: direction, by: 'me', start, skip });
-    net.event({ e: 'shot', a: [...start.toArray(), ...start.clone().addScaledVector(direction, 100).toArray()].map((v) => Math.round(v * 100) / 100), w: 'mg' });
+    const id = skip.cfg.id === 'flak' ? 'flak' : 'mg';   // skip: Stellung oder Fahrzeug
+    ballistics.fire({ gun: FPS.gun(id), origin, dir: direction, by: 'me', start, skip });
+    net.event({ e: 'shot', a: [...start.toArray(), ...start.clone().addScaledVector(direction, 100).toArray()].map((v) => Math.round(v * 100) / 100), w: id });
     worldFlash.color.set(0xffb347);
     worldFlash.position.copy(start);
     worldFlash.intensity = 60;
@@ -755,7 +757,13 @@
       const hit = raycaster.intersectObjects(solids.concat(targets.hittables(), net.hittables()), false)[0];
       const end = hit ? hit.point.clone() : origin.clone().addScaledVector(direction, 150);
       tracers.spawn(start, end, 0.045, 0.07);
-      if (hit) resolveHit(hit, direction, { id: 'mg', ...FPS.CONFIG.turret });
+      if (hit) resolveHit(hit, direction, { ...turret.cfg, id: 'mg' });
+      const { burst: shell } = turret.cfg;
+      if (shell && hit) {
+        explosions.spawn(end, vec(0, 1, 0), shell);
+        sound.explosion(end.distanceTo(camera.position) + 45);
+        match.blast(end, shell, shell.damage, 'flak');
+      }
       net.event({ e: 'shot', a: [...start.toArray(), ...end.toArray()].map((v) => Math.round(v * 100) / 100), w: 'mg' });
       worldFlash.color.set(0xffb347);
       worldFlash.position.copy(start);
@@ -828,6 +836,7 @@
   match.undead = new FPS.Undead({ match, player, bots: () => bots, camera, sound, explosions, mayhem });
   sound.ear = camera;
   match.senses = new FPS.Senses({ world, net, match, player, get soldier() { return soldier; }, sound, camera });
+  const avalanche = new FPS.Avalanche({ scene, world, player, match, artillery, mayhem, smoke, debris, sound, rig, camera });
   match.crows = new FPS.Crows({ scene, world, net, match, player, bots: () => bots, sound, camera });
   match.express = new FPS.Express({ world, match, net, player, bots: () => bots, smoke, sound, rig });
   match.hazards = new FPS.Hazards({ world, net, match, player, bots: () => bots, explosions, fire, mayhem, sound, camera });
@@ -1118,6 +1127,7 @@
       match.toys.update(dt);
       match.express.update(dt);
       match.crows.update(dt);
+      avalanche.update(dt);
       match.senses.update(dt);
       match.range.update(dt);
       fire.update(dt);

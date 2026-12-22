@@ -8,6 +8,7 @@
       this.half = half;
       this.cell = cell;
       this.n = Math.round((half * 2) / cell);
+      this.holes = new Set();   // Felder ohne Boden: Tunneleingänge und Schächte
       this.h = new Float32Array((this.n + 1) * (this.n + 1));
       for (let j = 0; j <= this.n; j++) for (let i = 0; i <= this.n; i++) this.h[j * (this.n + 1) + i] = shape(i * cell - half, j * cell - half);
     }
@@ -23,6 +24,23 @@
       if (fu > fv) { const b = this.h[k + 1]; return a + (b - a) * fu + (d - b) * fv; }
       const c = this.h[k + this.n + 1];
       return a + (c - a) * fv + (d - c) * fu;
+    }
+
+    /** Felder über Stollen öffnen, wo das Gelände bis unter ihre Decke reicht. caves: Ränder auf dem Raster. Liefert die Stellen, an denen die Decke zu dünn ist. */
+    open(caves) {
+      const thin = [];
+      for (const { x0, z0, x1, z1, top } of caves) {
+        const at = (v) => Math.round((v + this.half) / this.cell);
+        for (let j = at(z0); j < at(z1); j++) {
+          for (let i = at(x0); i < at(x1); i++) {
+            const k = j * (this.n + 1) + i;
+            const low = Math.min(this.h[k], this.h[k + 1], this.h[k + this.n + 1], this.h[k + this.n + 2]);
+            if (low < top) this.holes.add(j * this.n + i);
+            else if (low < top + 0.7) thin.push([i * this.cell - this.half, j * this.cell - this.half, low, top]);
+          }
+        }
+      }
+      return thin;
     }
 
     /** Bodenfarbe an einer Stelle: [r, g, b] von 0 bis 1. */
@@ -50,6 +68,7 @@
           const position = [], colors = [];
           for (let j = cj; j < Math.min(n, cj + CHUNK); j++) {
             for (let i = ci; i < Math.min(n, ci + CHUNK); i++) {
+              if (this.holes.has(j * n + i)) continue;
               const x0 = i * cell - half, z0 = j * cell - half;
               const p = (di, dj) => [x0 + di * cell, h[(j + dj) * (n + 1) + i + di], z0 + dj * cell];
               for (const tri of [[p(0, 0), p(1, 1), p(1, 0)], [p(0, 0), p(0, 1), p(1, 1)]]) {

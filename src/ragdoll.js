@@ -61,7 +61,7 @@
     }
 
     collide(p, boxes) {
-      const floor = this.floor(p.x, p.z) + RADIUS;
+      const floor = this.floor(p.x, p.z, p.y) + RADIUS;
       if (p.y < floor) this.touch(p, 'y', floor);
       for (const { min, max } of boxes) {
         if (p.x < min.x - RADIUS || p.x > max.x + RADIUS || p.y < min.y - RADIUS || p.y > max.y + RADIUS || p.z < min.z - RADIUS || p.z > max.z + RADIUS) continue;
@@ -159,7 +159,7 @@
         sticks.push(['gunBack', 'gunFront', 0.6]);
         root.add(figure.gun);
       }
-      const body = new Body(points, sticks, APART, (list) => this.near(list), (x, z) => this.space.floor(x, z));
+      const body = new Body(points, sticks, APART, (list) => this.near(list), (x, z, y) => this.space.floor(x, z, y));
       const feet = points.footL.y;
       for (const [name, p] of Object.entries(points)) {
         const lever = 0.65 + 0.35 * clamp(p.y - feet, 0, 1.6);    // oben mehr Schwung als unten: der Körper kippt

@@ -65,7 +65,7 @@
   const BOMB_PAUSE = 3;
 
   // Womit jemand getroffen wurde, für Killfeed und Todesbildschirm
-  const CAUSES = { kick: 'KICK', knife: 'KNIFE', bayonet: 'BAYONET', hook: 'HOOK', slam: 'SLAM', gunship: 'GUNSHIP', missile: 'MISSILE', mg: 'HEAVY MG', arty: 'ARTILLERY', cannon: 'HUMAN CANNONBALL', umine: 'UNDERGROUND MINE', zep: 'FALLING ZEPPELIN', bomb: 'BOMB', shell: 'TANK SHELL', frag: 'GRENADE', boing: 'BOING', tank: 'TANK', jeep: 'JEEP', heli: 'HELICOPTER', veh: 'WRECK', fall: 'GRAVITY', infect: 'CLAWS', hot: 'HOT FEET', bleed: 'BLED OUT',
+  const CAUSES = { kick: 'KICK', knife: 'KNIFE', bayonet: 'BAYONET', hook: 'HOOK', slam: 'SLAM', gunship: 'GUNSHIP', missile: 'MISSILE', mg: 'HEAVY MG', flak: 'FLAK', slide: 'AVALANCHE', arty: 'ARTILLERY', cannon: 'HUMAN CANNONBALL', umine: 'UNDERGROUND MINE', zep: 'FALLING ZEPPELIN', bomb: 'BOMB', shell: 'TANK SHELL', frag: 'GRENADE', boing: 'BOING', tank: 'TANK', jeep: 'JEEP', heli: 'HELICOPTER', veh: 'WRECK', fall: 'GRAVITY', infect: 'CLAWS', hot: 'HOT FEET', bleed: 'BLED OUT',
     fire: 'FIRE', cow: 'FALLING COW', barrel: 'FUEL DRUM', bloater: 'BLOATER', train: 'GHOST TRAIN', twister: 'TORNADO', nuke: 'NUCLEAR BLAST', water: 'DROWNED', left: 'LEFT BEHIND', bridge: 'LOW BRIDGE', piano: 'PIANO', napalm: 'NAPALM', fatman: 'NUCLEAR BLAST', grenade40: '40 MM GRENADE', claymore: 'CLAYMORE', drone: 'KAMIKAZE DRONE' };
   // Schwung des Ragdolls je nach Todesursache (m/s)
   const PUNCH = { ar15: 4.5, lmg: 5, deagle: 7, sniper: 12, mg: 8, shotgun: 6, kick: 3, hook: 3 };
@@ -455,11 +455,12 @@
       }
       this.clearPacks();
       const home = this.holds ? FPS.standAt(this.player.space.world) : null;
-      this.packs = [...(FPS.MAPS[this.net.map].packs || []), ...(home ? [[home.x - 2, home.z, home.y]] : [])].map(([x, z, y = 0]) => {
+      this.packs = [...(FPS.MAPS[this.net.map].packs || []), ...(home ? [[home.x - 2, home.z, home.y]] : [])].map(([x, z, y]) => {
         const mesh = this.sim ? supplyCrate() : new THREE.Group();
         if (!this.sim) mesh.add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), FPS.util.flat(0xffffff, { emissive: 0x335533 })));
         if (!this.sim) for (const [w, h] of [[0.7, 0.18], [0.18, 0.7]]) mesh.add(new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.64), FPS.util.flat(0x2ed573, { emissive: 0x1a7a40 })));
-        mesh.position.set(x, y + 0.8 + (FPS.MAPS[this.net.map].flags && this.player.space.world.terrain ? this.player.space.floor(x, z) : 0), z);
+        const { terrain, space } = this.player.space.world;   // ohne Höhe: auf dem Gelände
+        mesh.position.set(x, 0.8 + (y ?? (terrain ? space.floor(x, z) : 0)), z);
         this.scene.add(mesh);
         return { mesh, timer: 0 };
       });

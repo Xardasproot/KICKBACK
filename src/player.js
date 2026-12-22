@@ -155,7 +155,7 @@
     fits(x, y, z) {
       const { radius, height } = FPS.CONFIG.player;
       const half = FPS.CONFIG.arena.half;
-      if (Math.abs(x) > half - radius || Math.abs(z) > half - radius || y < this.space.floor(x, z) - 0.05) return false;
+      if (Math.abs(x) > half - radius || Math.abs(z) > half - radius || y < this.space.floor(x, z, y) - 0.05) return false;
       return !this.near(x, z, radius).some((box) =>
         x + radius > box.min.x && x - radius < box.max.x &&
         z + radius > box.min.z && z - radius < box.max.z &&
@@ -168,7 +168,7 @@
       const p = this.position;
       const px = p.x + fx * (radius + 0.35);
       const pz = p.z + fz * (radius + 0.35);
-      const tops = [this.space.floor(px, pz)];   // auch steile Geländekanten (Graben)
+      const tops = [this.space.floor(px, pz, p.y)];   // auch steile Geländekanten (Graben)
       for (const box of this.near(px, pz, 0.1)) if (px >= box.min.x && px <= box.max.x && pz >= box.min.z && pz <= box.max.z) tops.push(box.max.y);
       for (const top of tops) {
         if (top <= p.y + 0.45 || top > p.y + move.mantle.reach) continue;
@@ -703,7 +703,7 @@
       }
       // Bergab auf dem Gelände bleiben, statt bei jedem Schritt kurz abzuheben
       if (terrain && wasGrounded && !this.onGround && this.velocity.y <= 0) {
-        const floor = this.space.floor(this.position.x, this.position.z);
+        const floor = this.space.floor(this.position.x, this.position.z, this.position.y);
         if (this.position.y - floor < 0.4 && this.position.y - floor < hs * dt * 1.5 + 0.05) {
           this.position.y = floor;
           this.velocity.y = 0;
@@ -791,7 +791,7 @@
       }
 
       if (axis === 'y') {
-        const floor = this.space.floor(p.x, p.z);
+        const floor = this.space.floor(p.x, p.z, p.y);
         if (p.y <= floor) {
           p.y = floor;
           this.velocity.y = 0;
@@ -799,7 +799,7 @@
         }
       } else if (this.space.world.terrain) {
         // Hang: flache gehen von selbst, zu steile (Grabenwand) halten auf wie eine Mauer
-        const rise = this.space.floor(p.x, p.z) - p.y;
+        const rise = this.space.floor(p.x, p.z, p.y) - p.y;
         if (rise > Math.abs(amount) * MAX_SLOPE + 0.02) {
           p[axis] -= amount;
           this.velocity[axis] = this.knock[axis] = 0;

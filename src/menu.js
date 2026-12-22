@@ -11,10 +11,10 @@
   const isWarMap = (id) => !!FPS.MAPS[id].sim || id === 'frontline' || id === 'valley';
   /** Passt diese Map zu diesem Modus? only: eigener Modus (Schießplatz), not: dafür ist kein Platz (Zug). */
   const fits = (mode, id) => {
-    const { sim, only, not = [] } = FPS.MAPS[id];
-    return mode === 'drill' ? only === 'drill' : isWarMap(id) === isWar(mode) && (!sim || !!FPS.MODES[mode].sim) && !only && !not.includes(mode);
+    const { sim, only, flags, not = [] } = FPS.MAPS[id];
+    return mode === 'drill' ? only === 'drill' : isWarMap(id) === isWar(mode) && (!sim || !!flags || !!FPS.MODES[mode].sim) && !only && !not.includes(mode);
   };
-  console.assert(fits('dm', 'rush') && !fits('dm', 'frontline') && fits('conq', 'valley') && !fits('conq', 'city') && !fits('real', 'rush')
+  console.assert(fits('dm', 'rush') && !fits('dm', 'frontline') && fits('conq', 'valley') && fits('conq', 'summit') && !fits('convoy', 'summit') && !fits('conq', 'city') && !fits('real', 'rush')
     && Object.entries(FPS.MODES).every(([id, mode]) => !mode.map || fits(id, mode.map)), 'menu: fits');
   // Kurzbeschreibung auf den Modus-Knöpfen der Kriegssimulation
   const MODE_TAGS = {

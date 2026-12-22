@@ -26,14 +26,20 @@
       this.first = new Int32Array(this.size * this.size + 1);   // Feld → erster Knoten
       this.cell = [];
       this.y = [];
+      this.soil = [];   // 1 = Knoten liegt auf Gelände oder Stollenboden (dort gelten Hänge), nicht auf einer Box
       for (let c = 0; c < this.boxes.length; c++) {
         this.first[c] = this.y.length;
         const x = this.x(c), z = this.z(c);
-        const tops = [this.space.floor(x, z)];
+        const floors = [this.space.floor(x, z)];
+        const cave = this.terrain && world.caves.length && this.space.cave(x, z, -Infinity);
+        if (cave) { if (floors[0] < cave.top) floors.pop(); floors.push(cave.y); }   // Stollen unter dem Gelände: zwei Böden übereinander
+        const tops = [...floors];
         for (const b of this.boxes[c]) if (x >= b.min.x && x <= b.max.x && z >= b.min.z && z <= b.max.z) tops.push(b.max.y);
         tops.sort((a, b) => a - b);
         tops.forEach((y, k) => {
           if ((k && y - tops[k - 1] < 0.05) || !this.clear(c, y, y + BODY)) return;
+          if (cave && y < this.space.floor(x, z, y) - 0.3) return;   // steckt im Fels
+          if (floors.includes(y)) this.soil[this.y.length] = 1;
           this.cell.push(c);
           this.y.push(y);
         });
@@ -108,7 +114,7 @@
         const next = b * this.size + a;
         for (let m = this.first[next]; m < this.first[next + 1]; m++) {
           const up = this.y[m] - y;
-          if (Math.abs(up) <= STEP || (this.terrain && Math.abs(up) <= HILL && n === this.first[c] && m === this.first[next])) { walk[k] = m; list.push(m, 1); }
+          if (Math.abs(up) <= STEP || (this.terrain && Math.abs(up) <= HILL && this.soil[n] && this.soil[m])) { walk[k] = m; list.push(m, 1); }
           else if (up > 0 && up <= this.climb && (up <= CLIMB || !this.clear(next, y, y + BODY)) && this.clear(c, this.y[m], this.y[m] + BODY) && this.clear(c, y, this.y[m] + BODY)) list.push(m, 5 + up);
           else if (up < 0 && up >= -DROP && this.clear(next, this.y[m], y + BODY)) list.push(m, 1.5 - up * 0.4);
         }
