@@ -3,6 +3,7 @@
 (() => {
   const { flat } = FPS.util;
   const DECO = { collide: false, solid: false };
+  const SNOW = 0xf0f5f9;
   const STOREY = 3.2;
   const WOOD = 0x6d5236, WOOD_DARK = 0x4c3a27, BAG = 0xb9a678, STEEL = 0x4a5058, SOOT = 0x2b2826;
 
@@ -115,7 +116,7 @@
      * x, z ganzzahlig, W und D gerade (D mindestens 12): dann liegen Türen und Treppen mitten in den Feldern des Bot-Wegenetzes.
      * s = 1 / -1 dreht es um 180°. roof = begehbares Flachdach, sonst ist die oberste Etage aufgerissen. side = Team der Stände.
      */
-    const house = (x, z, s, { W = 12, D = 12, floors = 2, wall = 0x9b8f7e, trim = 0x6f675c, roof = true, y = ground(x, z), side = s > 0 ? 0 : 1 }) => {
+    const house = (x, z, s, { W = 12, D = 12, floors = 2, wall = 0x9b8f7e, trim = 0x6f675c, roof = true, y = ground(x, z), side = s > 0 ? 0 : 1, snow = false }) => {
       const T = 0.3;
       const P = (u, h0, v, su, h, sv, color, opts) => (su > 0.02 && h > 0.02 && sv > 0.02 ? w.box(x + s * u, y + h0, z + s * v, su, h, sv, color, opts) : null);
       const stair = W / 2 - T - 2;   // ab hier (in u) liegt der Treppenschacht
@@ -131,7 +132,13 @@
           if (n % 2 === 0 && door) n--;
           const gap = length / n;
           if (torn) {   // abgebrochene Mauerkrone
-            for (let k = 0; k < n * 2; k++) bit(-length / 2 + k * gap / 2, -length / 2 + (k + 1) * gap / 2, 0, roll(0.5, k % 2 ? 2.6 : 1.3));
+            for (let k = 0; k < n * 2; k++) {
+              const a = -length / 2 + k * gap / 2, high = roll(0.5, k % 2 ? 2.6 : 1.3);
+              bit(a, a + gap / 2, 0, high);
+              if (!snow) continue;
+              const mid = a + gap / 4, thick = 0.12 + (k % 3) * 0.05;
+              if (along) P(mid, base + high, off, gap / 2 + 0.06, thick, T + 0.12, SNOW, DECO); else P(off, base + high, mid, T + 0.12, thick, gap / 2 + 0.06, SNOW, DECO);
+            }
             continue;
           }
           let a = -length / 2;
@@ -166,6 +173,14 @@
       if (roof) {
         const h = floors * STOREY;
         for (const e of [-1, 1]) { P(0, h, e * (D / 2 - T / 2), W, 0.9, T, wall); P(e * (W / 2 - T / 2), h, 0, T, 0.9, D - 2 * T, wall); }
+        if (snow) {   // Schnee auf der Brüstung und in den Ecken des Dachs, dazu Eiszapfen
+          for (const e of [-1, 1]) {
+            P(0, h + 0.9, e * (D / 2 - T / 2), W + 0.1, 0.16, T + 0.14, SNOW, DECO);
+            P(e * (W / 2 - T / 2), h + 0.9, 0, T + 0.14, 0.16, D - 2 * T, SNOW, DECO);
+            P(-W / 4, h, e * (D / 2 - 0.8), W / 2 - 0.4, 0.2, 1, SNOW, DECO);
+            for (let k = 0; k < 9; k++) { const long = 0.2 + ((k * 7) % 5) * 0.09; P(-W / 2 + 0.7 + k * (W - 1.4) / 8, h - long, e * (D / 2 + 0.03), 0.07, long, 0.07, 0xd4ecfa, DECO); }
+          }
+        }
         w.posts.push([x - s * 2.4, z + s * (-D / 2 + 1.1), y + h, s > 0 ? 0 : Math.PI, side]);
       } else rubble(x - s * (W / 2 + 1), z + s * (D / 2 - 2), 1.6, wall, y);
     };

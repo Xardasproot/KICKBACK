@@ -462,10 +462,10 @@
       for (const [x0, z0, x1] of DITCHES.slice(2, 5)) k.wire((x0 + 3) * s, (x1 - 3) * s, (z0 - 7) * s);
       w.mgs.push([-20 * s, ground(-20 * s, 134 * s), 134 * s, yaw], [26 * s, ground(26 * s, 135.5 * s), 135.5 * s, yaw]);
       k.bags(-20 * s, 132.7 * s, 4, 0.7, 0.9); k.bags(26 * s, 134.2 * s, 4, 0.7, 0.9);
-      k.house(48 * s, 150 * s, s, { floors: 2, wall: 0x7a5a3c, trim: BEAM, roof: false, side });
-      k.house(66 * s, 146 * s, s, { floors: 1, wall: 0x8a6a48, trim: BEAM, side });
-      k.house(-66 * s, 158 * s, s, { floors: 2, wall: 0x8a6a48, trim: BEAM, side });
-      k.house(-46 * s, 168 * s, s, { floors: 1, wall: 0x7a5a3c, trim: BEAM, roof: false, side });
+      k.house(48 * s, 150 * s, s, { floors: 2, wall: 0x8b8680, trim: BEAM, roof: false, side, snow: true });
+      k.house(66 * s, 146 * s, s, { floors: 1, wall: 0x9a938a, trim: BEAM, side, snow: true });
+      k.house(-66 * s, 158 * s, s, { floors: 2, wall: 0x9a938a, trim: BEAM, side, snow: true });
+      k.house(-46 * s, 168 * s, s, { floors: 1, wall: 0x8b8680, trim: BEAM, roof: false, side, snow: true });
       k.car(57 * s, 162 * s, true, OLIVE);
       k.wreck(18 * s, 116 * s, s, 0x5d5a40); k.smoke(21 * s, 118 * s);
       k.wreck(-58 * s, 110 * s, s, 0x5d5a40);
@@ -490,6 +490,7 @@
         for (const e of [-1, 1]) { k.prop(k.B(3.3, 0.1, 5.4), 0xb9c1c6, x * s + e * 1.25, 1.35, 250 * s, [0, 0, -e * 0.95], true); k.collider(x * s + e * 2.1, -0.3, 250 * s, 0.4, 1.4, 5.4); }
       }
       k.tower(16 * s, 226 * s, s, 0);
+      headquarters(w, k, s, ground);
       w.vehicles.push(['jeep', -7 * s, 206 * s, yaw, side], ['jeep', 7 * s, 206 * s, yaw, side], ['jeep', 60 * s, 182 * s, yaw, side], ['sled', -12 * s, 204 * s, yaw, side], ['sled', 12 * s, 204 * s, yaw, side], ['sled', 15 * s, 204 * s, yaw, side], ['tank', 0, 214 * s, yaw, side], ['heli', 0, 236 * s, yaw, side]);
       w.vehicles.push(['sled', -4 * s, 24 * s, 0.52 + (s < 0 ? Math.PI : 0), 2]);   // Abfahrt vom Gipfel; nicht an erster Stelle: von dort aus misst bot-drivers das Wegenetz
 
@@ -506,7 +507,7 @@
         }
       }
     });
-    k.house(0, 0, 1, { floors: 1, wall: CONCRETE, trim: DARK, side: 2, y: TOP });   // Gipfelbunker
+    k.house(0, 0, 1, { floors: 1, wall: CONCRETE, trim: DARK, side: 2, y: TOP, snow: true });   // Gipfelbunker
 
     // ---------- Natur ----------
     const near = (x, z, r) => [1, -1].some((s) =>
@@ -537,6 +538,45 @@
     drums(w, 8, 1917, (x, z) => (Math.abs(z) > 100 ? ground(x, z) : Math.sin(x * 9) * 9));   // nur im Tal
   }
 
+  /** Hauptquartier im Tal: Kommandobaracke, Lazarettzelt, Funkmast, Landeplatz, Nachschub. */
+  function headquarters(w, k, s, ground) {
+    const at = (x, z) => [x * s, z * s, ground(x * s, z * s)], yaw = s > 0 ? 0 : Math.PI;
+    k.house(27 * s, 250 * s, s, { W: 11, D: 10, floors: 1, wall: 0x59614c, trim: DARK, side: s > 0 ? 0 : 1, snow: true });
+    // Landeplatz
+    {
+      const ring = k.prop(new THREE.RingGeometry(5.2, 5.6, 32).rotateX(-Math.PI / 2), 0xd9a520, 0, 0.06, 236 * s);
+      ring.castShadow = false;
+      for (const [x, z, a, b] of [[-1.1, 0, 0.4, 3.4], [1.1, 0, 0.4, 3.4], [0, 0, 1.8, 0.4]]) k.prop(k.B(a, 0.02, b), 0xd9a520, x, 0.05, 236 * s + z).castShadow = false;
+    }
+    // Lazarett: großes Zelt mit rotem Kreuz, Feldbetten darin
+    {
+      const [x, z, y] = at(-29, 240), W = 6, L = 9;
+      for (const e of [-1, 1]) {
+        w.box(x + e * W / 2, y, z, 0.12, 1.7, L, 0xdfe3df);
+        k.prop(k.B(3.5, 0.1, L + 0.4), 0xd3d9d6, x + e * 1.52, y + 2.38, z, [0, 0, -e * 0.44], true);
+        for (const [a, b] of [[0.9, 0.3], [0.3, 0.9]]) k.prop(k.B(a, 0.03, b), 0xc22f2a, x + e * 1.55, y + 2.44, z, [0, 0, -e * 0.44]);
+        for (const v of [-2.8, 0, 2.8]) { k.prop(k.B(0.8, 0.12, 2), 0x6f7a58, x + e * 1.9, y + 0.45, z + v); k.prop(k.B(0.7, 0.1, 0.4), 0xf2f2ee, x + e * 1.9, y + 0.55, z + v - 0.7); k.collider(x + e * 1.9, y, z + v, 0.8, 0.5, 2); }
+      }
+      lamp(w, x, y + 2.75, z, 0.3, 0.12, 0.3);
+    }
+    // Funkmast mit Blinklicht und Abspannung
+    {
+      const [x, z, y] = at(-37, 256), H = 24;
+      for (const [a, b] of [[-0.6, -0.6], [0.6, -0.6], [0, 0.7]]) k.prop(k.B(0.12, H, 0.12), 0x8b3a30, x + a, y + H / 2, z + b, [0, 0, 0], true);
+      for (let i = 1; i < 12; i++) k.prop(k.B(1.3, 0.07, 1.4), i % 2 ? 0xdfe3e6 : 0x8b3a30, x, y + i * 2, z, [0, i * 0.5, 0]);
+      for (const e of [-1, 1]) k.prop(k.B(3.4, 0.08, 0.08), 0xb9c1c6, x, y + H - 2.5 - e, z);
+      k.prop(new THREE.SphereGeometry(0.28, 8, 6), 0xff3a2a, x, y + H + 0.2, z).material = new THREE.MeshBasicMaterial({ color: 0xff3a2a });
+      k.collider(x, y, z, 1.6, H, 1.6);
+      w.box(x + 3 * s, y, z, 2, 1.9, 1.6, OLIVE);
+    }
+    // Nachschub
+    for (const [x, z, h] of [[19, 239, 1.1], [20.3, 239.4, 1.1], [19.6, 239.2, 2.2], [21.4, 241, 1.1]]) { const [px, pz, y] = at(x, z); w.crate(px, pz, 1.1, y + h - 1.1); }
+    for (let i = 0; i < 5; i++) { const [x, z, y] = at(-22 + (i % 3) * 0.8, 252 + Math.floor(i / 3) * 0.8); k.prop(new THREE.CylinderGeometry(0.32, 0.32, 0.9, 10), i % 2 ? OLIVE : 0x3f4a37, x, y + 0.45, z, [0, 0, 0], true); }
+    k.collider(-21.2 * s, 0, 252.4 * s, 2.4, 0.9, 1.6);
+    k.car(-21 * s, 230 * s, false, OLIVE);
+    k.bags(-6 * s, 262 * s, 8, 0.7, 0.9); k.bags(20 * s, 258 * s, 0.7, 5, 0.9);
+  }
+
   FPS.MAPS.summit = {
     name: 'COLD SUMMIT', sim: true, step: 'snow', old: true,
     info: 'The biggest map: 640 × 640 m of jagged mountains with a fortress inside. Winding tunnels on four levels, casemates with guns and machine guns that fire out of the rock, batteries, two passes and a cable car to the summit. Watch out for blizzards and avalanches.',
@@ -548,7 +588,7 @@
     names: [['SUMMIT', 0, 16], ['WEST PASS', -135, 0], ['EAST PASS', 135, 0], ['RED HQ', 0, 266], ['BLUE HQ', 0, -266], ['RED VILLAGE', 62, 172], ['BLUE VILLAGE', -62, -172]],
     spotter: { name: 'SUMMIT', x: 0, y: TOP, z: 0, r: 30 },   // wer hier jemanden stehen hat, schießt genauer mit Haubitze und Mörser
     hot: [['FORTRESS HALL', 0, 0, 0], ['WEST PASS', -135, 22, 0], ['SUMMIT', 0, TOP, 0], ['EAST PASS', 135, 22, 0]].map(([title, x, y, z]) => ({ title, x, y, z })),
-    packs: [[0, 122], [0, -122], [15, -6, 0], [-15, 6, 0], [36, 57, 0], [-36, -57, 0], [106, -7, 0], [-106, 7, 0], [-40, 58, G2], [40, -58, G2], [70, 77.5, G1], [-70, -77.5, G1], [186, 0, 0], [-186, 0, 0], [-12, -14, TOP], [12, 14, TOP]],
+    packs: [[0, 122], [0, -122], [15, -6, 0], [-15, 6, 0], [36, 57, 0], [-36, -57, 0], [104, -7, 0], [-104, 7, 0], [-40, 58, G2], [40, -58, G2], [70, 77.5, G1], [-70, -77.5, G1], [186, 0, 0], [-186, 0, 0], [-12, -14, TOP], [12, 14, TOP]],
     madVehicles: [['tank', 14, 200, 0, 0], ['tank', -14, -200, Math.PI, 1]],
     build, targets: {}
   };
