@@ -55,6 +55,7 @@ Haken = eingebaut **und** im Browser geprüft.
 - [x] Zerstörbare Hauswände und umfallende Bäume
 - [x] Helikopter mit Raketen und Bord-MG, auch von Bots geflogen
 - [x] CONQUEST auf FRONTLINE mit fünf eigenen Flaggen
+- [x] BREAKTHROUGH gegen Bots ausgemessen: FRONTLINE 3:2 für Rot (5 Matches), IRON VALLEY 3:3 (6 Matches), meist 3 bis 10 Minuten
 - [x] Gefallene Kameraden wiederbeleben (F halten), auch durch Bots; Leertaste steigt früher neu ein
 - [x] Wetter auf FRONTLINE: Regen, der an Dächern endet, fernes Geschützgrollen
 - [x] Modus BREAKTHROUGH: Rot stürmt Abschnitt für Abschnitt, Blau verteidigt
