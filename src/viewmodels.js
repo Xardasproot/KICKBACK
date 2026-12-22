@@ -111,14 +111,15 @@
     return l > 0.05 && l < 0.85 && !(s > 0.6 && (h > 0.09 || l > 0.45));
   }
 
-  /** Glanz auf alle Teile, dazu gedeckte Farben im Modus REALISTIC. Tauscht das Material pro Teil, denn flat() teilt es im ganzen Spiel. */
-  function tone(group) {
+  /** Glanz auf alle Teile, dazu gedeckte Farben im Modus REALISTIC und weiße Ärmel auf Schneemaps (snow). Tauscht das Material pro Teil, denn flat() teilt es im ganzen Spiel. */
+  function tone(group, snow = false) {
     group.traverse((o) => {
       if (!o.isMesh) return;
       if (o.userData.vivid) { o.material = o.userData.vivid; delete o.userData.vivid; }
       polish(o);
       if (!FPS.sim || !o.material.isMeshStandardMaterial || o.material.transparent || o.material.emissive.getHex()) return;
       if (group.userData.paint && painted(o)) { o.userData.vivid = o.material; o.material = camo(group.userData.paint, o.material); return; }
+      if (snow && o.userData.sleeve) { o.userData.vivid = o.material; o.material = camo([0xd3dade, 0x8f9a96, 0x6d7770], o.material); return; }
       const { h, s, l } = o.material.color.getHSL({});
       if (s < 0.3) return;
       const { roughness, metalness } = o.userData.vivid = o.material;
@@ -164,9 +165,10 @@
       const part = cloth(box(parent, color, size, size, length, 0, 0, 0), color);
       part.position.copy(from).lerp(to, share);
       part.lookAt(to);
+      return part;
     };
     const reach = from.distanceTo(to);
-    along(SLEEVE, 0.066, reach, 0.58);
+    along(SLEEVE, 0.066, reach, 0.58).userData.sleeve = true;
     along(KNUCKLE, 0.074, 0.03, 0.04 / reach + 0.05);   // Bündchen
     along(CUFF, 0.071, 0.045, 0.11 / reach + 0.05);
   };

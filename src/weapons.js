@@ -63,7 +63,7 @@
       FPS.attachments.dress(this.model, this.base.id, ids);
       this.ammo = this.cfg.magSize;
       if (this.cfg.mags) FPS.magazines.stock(this);
-      FPS.viewmodelKit.tone(this.model.group);
+      FPS.viewmodelKit.tone(this.model.group, FPS.snow);
     }
 
     /** Nachladezeit; mit leerer Waffe dauert es im Modus REALISTIC länger. */

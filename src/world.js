@@ -55,6 +55,7 @@
       this.root = new THREE.Group();
       this.scene.add(this.root);
       this.mapId = id;
+      FPS.snow = FPS.MAPS[id].step === 'snow';   // weiße Ärmel in viewmodels.js
       // Arenagröße pro Map (Standard 45 = 90 × 90 m); Schatten decken die ganze Arena ab
       const half = FPS.CONFIG.arena.half = FPS.MAPS[id].half || 45;
       // Große Maps: Sonne weiter weg, Nebel weiter draußen, eigene Himmelsfarbe
