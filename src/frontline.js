@@ -29,9 +29,9 @@
     };
   }
 
-  /** Bleibt eben und leer: Fußballplatz und die Plätze der Kanonen (frontline-fun.js). */
+  /** Bleibt in den Spaßmodi eben und leer: Fußballplatz und die Plätze der Kanonen (frontline-fun.js). Sonst liegen dort Krater und Deckung. */
   const CANNONS = [[-28, 53], [29, 53]];
-  const kept = (x, z) => (Math.abs(x) < 14 && Math.abs(z) < 24) || CANNONS.some(([a, b]) => [1, -1].some((s) => Math.hypot(x - s * a, z - s * b) < 4));
+  const kept = (x, z) => FPS.fun && ((Math.abs(x) < 14 && Math.abs(z) < 24) || CANNONS.some(([a, b]) => [1, -1].some((s) => Math.hypot(x - s * a, z - s * b) < 4)));
 
   /** Höhenraster malen. Alles wird punktsymmetrisch gespiegelt: Süden (z > 0) = Rot, Norden = Blau. */
   function layout() {

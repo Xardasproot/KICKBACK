@@ -633,7 +633,7 @@
     turrets.reset();
     artillery.reset();
     match.toys.clear();
-    match.toys.solid(world.mapId === 'frontline');
+    match.toys.solid(match.toys.on);
     match.toys.hello();
     moonfall.reset();
     remoteMoon.reset();
@@ -656,7 +656,7 @@
   match.onSim = () => {   // Kriegssimulation an oder aus: Waffenwerte, Anzeige und Auswahl umstellen
     if (match.sim) for (const mark of decals.items) mark.visible = false;   // Brandflecken des letzten Matches
     if (borrowed && !match.fun) { borrowed = false; loadMap(net.map); }   // geliehene Fahrzeuge verschwinden vor jedem anderen Modus
-    else if (world.extra !== world.wants(net.map)) loadMap(net.map);
+    else if (world.extra !== world.wants(net.map) || match.toys.on !== match.toys.wanted) loadMap(net.map);
     const shown = match.fun ? 2 : match.sim ? 1 : 0;
     if (shown === simShown) return;
     simShown = shown;

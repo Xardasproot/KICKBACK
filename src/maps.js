@@ -427,7 +427,7 @@
     },
     frontline: {
       name: 'FRONTLINE',
-      info: 'Huge trench battlefield with toys: fire yourself out of a cannon (✪), blow the mine under the enemy trench (☠), shoot down the zeppelin, score goals in no man\'s land (+3 points) and make everybody dance to the gramophone (♫).',
+      info: 'Huge trench battlefield with bunkers, MG nests, artillery and two ruined villages. In MAYHEM and ARMS RACE it is full of toys: human cannons (✪), a mine under the enemy trench (☠), a zeppelin, football in no man\'s land and a gramophone (♫).',
       half: 120,
       sky: 0xa7aeac,
       fog: [45, 210],

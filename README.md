@@ -168,7 +168,7 @@ Numbers of all weapons: `SCHOOL_REPORT.md`.
 | `src/net.js` | Multiplayer: rooms, connections, other players' figures |
 | `src/match.js` | Game modes: HP, hits on players, scores, King-of-the-Hill zone, bomb, power-ups, awards |
 | `src/gadgets.js` | Kick and grappling hook |
-| `src/frontline-fun.js` | Toys on FRONTLINE: human cannons, zeppelin, football, giant mines, gramophones |
+| `src/frontline-fun.js` | Toys on FRONTLINE (fun modes only): human cannons, zeppelin, football, giant mines, gramophones |
 | `src/weather.js` | Rain and distant gunfire on FRONTLINE |
 | `src/career.js` | Saved career: kills, wins, level and rank |
 | `src/chat.js` | Text chat |
@@ -226,12 +226,12 @@ Pick the map on the start screen before choosing Solo, Create room or Join (in a
 
 **OVERDRIVE** – 180 × 180 m, the same in all four directions, with levels at 0, 6, 12 and 18 m: wallrun canyons on the axes with sky bridges above, a ring road at 6 m, stacked corner platforms, big roofed halls and towers. **Updrafts** carry you up, **boost rings** speed you up in your direction of travel, launch pads connect the levels.
 
-**FRONTLINE toys** – in every war mode on this map, all marked on the big map (**M**):
+**FRONTLINE toys** – only in the fun modes MAYHEM and ARMS RACE, never in the serious war modes. All marked on the big map (**M**):
 
 - **Human cannon** (✪, two per side): **F** shoots you 40–125 m where you look, look up or down to set the distance, the ring shows the landing spot
 - **Giant mine** (☠): **F** at the plunger in your own trench blows up the charge under the enemy's front trench after 4.5 s, once every 80 s
-- **Zeppelin**: drops a bomb every 8 s. 1500 health, everybody can shoot at it, the last hit brings +3 points. It crashes burning and returns after 75 s
-- **Football** in no man's land: run into the ball or kick it with **V**. A goal is worth +3 points and gives the scoring team ammo and health
+- **Zeppelin**: drops a bomb every 8 s. 1500 health, everybody can shoot at it, the last hit brings +3 points in MAYHEM. It crashes burning and returns after 75 s
+- **Football** in no man's land: run into the ball or kick it with **V**. A goal is worth +3 points in MAYHEM and gives the scoring team ammo and health
 - **Gramophone** (♫): **F** plays the Can-Can, everybody nearby dances, dancing bots don't shoot
 
 **FRONTLINE** – 240 × 240 m: zigzag front trenches with fire steps and sandbags, a second line and communication trenches, no man's land with craters, wire and tank wrecks, a sunken road and a ruined village on each flank. Per side two fixed **MGs** (F, no time limit) and two **artillery guns** (F): seen from above, the mouse moves the target, left click fires, the shell lands 2.6 s later, 7 s reload, at least 45 m away. Walls, dugout roofs and other trenches protect from the blast. Teams start on fixed sides.

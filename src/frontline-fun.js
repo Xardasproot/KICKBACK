@@ -1,4 +1,4 @@
-// Spielzeug auf FRONTLINE: Menschenkanonen, Zeppelin, Fußballplatz im Niemandsland, Riesenminen und Grammophone.
+// Spielzeug auf FRONTLINE, nur in den Spaßmodi (MODES mit fun): Menschenkanonen, Zeppelin, Fußballplatz im Niemandsland, Riesenminen und Grammophone.
 // Wer etwas auslöst, schickt 'toy'; Tore, Absturz und Balllage gibt der Host mit 'toys' vor. Schaden rechnet jeder für sich, der lokale Host auch für Bots.
 (() => {
   const { flat, rand, clamp } = FPS.util;
@@ -144,10 +144,13 @@
       this.group.add(this.ring);
     }
 
+    /** Gehört das Spielzeug zu dieser Map und diesem Modus? In den ernsten Kriegsmodi nicht. */
+    get wanted() { return this.ctx.world.mapId === 'frontline' && this.ctx.match.fun; }
+
     /** Nach jedem Laden einer Map. */
     load() {
       const { world } = this.ctx;
-      this.on = this.group.visible = world.mapId === 'frontline';
+      this.on = this.group.visible = this.wanted;
       this.clear();
       if (!this.on) return;
       const block = (x, y, z, w, h, d) => { const box = new THREE.Box3(vec(x - w / 2, y, z - d / 2), vec(x + w / 2, y + h, z + d / 2)); box.wire = true; world.colliders.push(box); };
@@ -184,7 +187,7 @@
     /** Punkte für etwas Großes, das kein Kill ist. Jeder schreibt nur die eigenen gut, der lokale Host auch die der Bots. */
     award(id) {
       const { match, net, tactics, bots } = this.ctx;
-      const counts = match.mode === 'real' || match.mode === 'mad';
+      const counts = match.mode === 'mad';
       if (id && id === this.me) { if (counts) net.score += REWARD; tactics.earn(REWARD); }
       const bot = net.session && net.session.local && bots().byId(id);
       if (bot && counts) bot.score += REWARD;
@@ -551,7 +554,7 @@
     }
 
     /** Hinweis zum Matchbeginn. */
-    hello() { if (this.on) this.ctx.match.log(`TOYS ON THE MAP (${FPS.keys.name('KeyM')}): ✪ HUMAN CANNON · ☠ MINE · ♫ GRAMOPHONE · ⚽ GOAL = +${REWARD} · SHOOT THE ZEPPELIN`); }
+    hello() { if (this.on) this.ctx.match.log(`TOYS ON THE MAP (${FPS.keys.name('KeyM')}): ✪ HUMAN CANNON · ☠ MINE · ♫ GRAMOPHONE · ⚽ GOAL${this.ctx.match.mode === 'mad' ? ` = +${REWARD}` : ''} · SHOOT THE ZEPPELIN`); }
 
     /** Manchmal hat ein Bot Lust auf eines der Spielzeuge. */
     goal(bot) {

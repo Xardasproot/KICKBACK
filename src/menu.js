@@ -125,10 +125,10 @@
       this.switchButton.addEventListener('click', () => this.setMode(isWar(net.gameMode) ? 'dm' : 'real'));
       this.pickMap(this.homeMap, false);
       document.getElementById('feature').addEventListener('click', async () => {   // FRONTLINE ohne Umweg: gleich zur Ausrüstung
-        this.setMode('real');
+        this.setMode('mad');   // das Spielzeug gibt es nur in den Spaßmodi
         this.pickMap('frontline', false);
         await this.choose('bots');
-        onMatch('real');
+        onMatch('mad');
       });
       for (const button of this.home.querySelectorAll('[data-mode]')) {
         button.addEventListener('click', () => this.choose(button.dataset.mode));
