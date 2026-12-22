@@ -1218,7 +1218,7 @@
       swapWeapon();
       match.toys.control(input);
       medic.control(dt, input);
-      mountain.control(input);
+      mountain.control(input, dt);
       match.charge.control(dt, input);
       turrets.control(input);
       artillery.control(input);

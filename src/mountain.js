@@ -26,6 +26,11 @@
   }
   console.assert(stormAt(50) === 0 && stormAt(STORM.first + 20) === 1 && stormAt(STORM.first + STORM.lasts + 1) === 0 && stormAt(STORM.first + STORM.every + 20) === 1, 'mountain: storm');
 
+  /** Punkt auf einem Seil nach share (0 oben, 1 unten), mit Durchhang. */
+  const along = ({ a, b, sag }, share) => a.clone().lerp(b, share).setY(a.y + (b.y - a.y) * share - sag * 4 * share * (1 - share));
+  console.assert(along({ a: new THREE.Vector3(0, 10, 0), b: new THREE.Vector3(8, 2, 0), sag: 1 }, 0.5).distanceTo(new THREE.Vector3(4, 5, 0)) < 1e-9, 'mountain: rope');
+  const HANG = 2.25;        // so weit unter dem Seil hängen die Füße
+
   class Mountain {
     /** ctx: { world, net, match, player, smoke, sound, rig, camera } */
     constructor(ctx) {
@@ -39,6 +44,7 @@
 
     load() {
       this.on = null;       // { ride, from, off }: gerade an Bord
+      this.rope = null;     // { line, d, v }: hängt gerade am Seil
       this.storm = 0;
       this.shake = 0;
       this.move();
@@ -63,9 +69,40 @@
       return this.rides.find((r) => (r.s === 0 || r.s === 1) && Math.hypot(p.x - r.at.x, p.z - r.at.z) < 2.9 && Math.abs(p.y - r.at.y) < 1.6);
     }
 
+    /** Seil, an dessen oberem Ende man steht. */
+    hook() {
+      const p = this.ctx.player.position;
+      return this.ctx.world.ropes.find(({ a }) => Math.hypot(p.x - a.x, p.z - a.z) < 2.4 && Math.abs(p.y + HANG - a.y) < 2);
+    }
+
+    /** Am Seil hinunter; loslassen geht jederzeit, der Fall tut weh. */
+    slide(input, dt) {
+      const { player } = this.ctx, { rope } = this;
+      if (input.pressed.has('KeyF')) { input.pressed.delete('KeyF'); this.rope = null; return; }
+      rope.v = Math.min(17, rope.v + 7 * dt);
+      rope.d += rope.v * dt;
+      const share = Math.min(1, rope.d / rope.line.a.distanceTo(rope.line.b));
+      player.position.copy(along(rope.line, share));
+      player.position.y -= HANG;
+      player.velocity.set(0, 0, 0);
+      player.onGround = true;
+      if (share < 1) return;
+      player.position.copy(rope.line.exit);
+      this.rope = null;
+      this.ctx.sound.heavyUnlock();
+    }
+
     /** Nach der Bewegung des Spielers: einsteigen, mitfahren, aussteigen. */
-    control(input) {
+    control(input, dt) {
       const { player, sound } = this.ctx;
+      if (this.rope) return this.slide(input, dt);
+      const line = !this.on && input.pressed.has('KeyF') && this.hook();
+      if (line) {
+        input.pressed.delete('KeyF');
+        this.rope = { line, d: 0, v: 3 };
+        sound.heavyUnlock();
+        return;
+      }
       if (!this.on) {
         if (!this.rides.length || !input.pressed.has('KeyF')) return;
         const ride = this.near();
@@ -131,15 +168,16 @@
       if (this.storm && !before && playing) match.announce('BLIZZARD');
       if (!this.rides.length) { sound.wind(0); if (this.shown) this.show(''); return; }
       this.move();
-      if (this.on && (!match.sim || match.dead > 0 || !playing)) this.on = null;
+      if (!match.real || match.dead > 0 || !playing) this.on = this.rope = null;
       this.shake = Math.max(0, this.shake - dt);
       world.flicker = this.shake > 0 ? 1 - Math.random() * Math.min(0.8, this.shake) : 1;
       const cave = world.space.cave(camera.position.x, camera.position.z, camera.position.y);
-      sound.wind(playing ? (0.25 + this.storm * 0.75) * (cave ? 0.12 : 1) : 0);
+      sound.wind(playing ? Math.max(0.25 + this.storm * 0.75, this.rope ? this.rope.v / 17 : 0) * (cave ? 0.12 : 1) : 0);
       if (playing && cave && match.sim && (this.next -= dt) <= 0) { this.next = rand(18, 45); this.tremble(cave, rand(0.05, 0.3)); }   // fernes Trommelfeuer über dem Berg
       const ride = this.on ? this.on.ride : playing && !player.dead && !(match.dead > 0) && this.near();
       const key = FPS.keys.name('KeyF');
-      this.show(!ride ? '' : this.on ? (ride.s === this.on.from ? `DEPARTING · ${key} GET OUT` : `${ride.name} · ${key} JUMP`) : `${key} ${ride.name} TO ${ride.ends[ride.s ? 0 : 1]}`);
+      const line = this.rope || (playing && !(match.dead > 0) && !ride && this.hook());
+      this.show(line ? (this.rope ? `${key} LET GO` : `${key} SLIDE DOWN THE ROPE`) : !ride ? '' : this.on ? (ride.s === this.on.from ? `DEPARTING · ${key} GET OUT` : `${ride.name} · ${key} JUMP`) : `${key} ${ride.name} TO ${ride.ends[ride.s ? 0 : 1]}`);
     }
 
     show(text) {

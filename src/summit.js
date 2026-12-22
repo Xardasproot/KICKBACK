@@ -250,6 +250,25 @@
   }
 
   const CABLE = [-24, 192, -14, 27];   // Talstation, Gipfelstation
+  const ROPES = [[18, 29, 80, 124], [0, 34, -72, 124], [32, 11, 96, -4]];   // Abseilseile vom Gipfel (für Blau gespiegelt)
+
+  /** Seil an einem Stahlbock oben und einem Pfahl unten. */
+  function ropeway(w, k, s, ground, [x0, z0, x1, z1]) {
+    const a = new THREE.Vector3(x0 * s, ground(x0 * s, z0 * s) + 2.9, z0 * s), b = new THREE.Vector3(x1 * s, ground(x1 * s, z1 * s) + 2.6, z1 * s);
+    const long = Math.hypot(b.x - a.x, b.z - a.z), dx = (b.x - a.x) / long, dz = (b.z - a.z) / long, turn = Math.atan2(dx, dz), sag = 1.25;
+    const at = (t) => a.clone().lerp(b, t).setY(a.y + (b.y - a.y) * t - sag * 4 * t * (1 - t));
+    for (let i = 0; i < 16; i++) {
+      const p = at(i / 16), q = at((i + 1) / 16);
+      const rope = k.prop(new THREE.CylinderGeometry(0.03, 0.03, p.distanceTo(q), 5).rotateX(Math.PI / 2), 0xb08a4a, 0, 0, 0);
+      rope.position.copy(p).lerp(q, 0.5);
+      rope.lookAt(q);
+    }
+    for (const e of [-1, 1]) k.prop(k.B(0.16, 3.4, 0.16), STEEL, a.x + dz * e * 0.9, a.y - 1.5, a.z - dx * e * 0.9, [0, turn, 0], true);
+    k.prop(k.B(2.1, 0.18, 0.2), 0xc9a227, a.x, a.y + 0.12, a.z, [0, turn, 0], true);
+    k.prop(k.B(0.28, 3.2, 0.28), STEEL, b.x + dx * 0.3, b.y - 1.3, b.z + dz * 0.3, [0, turn, 0], true);
+    const ex = b.x - dx * 1.5, ez = b.z - dz * 1.5;
+    w.ropes.push({ a, b, sag, exit: new THREE.Vector3(ex, ground(ex, ez), ez) });
+  }
 
   /** Zwei Kabinen im Gegenverkehr vom Tal auf den Gipfel, dazu Stationen, Stützen und Seile. */
   function cableway(w, k, s, ground) {
@@ -330,6 +349,7 @@
       w.crate(8 * s, 14 * s, 1.1, TOP - 0.05); w.crate(-20 * s, 12 * s, 1.1, TOP - 0.05);
 
       cableway(w, k, s, ground);
+      for (const rope of ROPES) ropeway(w, k, s, ground, rope);
       // Lastenaufzug in der Halle: vom Boden auf den Balkon
       ride(w, { a: [16.3 * s, 0.1, 8.2 * s], b: [16.3 * s, G1, 8.2 * s], exitA: [16.3 * s, 0, 5.6 * s], exitB: [16.3 * s, G1, 11.6 * s], wait: 6, travel: 6, phase: s > 0 ? 0 : 0.5, name: 'LIFT', ends: ['THE HALL', 'THE GALLERY'] });
       for (const e of [-1, 1]) w.box((16.3 + e * 1.75) * s, 0, 8.2 * s, 0.22, 16, 0.22, DARK);
@@ -389,7 +409,9 @@
         const [[px, pz]] = points;
         for (let i = 0; i < 9; i++) {
           const x = (px + Math.cos(i * 2.4) * i * 0.9) * s, z = (pz + Math.sin(i * 2.4) * i * 0.9) * s;
-          k.prop(new THREE.IcosahedronGeometry(roll(1.5, 2.4), 0), 0xf6fafd, x, ground(x, z) + 0.5, z, [i, i * 2, 0]);
+          const drift = k.prop(new THREE.IcosahedronGeometry(roll(1.6, 2.4), 0).scale(1.9, 0.5, 1.4), i % 3 ? 0xf6fafd : 0xdbe6ef, x, ground(x, z) + 0.1, z);   // Schneewechten, schräg am Hang
+          const tilt = new THREE.Vector3(ground(x - 2, z) - ground(x + 2, z), 4, ground(x, z - 2) - ground(x, z + 2)).normalize();
+          drift.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), tilt);
         }
       }
     });
@@ -399,7 +421,7 @@
     const near = (x, z, r) => [1, -1].some((s) =>
       PADS.some(([px, pz, pr]) => Math.hypot(x - px * s, z - pz * s) < pr + r)
       || [...GATES, ...PORTS].some((p) => { const a = x * s - p.x, b = z * s - p.z, v = a * p.dx + b * p.dz, u = Math.abs(a * p.dz - b * p.dx); return v > -6 && v < 34 && u < p.half + 4 + r + v * 0.5; })
-      || gap(x * s, z * s, ...CABLE)[0] < 5 + r
+      || gap(x * s, z * s, ...CABLE)[0] < 5 + r || ROPES.some((q) => gap(x * s, z * s, ...q)[0] < 2.5 + r)
       || DITCHES.some((d) => gap(x * s, z * s, ...d)[0] < 5 + r))
       || w.slides.some(({ path: p }) => p.slice(1).some((q, i) => gap(x, z, ...p[i], ...q)[0] < 9));
     const busy = (x, z, r) => w.colliders.some((b) => x > b.min.x - r && x < b.max.x + r && z > b.min.z - r && z < b.max.z + r && b.max.y > ground(x, z) + 0.2);
@@ -430,6 +452,8 @@
     spawns: [[0, 146, 0], [0, -146, Math.PI], [-20, 148, 0], [20, -148, Math.PI], [22, 150, 0], [-22, -150, Math.PI], [-10, 156, 0], [10, -156, Math.PI], [12, 158, 0], [-12, -158, Math.PI], [40, 162, 0], [-40, -162, Math.PI]],
     zone: [0, 0, TOP, 8], stand: [0, 128, 0],
     flags: FLAGS,
+    names: [['SUMMIT', 0, 16], ['WEST PASS', -135, 0], ['EAST PASS', 135, 0], ['RED HQ', 0, 266], ['BLUE HQ', 0, -266], ['RED VILLAGE', 62, 172], ['BLUE VILLAGE', -62, -172]],
+    spotter: { name: 'SUMMIT', x: 0, y: TOP, z: 0, r: 30 },   // wer hier jemanden stehen hat, schießt genauer mit Haubitze und Mörser
     hot: [['FORTRESS HALL', 0, 0, 0], ['WEST PASS', -135, 22, 0], ['SUMMIT', 0, TOP, 0], ['EAST PASS', 135, 22, 0]].map(([title, x, y, z]) => ({ title, x, y, z })),
     packs: [[0, 122], [0, -122], [15, -6, 0], [-15, 6, 0], [36, 57, 0], [-36, -57, 0], [106, -7, 0], [-106, 7, 0], [-40, 58, G2], [40, -58, G2], [70, 77.5, G1], [-70, -77.5, G1], [186, 0, 0], [-186, 0, 0], [-12, -14, TOP], [12, 14, TOP]],
     madVehicles: [['tank', 14, 200, 0, 0], ['tank', -14, -200, Math.PI, 1]],

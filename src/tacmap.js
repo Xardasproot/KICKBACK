@@ -164,6 +164,15 @@
         pen.fillStyle = '#ffd32a'; pen.fillRect(px - 5 * k, py - 5 * k, 10 * k, 10 * k);
       }
       match.toys.mark(pen, place, k);
+      const { world } = this.ctx, { names } = FPS.MAPS[world.mapId];
+      if (big) this.weapons(place);
+      pen.setLineDash([3, 3]);
+      for (const { a, b } of this.ctx.world.ropes) {   // Abseilseile: gestrichelt, Punkt am oberen Ende
+        const [ax, ay] = place(a.x, a.z), [bx, by] = place(b.x, b.z);
+        pen.strokeStyle = '#e08a2c'; pen.lineWidth = big ? 2 : 1.2; pen.beginPath(); pen.moveTo(ax, ay); pen.lineTo(bx, by); pen.stroke();
+        pen.fillStyle = '#e08a2c'; pen.beginPath(); pen.arc(ax, ay, 2 * k, 0, 7); pen.fill();
+      }
+      pen.setLineDash([]);
       for (const ride of this.ctx.world.rides) {   // Seilbahn: Seil und fahrende Kabine, Aufzug: Kästchen
         const [x, y] = place(ride.at.x, ride.at.z), r = 3 * k;
         if (ride.sag) {
@@ -204,6 +213,7 @@
         pen.fillStyle = '#e7d8ae'; pen.font = 'bold 12px Bahnschrift, sans-serif'; pen.textAlign = 'left'; pen.textBaseline = 'middle';
         pen.fillText(LEVELS[levelOf(shaft.y)] || 'UNDERGROUND', 11, size - 14);
       }
+      if (big && names && !shaft) this.legend(names, place, size);
       if (!big) {   // Norden
         const n = size / 2 - 8;
         pen.fillStyle = '#ffd32a'; pen.font = 'bold 13px Bahnschrift, sans-serif'; pen.textAlign = 'center'; pen.textBaseline = 'middle';
@@ -212,6 +222,37 @@
       if (tactics.uav > 0) {   // Aufklärer: umlaufender Strahl
         const a = performance.now() / 700;
         pen.strokeStyle = 'rgba(93,255,155,.55)'; pen.lineWidth = 2; pen.beginPath(); pen.moveTo(size / 2, size / 2); pen.lineTo(size / 2 + Math.cos(a) * size, size / 2 + Math.sin(a) * size); pen.stroke();
+      }
+    }
+
+    /** Große Karte: feste MGs (Keil in Schussrichtung) und Geschütze (Kreis mit Rohr). */
+    weapons(place) {
+      const { pen } = this, { mgs, guns } = this.ctx.world;
+      pen.strokeStyle = '#000'; pen.lineWidth = 1;
+      for (const [x, , z, yaw, kind] of mgs) {
+        const [px, py] = place(x, z);
+        pen.save(); pen.translate(px, py); pen.rotate(-yaw);
+        pen.beginPath(); pen.moveTo(0, 2); pen.lineTo(-4, -7); pen.lineTo(4, -7); pen.closePath();
+        pen.fillStyle = kind ? '#ff9a5a' : '#ffe27a'; pen.fill(); pen.stroke(); pen.restore();
+      }
+      for (const [x, , z, yaw] of guns) {
+        const [px, py] = place(x, z);
+        pen.save(); pen.translate(px, py); pen.rotate(-yaw); pen.fillStyle = '#ff7a6a';
+        pen.beginPath(); pen.arc(0, 0, 3.6, 0, 7); pen.fill(); pen.stroke(); pen.fillRect(-1, -9, 2, 7); pen.restore();
+      }
+    }
+
+    /** Große Karte: Ortsnamen und Zeichenerklärung (Maps mit names: [Name, x, z]). */
+    legend(names, place, size) {
+      const { pen } = this;
+      pen.textBaseline = 'middle'; pen.textAlign = 'center'; pen.font = 'bold 12px Bahnschrift, sans-serif'; pen.lineWidth = 3; pen.strokeStyle = '#000c'; pen.fillStyle = '#fff';
+      for (const [name, x, z] of names) { const [px, py] = place(x, z); pen.strokeText(name, px, py); pen.fillText(name, px, py); }
+      pen.fillStyle = '#000b'; pen.fillRect(0, size - 22, size, 22);
+      pen.textAlign = 'left'; pen.font = 'bold 11px Bahnschrift, sans-serif';
+      let x = 10;
+      for (const [color, text] of [['#ffe27a', 'MACHINE GUN'], ['#ff9a5a', 'FORT GUN / FLAK'], ['#ff7a6a', 'ARTILLERY'], ['#ffd32a', 'CABLE CAR / LIFT'], ['#e08a2c', 'ROPE DOWN'], ['#ff7a3d', '✕ HEAVY FIGHTING']]) {
+        if (text[0] !== '✕') { pen.fillStyle = color; pen.fillRect(x, size - 15, 8, 8); x += 13; }
+        pen.fillStyle = text[0] === '✕' ? color : '#e7e2d2'; pen.fillText(text, x, size - 10); x += pen.measureText(text).width + 14;
       }
     }
 

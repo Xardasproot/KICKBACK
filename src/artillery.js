@@ -210,6 +210,12 @@
       this.ctx.sound.heavyUnlock();
     }
 
+    /** Hinweis fürs Visier, ob der Beobachtungsposten besetzt ist. */
+    spotting() {
+      const { spotter } = FPS.MAPS[this.ctx.world.mapId];
+      return !spotter || !this.ctx.match.teams ? '' : this.spotted(this.ctx.net.peer.id) ? 'SPOTTER: PRECISE · ' : `NO SPOTTER ON THE ${spotter.name} · `;
+    }
+
     /** Boden oder Dach an dieser Stelle, von oben gesehen. */
     surface(x, z) {
       this.ray.set(new THREE.Vector3(x, FPS.MAPS[this.ctx.world.mapId].roof ?? 90, z), new THREE.Vector3(0, -1, 0));
@@ -272,7 +278,7 @@
       const rounds = '▮'.repeat(gun.ammo) + '▯'.repeat(cfg.shells - gun.ammo);
       if (this.rounds.textContent !== rounds) this.rounds.textContent = rounds;
       const range = away.length();
-      this.text = `${cfg.name} · ${!inRange ? (range < cfg.minRange ? 'TOO CLOSE' : 'TOO FAR') : gun.ammo < 1 ? `NO SHELLS ${Math.ceil(gun.refill)}s` : gun.cooldown > 0 ? 'LOADING' : 'READY · LMB FIRE'} · ${Math.round(range)} m · RMB ZOOM · ${FPS.keys.name('KeyF')} LEAVE`;
+      this.text = `${cfg.name} · ${!inRange ? (range < cfg.minRange ? 'TOO CLOSE' : 'TOO FAR') : gun.ammo < 1 ? `NO SHELLS ${Math.ceil(gun.refill)}s` : gun.cooldown > 0 ? 'LOADING' : 'READY · LMB FIRE'} · ${Math.round(range)} m · ${this.spotting()}RMB ZOOM · ${FPS.keys.name('KeyF')} LEAVE`;
       return true;
     }
 
@@ -295,6 +301,16 @@
       if (this.view > 0) this.blend(camera, FPS.util.smooth(this.view));
     }
 
+    /** Steht jemand aus dem Team von id auf dem Beobachtungsposten der Map? */
+    spotted(id) {
+      const { world, match, net, player } = this.ctx, { spotter } = FPS.MAPS[world.mapId];
+      if (!spotter || !match.teams) return false;
+      const there = (p) => Math.hypot(p.x - spotter.x, p.z - spotter.z) < spotter.r && Math.abs(p.y - spotter.y) < 7;
+      const team = match.teamOf(id);
+      if (match.teamOf(net.peer.id) === team && !(match.dead > 0) && there(player.position)) return true;
+      return [...net.remotes].some(([other, remote]) => match.teamOf(other) === team && there(remote.group.position));
+    }
+
     /** Granate abfeuern. bot = Schütze, wenn es nicht der Spieler ist. */
     fire(gun, target, bot = null) {
       const { net } = this.ctx;
@@ -302,7 +318,7 @@
       gun.cooldown = cfg.reload;
       if (gun.ammo-- === cfg.shells) gun.refill = cfg.refill;
       this.point(gun, target);
-      const off = cfg.spread + cfg.scatter * Math.hypot(target.x - gun.at[0], target.z - gun.at[2]);   // weit weg = ungenau
+      const off = (this.spotted(bot ? bot.id : net.peer.id) ? 0.35 : 1) * (cfg.spread + cfg.scatter * Math.hypot(target.x - gun.at[0], target.z - gun.at[2]));   // weit weg = ungenau
       const at = this.surface(target.x + rand(-off, off), target.z + rand(-off, off));
       const a = at.toArray().map((v) => Math.round(v * 10) / 10);
       this.drop(at, cfg.flight, bot || 'me', gun);
