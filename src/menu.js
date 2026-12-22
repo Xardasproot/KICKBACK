@@ -249,6 +249,10 @@
         this.simCards.append(card);
       }
       this.root.querySelector('.cards').after(this.simCards);
+      this.keysText = this.loadout.querySelector('.keys');
+      this.simKeys = document.createElement('p');
+      this.simKeys.className = 'keys hidden';
+      this.keysText.after(this.simKeys);
     }
 
     /** Waffenauswahl für den Modus REALISTIC zeigen (oder wieder die normale). */
@@ -256,6 +260,10 @@
       this.sim = on;
       this.root.querySelector('.cards').classList.toggle('hidden', on);
       this.simCards.classList.toggle('hidden', !on);
+      this.keysText.classList.toggle('hidden', on);
+      this.simKeys.classList.toggle('hidden', !on);
+      const key = FPS.keys.name;
+      this.simKeys.textContent = `${key('KeyC')} crouch · ${key('KeyZ')} prone · ${key('KeyQ')} / ${key('KeyE')} lean · ${key('ShiftLeft')} sprint, while aiming hold breath · ${key('KeyR')} reload, hold to check the magazine · ${key('KeyB')} fire mode · hold ${key('KeyH')} to bandage · ${key('KeyT')} report contact · ${key('KeyG')} grenade · ${key('KeyX')} smoke · ${key('KeyF')} machine gun, artillery, revive · 1 / 2 / wheel weapon · ${key('KeyM')} map · ${key('KeyN')} scoreboard. Supply crates refill magazines and bandages.`;
       const shown = this.selected && this.cards.some((c) => c.dataset.weapon === this.selected && c.classList.contains('sim') === on);
       if (this.selected && !shown) this.deselect();
       this.showParts(this.selected || (on ? this.side : 'deagle'));

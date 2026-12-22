@@ -73,6 +73,8 @@
       this.contacts = [];
       this.reset();
       this.ctx.sound.deafen(0);
+      this.ctx.rig.breathRate = 1;
+      this.ctx.match.feed.style.opacity = '';
     }
 
     say(text, time = 3) {
@@ -373,7 +375,7 @@
     // ---------- Jeden Frame ----------
     update(dt) {
       if (!this.on) return;
-      const { player, match, sound, rig, net } = this.ctx;
+      const { player, match, sound, net } = this.ctx;
       const { body } = this;
       const alive = !(match.dead > 0) && !(match.ending > 0);
       this.rest -= dt;
@@ -398,7 +400,6 @@
       }
       for (const c of this.contacts) c.time -= dt;
       this.contacts = this.contacts.filter((c) => c.time > 0);
-      if (!rig.breathRate) rig.breathRate = 1;
       this.draw();
     }
 
@@ -423,6 +424,10 @@
     draw() {
       const { player, match, weapons } = this.ctx;
       const { body } = this;
+      // Meldungen verblassen, die Punktetafel gibt es nur auf Tastendruck
+      if (this.lines !== match.lines) { this.lines = match.lines; this.linesAt = match.since; }
+      match.feed.style.opacity = clamp((this.linesAt + (match.since < 16 ? 16 : 9) - match.since) / 1.5, 0, 1);
+      this.ctx.hud.root.classList.toggle('board', !!match.fullBoard);
       const set = (el, text) => { if (el.shown !== text) el.textContent = el.shown = text; };
       const heading = ((-player.yaw * 180 / Math.PI) % 360 + 360) % 360;
       this.tape.style.transform = `translateX(${-(heading + 180) * 4}px)`;

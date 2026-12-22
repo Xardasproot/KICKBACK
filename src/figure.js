@@ -73,7 +73,6 @@
       const darker = flat(DARKER);
       const plate = flat(dummy ? 0xf5f6fa : PLATE);
       const light = flat(0x0f2a33, { emissive: dummy ? 0xff9a3d : 0x35e8ff, emissiveIntensity: 1.3 });
-      this.paint = { light, plate };
       const tinted = (mesh) => { this.tint.push(mesh); return mesh; };
 
       // Beine: Hüfte und Knie sind Gelenke
@@ -155,6 +154,8 @@
 
       this.meshes = [];
       this.root.traverse((o) => { if (o.isMesh) this.meshes.push(o); });
+      const muted = new Map([[light, flat(0x1c211c)], [plate, flat(0x5a5f4a)]]);
+      this.fieldParts = this.meshes.filter((m) => muted.has(m.material)).map((m) => [m, m.material, muted.get(m.material)]);
       // Trefferzonen für REALISTIC: 1 Kopf, 2 Brust, 3 Arm, 4 Bein, 5 Bauch (Waffe und Hut haben keine)
       const zones = [[this.hips, 5], [this.torso, 2], [this.head, 1], ...this.legs.map((l) => [l, 4]), ...this.arms.map((a) => [a, 3])];
       for (const [group, zone] of zones) group.traverse((o) => { if (o.isMesh) o.userData.zone = zone; });
@@ -162,16 +163,11 @@
       if (this.gun) this.gun.traverse((o) => { delete o.userData.zone; });
     }
 
-    /** Feldanzug (REALISTIC): kein Leuchten, keine weißen Platten, kein Hut. */
+    /** Feldanzug (REALISTIC): kein Leuchten, keine weißen Platten, kein Hut. Tauscht Materialien, denn flat() teilt sie im ganzen Spiel. */
     setField(on) {
       if (on === !!this.field) return;
       this.field = on;
-      const { light, plate } = this.paint;
-      if (on) this.paint.old = [light.color.getHex(), light.emissiveIntensity, plate.color.getHex()];
-      const [color, glow, armor] = on ? [0x1c211c, 0, 0x5a5f4a] : this.paint.old;
-      light.color.set(color);
-      light.emissiveIntensity = glow;
-      plate.color.set(armor);
+      for (const [mesh, normal, field] of this.fieldParts) mesh.material = on ? field : normal;
       this.hatSlot.visible = !on;
     }
 

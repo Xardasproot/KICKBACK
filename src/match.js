@@ -393,7 +393,7 @@
       this.log(`${MODES[mode].name}${rules.length ? ` + ${rules.join(' + ')}` : ''} – GO!`, true);
       if (this.sim) {
         const key = FPS.keys.name;
-        this.log(`${key('KeyZ')} PRONE · Q/E LEAN · ${key('KeyR')} RELOAD (HOLD: CHECK MAG) · ${key('KeyB')} FIRE MODE · HOLD ${key('KeyH')} BANDAGE`);
+        this.log(`${key('KeyZ')} PRONE · ${key('KeyQ')}/${key('KeyE')} LEAN · ${key('KeyR')} RELOAD (HOLD: CHECK MAG) · ${key('KeyB')} FIRE MODE · HOLD ${key('KeyH')} BANDAGE`);
         this.log(`SHIFT + AIM: HOLD BREATH · ${key('KeyT')} REPORT CONTACT · ${key('KeyG')} FRAG · ${key('KeyX')} SMOKE · ${key('KeyF')} MG/REVIVE · ${key('KeyM')} MAP`);
       } else if (MODES[mode].real) {   // die Tastenhilfe unten ist hier ausgeblendet
         const key = FPS.keys.name;

@@ -469,6 +469,7 @@ h1 span { color: #ff7a3d; }
 #sim-task .bar { width: 220px; height: 6px; margin-top: 8px; background: rgba(0, 0, 0, .55); }
 #sim-task b { display: block; height: 100%; width: 0; background: #d9d2c0; }
 #hud.sim :is(#ammo, #reload, #hitmarker, #popups, #hit-dir, #score > :not(#streak), #match .bar), #hud.sim #tacmap:not(.full) { display: none; }
+#hud.sim:not(.board) #match-board { display: none; }
 #hud.sim #match { top: 44px; opacity: .85; }
 #hud.sim #match-feed { color: #d9d2c0; }
 .card.sim svg { fill: #b9bfa8; }
