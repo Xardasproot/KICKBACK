@@ -549,6 +549,7 @@
       return;
     }
     if (msg.e === 'door' || msg.e === 'doors') return mountain.doors.receive(msg);
+    if (msg.e === 'power') return mountain.power.receive(msg);
     if (msg.e === 'lens') return mountain.lights.receive(msg);
     if (msg.e === 'shell') return artillery.receive(msg);
     if (msg.e === 'proj' || msg.e === 'bang') return projectiles.receive(id, msg);

@@ -5,7 +5,7 @@
   const { HALF, EDGE, CELL, TOP, G1, G2, SAP, cells, CAVES, RUNS, STAIRS, GATES, PORTS, ROOMS, PADS, DITCHES, gap, path, shape } = FPS.summitPlan;
   const noise = FPS.terrainNoise;
   const CONCRETE = 0x73777a, WALL = 0x6a6e71, DARK = 0x4d5154, ROCK = 0x5b5f64, STONE = 0x54585d, STEEL = 0x4a5058, WOOD = 0x6d5236, BEAM = 0x4c3a27, SNOW = 0xe6edf3, OLIVE = 0x55613f, SHELL = 0xb98a3a;
-  const LIT = new THREE.MeshBasicMaterial({ color: 0xffe2a8 });
+  const LITS = [0, 1].map(() => new THREE.MeshBasicMaterial({ color: 0xffe2a8 }));   // je Stromkreis: Ost (x > 0) und West
   const SLOT = [0.8, 2.15];   // Schießscharte: Unterkante und Oberkante über dem Boden
 
   const FLAGS = [
@@ -19,7 +19,7 @@
   ];
 
   function lamp(w, x, y, z, sx, sy, sz, light = true) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), LIT);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), LITS[x > 0 ? 0 : 1]);
     m.position.set(x, y, z);
     m.userData.still = true;
     w.root.add(m);
@@ -215,6 +215,13 @@
       w.barrel(108.2 * s, 0, 8.2 * s); w.crate(98 * s, 2.8 * s, 1.1, 0);
       post(100 * s, 3.5 * s, 0, yaw, 2);
       w.box(185 * s, 0, -11 * s, 3.4, 1.7, 1.6, 0x3f5a49); deco(185 * s, 1.7, -11 * s, 0.3, 2.6, 0.3, DARK); lamp(w, 183.6 * s, 1.3, -10.1 * s, 0.3, 0.12, 0.06, false);
+      for (const e of [-1, 0, 1]) deco((185 + e * 1.1) * s, 0.25, -10.17 * s, 0.7, 1.1, 0.06, 0x2f4638);                                  // Lüftungsklappen
+      deco(185 * s, 1.42, -10.16 * s, 3.4, 0.12, 0.05, 0xd9a520); deco(185 * s, 0, -11 * s, 3.8, 0.14, 2, DARK);
+      deco(183.1 * s, 0.7, -10.9 * s, 0.4, 1.1, 0.9, STEEL); deco(182.85 * s, 1.05, -10.9 * s, 0.1, 0.5, 0.6, 0xc0342c);                      // Schaltkasten mit rotem Hebelfeld
+      k.prop(new THREE.CylinderGeometry(0.45, 0.45, 1.5, 12).rotateZ(Math.PI / 2), OLIVE, 187.8 * s, 0.75, -11 * s, [0, 0, 0], true);           // Tank
+      for (const e of [-0.5, 0.5]) deco(187.8 * s + e, 0, -11 * s, 0.12, 0.5, 0.8, DARK);
+      for (const e of [0, 0.22]) deco((183 - e) * s, 1.8, -11.6 * s, 0.08, 3, 0.08, 0x1b1c1f);                                               // Kabel zur Decke
+      w.generators.push({ at: new THREE.Vector3(185 * s, 0, -11 * s), off: 0, glow: LITS[s > 0 ? 0 : 1], bright: new THREE.Color(0xffe2a8) });
       for (const z of [-12, 1]) { w.box(197.5 * s, 0, z * s, 3, 2.4, 1.1, WOOD); for (let i = 0; i < 3; i++) deco(197.5 * s, 0.5 + i * 0.75, z * s, 3.1, 0.28, 1.3, OLIVE); }
       w.crate(191 * s, -8 * s, 1.2, 0);
       post(189 * s, -9 * s, 0, yaw, 2);

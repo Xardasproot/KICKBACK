@@ -39,9 +39,11 @@
 
     /** Grunddunkelheit: von der Map oder durch die Regel „Night battle“. */
     get level() { return this.map ? this.map.night || (this.ctx.match.sim && (this.ctx.match.rules.includes('n') || this.ctx.match.undead.active) ? 0.86 : this.map.dusk && this.ctx.match.sim && this.ctx.match.mode ? duskAt(this.ctx.match.since) : 0) : 0; }
-    get active() { return this.level > (this.map && this.map.dusk ? 0.3 : 0) && !!this.ctx.match.sim; }
+    get active() { return (this.level > (this.map && this.map.dusk ? 0.3 : 0) || this.blackout) && !!this.ctx.match.sim; }
+    /** Steht man in einem Stollen ohne Strom? */
+    get blackout() { return this.ctx.match.mountain.power.out(this.ctx.camera.position); }
     /** Wie schlecht man sieht, für die Bots: 0 = Tag. */
-    get dark() { return (this.active ? this.level * (1 - glow(this.ctx.match.since)) : 0) + (this.thick ? 0.8 : 0.6 * this.ctx.match.mountain.storm); }
+    get dark() { return (this.level > 0 && this.active ? this.level * (1 - glow(this.ctx.match.since)) : 0) + (this.thick ? 0.8 : 0.6 * this.ctx.match.mountain.storm); }
 
     /** Regel „Thick fog“: Sicht nur rund 50 m; danach gilt wieder der Nebel der Map. */
     mist() {
@@ -91,14 +93,15 @@
       this.sky.update(match.since || 0, this.map.dusk ? level : 0, match.mountain.storm);
       if (playing && this.map.dusk && level > this.was && !this.was) match.announce('NIGHT IS FALLING');
       this.was = level;
-      if (!level) { this.dim = 0; this.flare.visible = false; if (this.goggles) this.wear(false); return; }
+      const cut = playing && match.sim && this.blackout;
+      if (!level && !cut && this.dim < 0.01) { this.dim = 0; this.flare.visible = false; if (this.goggles) this.wear(false); return; }
       if (this.goggles && (!playing || !this.active || match.dead > 0)) this.wear(false);
       const t = match.since || 0;
       const light = match.sim && match.mode ? glow(t) : 0;
-      const base = level + Math.min(0, LIT - level) * light;
+      const base = cut ? 0.93 : level + Math.min(0, LIT - level) * light;
       this.dim = damp(this.dim, this.goggles ? base * 0.25 : base, 10, dt);
       const phase = t % CYCLE - START;
-      const up = light > 0 && this.active;
+      const up = light > 0 && this.active && level > 0;
       if (up && !this.flare.visible) sound.flare();
       this.flare.visible = up;
       if (up) {   // jede Rakete steigt woanders auf, aber bei allen Spielern an derselben Stelle

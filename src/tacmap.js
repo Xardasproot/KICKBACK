@@ -215,6 +215,11 @@
         else if (this.visible(id)) dot(p.x, p.z, 4 * k, FOE);
       }
       arrow(at.x, at.z, yaw, 8 * k, '#fff');
+      if (shaft) for (const g of this.ctx.world.generators) {   // Generatoren im Stollenplan: Blitz, rot = aus
+        const [px, py] = place(g.at.x, g.at.z);
+        pen.fillStyle = g.off > 0 ? '#ff5a4a' : '#ffd84a';
+        pen.beginPath(); for (const [u, v] of [[1, -6], [-4, 1], [0, 1], [-1, 6], [4, -1], [0, -1]]) pen.lineTo(px + u * k, py + v * k); pen.fill();
+      }
       if (shaft && big) {
         pen.textBaseline = 'middle'; pen.textAlign = 'center'; pen.font = 'bold 13px Bahnschrift, sans-serif'; pen.lineWidth = 3; pen.strokeStyle = '#000c'; pen.fillStyle = '#fff';
         for (const [name, x, z, y] of FPS.MAPS[world.mapId].rooms || []) if (levelOf(y) === levelOf(shaft.y)) { const [px, py] = place(x, z); pen.strokeText(name, px, py); pen.fillText(name, px, py); }

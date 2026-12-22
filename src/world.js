@@ -25,6 +25,7 @@
       this.slides = [];     // Lawinenhänge (avalanche.js): { path: [[x, z], …], width }
       this.rides = [];      // Seilbahnen und Aufzüge (mountain.js)
       this.doors = [];      // Panzertore (blast-doors.js)
+      this.generators = []; // Stromerzeuger der Stollen (power.js)
       this.beacons = [];    // Suchscheinwerfer [x, y, z, Gier, Neigung] (searchlights.js)
       this.ropes = [];      // Seile zum Hinunterrutschen (mountain.js)
       this.lamps = [];      // Grubenlampen [x, y, z]: die nächsten leuchten wirklich (glow)
@@ -45,8 +46,9 @@
         this.scene.remove(this.root);
         this.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
       }
-      this.caves.length = this.rides.length = this.doors.length = this.beacons.length = this.ropes.length = this.lamps.length = this.slides.length = this.barrels.length = this.bushes.length = this.solids.length = this.colliders.length = this.clouds.length = this.pads.length = this.pits.length = this.gates.length = this.vents.length = this.posts.length = this.mgs.length = this.guns.length = this.vehicles.length = 0;
+      this.caves.length = this.rides.length = this.doors.length = this.beacons.length = this.generators.length = this.ropes.length = this.lamps.length = this.slides.length = this.barrels.length = this.bushes.length = this.solids.length = this.colliders.length = this.clouds.length = this.pads.length = this.pits.length = this.gates.length = this.vents.length = this.posts.length = this.mgs.length = this.guns.length = this.vehicles.length = 0;
       this.terrain = null;
+      this.power = null;
       this.breakables.clear();
       this.space.dirty();
       this.root = new THREE.Group();
@@ -123,7 +125,7 @@
       this.bulbs.forEach((bulb, i) => {
         const [d, l] = near[i];
         bulb.position.set(...l);
-        bulb.intensity = 11 * (this.flicker ?? 1) * Math.min(1, (edge - d) / 5) * Math.max(0, Math.min(1, (60 - d) / 20));
+        bulb.intensity = 11 * (this.flicker ?? 1) * (this.power ? this.power[l[0] > 0 ? 0 : 1] : 1) * Math.min(1, (edge - d) / 5) * Math.max(0, Math.min(1, (60 - d) / 20));
       });
     }
 
