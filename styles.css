@@ -619,3 +619,7 @@ h1 span { color: #ff7a3d; }
 /* MAYHEM zeigt beide Anzeigen: die der Simulation rückt über Minikarte und Munition */
 #hud.fun #sim-left { bottom: calc(min(200px, 26vmin) + 34px); }
 #hud.fun #sim-gun { bottom: 122px; }
+
+/* Hinweis beim Laden riesiger Maps */
+#loading { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: #0b1016e6; color: #dbe9f2; font-size: 34px; font-weight: 800; letter-spacing: .14em; }
+#loading.hidden { display: none; }

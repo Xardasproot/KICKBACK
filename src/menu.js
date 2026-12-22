@@ -104,7 +104,7 @@
         button.setAttribute('role', 'radio');
         button.dataset.map = id;
         button.textContent = STARS.includes(id) ? `★ ${map.name} ★` : map.name;
-        button.addEventListener('click', () => this.pickMap(id));
+        button.addEventListener('click', () => this.patient(id, () => this.pickMap(id)));
         document.getElementById(box).appendChild(button);
         return button;
       }));
@@ -126,12 +126,12 @@
       this.pickMap(this.homeMap, false);
       for (const card of this.home.querySelectorAll('.feature')) {   // ohne Umweg zur Ausrüstung
         const [mode, map] = card.dataset.play.split(' ');
-        card.addEventListener('click', async () => {
+        card.addEventListener('click', () => this.patient(map, async () => {
           this.setMode(mode);
           this.pickMap(map, false);
           await this.choose('bots');
           onMatch(mode);
-        });
+        }));
       }
       for (const button of this.home.querySelectorAll('[data-mode]')) {
         button.addEventListener('click', () => this.choose(button.dataset.mode));
@@ -550,6 +550,15 @@
     }
 
     /** Markiert die Map im Menü und lädt sie (save = Auswahl im Browser merken). Wird auch aufgerufen, wenn der Host die Map vorgibt. */
+    /** Riesige Maps laden 1 bis 2 Sekunden, solange steht alles: erst den Hinweis zeigen, dann laden. */
+    patient(id, load) {
+      if (id === this.map || FPS.MAPS[id].half < 250) return load();
+      const note = document.getElementById('loading');
+      note.textContent = `LOADING ${FPS.MAPS[id].name}`;
+      note.classList.remove('hidden');
+      setTimeout(async () => { try { await load(); } finally { note.classList.add('hidden'); } }, 60);   // der Browser muss den Hinweis erst zeichnen
+    }
+
     pickMap(id, save = true) {
       this.map = id;
       if (!isWarMap(id)) this.homeMap = id; else save = false;
