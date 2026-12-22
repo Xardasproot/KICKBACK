@@ -402,6 +402,7 @@
     line(w);
     portals(w, k);
     furnish(w, k);
+    FPS.summitSigns(w);
 
     mirror((s) => {
       const yaw = s > 0 ? 0 : Math.PI, side = s > 0 ? 0 : 1;
