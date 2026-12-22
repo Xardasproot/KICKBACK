@@ -71,7 +71,7 @@
       if (this.root !== world.root || (!on && this.mesh.count)) this.reset();
       if (!on) return;
       if (!(match.dead > 0)) {
-        const w = this.walk('me', player.position, player.onGround && !player.prone && player.speed < 9);
+        const w = this.walk('me', player.position, player.onGround && !player.prone && player.speed < 9 && !player.skis);
         const aiming = weapons.ads > 0.4;   // beim Zielen keine Wolke vor dem Visier
         if ((w.breath -= dt * (1 + (1 - soldier().stamina) * 1.6)) <= 0) {
           w.breath = 3.6;
@@ -84,7 +84,7 @@
       for (const [id, remote] of net.remotes) {
         const p = remote.group.position;
         if (!remote.group.visible || p.y < -50) continue;
-        const w = this.walk(id, p, remote.pose !== 3 && remote.pose !== 4 && remote.speed < 9);   // schneller: sitzt im Fahrzeug
+        const w = this.walk(id, p, remote.pose !== 3 && remote.pose !== 4 && remote.speed < 9 && !remote.skis);   // schneller: sitzt im Fahrzeug
         if ((w.breath -= dt) > 0) continue;
         w.breath = rand(2.6, 4);
         if (remote.undead || camera.position.distanceTo(p) > 30) continue;

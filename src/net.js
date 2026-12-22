@@ -281,7 +281,7 @@
         remote.speed = moved > 60 ? 0 : FPS.util.damp(remote.speed, moved, 12, dt);
         remote.last.copy(at);
         remote.kick = Math.max(0, remote.kick - dt * 2.6);
-        remote.figure.animate(dt, { speed: remote.speed, heading: Math.atan2(Math.sin(remote.heading || 0), Math.cos(remote.heading || 0)), turn: diff * 12, reload: remote.loading, air: remote.pose === 3, slide: remote.pose === 2, crouch: remote.pose === 1, pitch: remote.pitch || 0, kick: remote.kick, prone: remote.pose === 4, lean: remote.lean });
+        remote.figure.animate(dt, { speed: remote.skis ? 0 : remote.speed, heading: Math.atan2(Math.sin(remote.heading || 0), Math.cos(remote.heading || 0)), turn: diff * 12, reload: remote.loading, air: remote.pose === 3, slide: remote.pose === 2, crouch: remote.pose === 1 || (remote.skis && remote.speed > 5), pitch: remote.pitch || 0, kick: remote.kick, prone: remote.pose === 4, lean: remote.lean });
         // Hupe: Pirouette mit kleinem Hüpfer (der Hüpfer wird jeden Frame neu aufgesetzt, nicht aufaddiert)
         remote.group.position.y -= remote.hop || 0;
         remote.spin = Math.max(0, (remote.spin || 0) - dt);

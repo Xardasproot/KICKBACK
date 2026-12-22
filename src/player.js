@@ -598,6 +598,8 @@
           this.slideSound = 0.09;
           this.sound.slideLoop(Math.min(1, hs / 18));
         }
+      } else if (this.onGround && this.skis) {
+        this.skis.glide(this, fx, fz, forward, dt);
       } else if (this.onGround) {
         // Am Boden: normales Laufen. Übertempo (Slide, Dash, Bunnyhop) wird nur langsam abgebaut,
         // und kurz nach der Landung gar nicht – so lässt sich Tempo durch Springen mitnehmen.

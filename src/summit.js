@@ -540,7 +540,7 @@
   FPS.MAPS.summit = {
     name: 'COLD SUMMIT', sim: true, step: 'snow', old: true,
     info: 'The biggest map: 640 × 640 m of jagged mountains with a fortress inside. Winding tunnels on four levels, casemates with guns and machine guns that fire out of the rock, batteries, two passes and a cable car to the summit. Watch out for blizzards and avalanches.',
-    half: HALF, sky: 0xb4c3d1, dusk: true, fog: [90, 470], sides: true, weather: 'snow', roof: 230, not: ['convoy'], front: 105, blizzard: true,
+    half: HALF, sky: 0xb4c3d1, dusk: true, fog: [90, 470], sides: true, weather: 'snow', roof: 230, not: ['convoy'], front: 105, blizzard: true, skis: true,
     spawns: [[0, 146, 0], [0, -146, Math.PI], [-20, 148, 0], [20, -148, Math.PI], [22, 150, 0], [-22, -150, Math.PI], [-10, 156, 0], [10, -156, Math.PI], [12, 158, 0], [-12, -158, Math.PI], [40, 162, 0], [-40, -162, Math.PI]],
     zone: [0, 0, TOP, 8], stand: [0, 128, 0],
     flags: FLAGS,

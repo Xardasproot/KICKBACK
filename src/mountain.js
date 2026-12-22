@@ -59,6 +59,7 @@
       this.doors = new FPS.BlastDoors(ctx);
       this.lights = new FPS.Searchlights(ctx);
       this.power = new FPS.Power(ctx);
+      this.skis = new FPS.Skis(ctx);
       this.storm = 0;
       this.shake = 0;       // Lampen flackern so lange
       this.next = 20;
@@ -124,6 +125,7 @@
     control(input, dt) {
       const { player, sound } = this.ctx;
       if (this.rope) return this.slide(input, dt);
+      if (!this.on) this.skis.control(input, dt);
       if (!this.on && (this.doors.control(input) || this.power.control(input))) return;
       const line = !this.on && input.pressed.has('KeyF') && this.hook();
       if (line) {
@@ -197,6 +199,7 @@
       const before = this.storm;
       this.storm = map.blizzard && match.real && match.mode ? stormAt(match.since) : 0;
       if (this.storm && !before && playing) match.announce('BLIZZARD');
+      this.skis.update(dt, playing);
       if (!this.rides.length) { sound.wind(0); if (this.shown) this.show(''); return; }
       this.move();
       this.doors.update(dt);
@@ -216,7 +219,7 @@
       const ride = this.on ? this.on.ride : playing && !player.dead && !(match.dead > 0) && this.near();
       const key = FPS.keys.name('KeyF');
       const line = this.rope || (playing && !(match.dead > 0) && !ride && this.hook());
-      this.show(line ? (this.rope ? `${key} LET GO` : `${key} SLIDE DOWN THE ROPE`) : !ride ? (playing && !(match.dead > 0) ? this.doors.hint || this.power.hint : '') : this.on ? (ride.s === this.on.from ? `DEPARTING · ${key} GET OUT` : `${ride.name} · ${key} JUMP`) : `${key} ${ride.name} TO ${ride.ends[ride.s ? 0 : 1]}`);
+      this.show(line ? (this.rope ? `${key} LET GO` : `${key} SLIDE DOWN THE ROPE`) : !ride ? (playing && !(match.dead > 0) ? this.doors.hint || this.power.hint || this.skis.hint : '') : this.on ? (ride.s === this.on.from ? `DEPARTING · ${key} GET OUT` : `${ride.name} · ${key} JUMP`) : `${key} ${ride.name} TO ${ride.ends[ride.s ? 0 : 1]}`);
     }
 
     /** Grubenbahn: rattert, öffnet Panzertore auf ihrem Weg und stößt weg, wer auf dem Gleis steht. */

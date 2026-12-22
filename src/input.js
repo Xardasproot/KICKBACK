@@ -4,7 +4,7 @@
   const BINDS = {
     KeyW: 'Forward', KeyS: 'Backward', KeyA: 'Left', KeyD: 'Right', Space: 'Jump', ShiftLeft: 'Sprint', KeyC: 'Crouch · Slide · Slam', KeyZ: 'Lie down',
     KeyQ: 'Dash · War: lean left, spot', KeyE: 'Hook · War: lean right, vehicle', KeyF: 'Use MG · War: revive, artillery', KeyV: 'Kick · War: knife', KeyR: 'Reload', KeyG: 'Gunship · War: grenade',
-    KeyH: 'Bounce grenade · War: bandage', KeyX: 'Missile · War: smoke', KeyB: 'Heavy MG · War: fire mode', KeyT: 'Honk · War: report contact', KeyL: 'War: night vision', KeyO: 'War: squad orders', KeyM: 'Big map', KeyN: 'Scoreboard (hold)'
+    KeyH: 'Bounce grenade · War: bandage', KeyX: 'Missile · War: smoke', KeyB: 'Heavy MG · War: fire mode', KeyT: 'Honk · War: report contact', KeyL: 'War: night vision', KeyO: 'War: squad orders', KeyK: 'War: skis (COLD SUMMIT)', KeyM: 'Big map', KeyN: 'Scoreboard (hold)'
   };
   const held = {};      // Aktion → gedrückte Taste, nur Abweichungen vom Standard
   let actions = {};     // gedrückte Taste → Aktion

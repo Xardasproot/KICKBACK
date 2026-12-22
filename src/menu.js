@@ -409,7 +409,8 @@
     drawKeys() {
       const key = FPS.keys.name;
       const war = isWar(this.net.gameMode);
-      const both = [[key('KeyF'), 'Machine gun, artillery · hold: revive a mate'], [key('KeyE'), 'Get into or out of a vehicle'], ['3 / 4 / 5', 'Recon, barrage, air strike'], ['1 / 2 / WHEEL', 'Switch weapon'], [key('KeyM'), 'Big map'], [key('KeyN'), 'Hold: scoreboard'], ['ENTER', 'Chat (with friends)'], ['TAB / ESC', 'This menu']];
+      const skis = FPS.MAPS[this.net.map].skis ? [[key('KeyK'), 'Skis on or off · look downhill to ride, S brakes']] : [];
+      const both = [...skis, [key('KeyF'), 'Machine gun, artillery · hold: revive a mate'], [key('KeyE'), 'Get into or out of a vehicle'], ['3 / 4 / 5', 'Recon, barrage, air strike'], ['1 / 2 / WHEEL', 'Switch weapon'], [key('KeyM'), 'Big map'], [key('KeyN'), 'Hold: scoreboard'], ['ENTER', 'Chat (with friends)'], ['TAB / ESC', 'This menu']];
       const wasd = [['KeyW', 'KeyA', 'KeyS', 'KeyD'].map(key).join(' '), 'Move'];
       const { KILLS } = FPS.Missile;
       const climb = [`HOLD ${key('Space')}`, 'Climb a ledge (with W)'];
