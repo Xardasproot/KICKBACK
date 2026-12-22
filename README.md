@@ -10,7 +10,7 @@ Locally: double-click `index.html`. No build, no install. Three.js (CDN) needs a
 
 The start screen asks which game you want: **MOVEMENT SHOOTER** or **WAR SIMULATION** (all realistic modes, Conquest, Breakthrough and their maps). Each has its own menu with only its own modes and maps; the host can switch games in the lobby. In the war simulation the gear screen has tabs: weapon (by type), sidearm, attachments, role, controls.
 
-**SOLO VS BOTS** on the start screen plays every game mode against 1–25 bots (easy, normal, hard) without a connection. The lobby picks map, mode, rules, number and difficulty. The game pauses while the menu is open. Bots walk, climb, fetch medipacks, use the fixed MGs and the artillery, throw grenades, advance under smoke, revive fallen mates, and in Conquest and Breakthrough they capture flags, drive tanks and jeeps and fly helicopters. A bot is a fake guest: it sends the same packets as a real player (`src/bots.js`), and finds its way on a grid built from the map's collision boxes (`src/nav.js`), so it works on every map.
+**SOLO VS BOTS** on the start screen plays every game mode against 1–25 bots (easy, normal, hard) without a connection. The lobby picks map, mode, rules, number and difficulty. The game pauses while the menu is open. Bots walk, climb, take jump pads, fetch medipacks, use the fixed MGs and the artillery, throw grenades, advance under smoke, revive fallen mates, and in Conquest and Breakthrough they capture flags, drive tanks and jeeps and fly helicopters. A bot is a fake guest: it sends the same packets as a real player (`src/bots.js`), and finds its way on a grid built from the map's collision boxes (`src/nav.js`), so it works on every map.
 
 ## Multiplayer
 

@@ -392,6 +392,14 @@
       this.wallCooldown = 0.35;
     }
 
+    /** Steht er auf einem Sprungpad, wirft es ihn hoch. Liefert true, wenn es ausgelöst hat. */
+    usePads() {
+      const p = this.position;
+      const pad = this.onGround && this.space.world.pads.find((k) => p.y <= k.y + 0.05 && p.y > k.y - 0.3 && Math.hypot(p.x - k.x, p.z - k.z) < k.radius + 0.15);
+      if (pad) this.bounce(pad.power, pad.push);
+      return !!pad;
+    }
+
     /** Sprungpad: schleudert den Spieler senkrecht hoch, horizontales Tempo bleibt. */
     bounce(power, push) {
       this.velocity.y = power;

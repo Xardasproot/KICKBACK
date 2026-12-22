@@ -3,7 +3,8 @@
   const REACH = 0.36;       // halbe Körperbreite
   const BODY = 1.8;
   const STEP = 0.45;        // so hoch läuft man ohne Sprung
-  const CLIMB = 1.9;        // so hoch zieht man sich hoch
+  const CLIMB = 1.9;        // so hoch zieht man sich hoch (Kriegssimulation)
+  const LEAP = 3.1;         // … im Movement-Shooter: höherer Sprung, dann hochziehen. Nur an geschlossenen Wänden, sonst läuft man unten durch (Tunnel)
   const DROP = 6;
   const HILL = 0.95;        // so steil (pro Meter) darf ein Geländehang sein
   const SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -39,6 +40,9 @@
       }
       this.first[this.boxes.length] = this.y.length;
       this.links = [];
+      this.climb = FPS.realistic ? CLIMB : LEAP;
+      this.throws = new Map();   // Knoten eines Sprungpads → Knoten, auf dem man oben landet
+      for (const pad of world.pads || []) this.aim(pad);
       this.cost = new Float64Array(this.y.length);   // 32 Bit runden: gleiche Wege sähen kürzer aus und kämen endlos wieder dran
       this.from = new Int32Array(this.y.length);
       this.mark = new Int32Array(this.y.length);
@@ -105,7 +109,7 @@
         for (let m = this.first[next]; m < this.first[next + 1]; m++) {
           const up = this.y[m] - y;
           if (Math.abs(up) <= STEP || (this.terrain && Math.abs(up) <= HILL && n === this.first[c] && m === this.first[next])) { walk[k] = m; list.push(m, 1); }
-          else if (up > 0 && up <= CLIMB && this.clear(c, this.y[m], this.y[m] + BODY) && this.clear(c, y, this.y[m] + BODY)) list.push(m, 5 + up);
+          else if (up > 0 && up <= this.climb && (up <= CLIMB || !this.clear(next, y, y + BODY)) && this.clear(c, this.y[m], this.y[m] + BODY) && this.clear(c, y, this.y[m] + BODY)) list.push(m, 5 + up);
           else if (up < 0 && up >= -DROP && this.clear(next, this.y[m], y + BODY)) list.push(m, 1.5 - up * 0.4);
         }
       });
@@ -114,7 +118,29 @@
         const m = this.level(c + SIDES[p][0] + SIDES[q][1] * this.size, y, this.terrain ? 1.2 : STEP);
         if (m >= 0) list.push(m, 1.42);
       }
+      if (this.throws.has(n)) list.push(this.throws.get(n), 6);
       return (this.links[n] = list);
+    }
+
+    /** Wohin wirft ein Sprungpad? Gemerkt wird es nur, wenn man höher landet, als man klettern kann. */
+    aim(pad) {
+      const { gravity } = FPS.CONFIG.player;
+      const from = this.near(pad.x, pad.y, pad.z);
+      const at = new THREE.Vector3(pad.x, pad.y + 1, pad.z), last = new THREE.Vector3();
+      if (from < 0) return;
+      for (let t = 0.05; t < 4; t += 0.05) {
+        last.copy(at);
+        at.set(pad.x + pad.push[0] * t, pad.y + 1 + pad.power * t - gravity * t * t / 2, pad.z + pad.push[1] * t);
+        const i = Math.floor(at.x + this.half), j = Math.floor(at.z + this.half);
+        if (i < 0 || j < 0 || i >= this.size || j >= this.size) return;
+        if (at.y > last.y) { if (this.space.blocked(last, at)) return; continue; }
+        const c = j * this.size + i;
+        for (let n = this.first[c]; n < this.first[c + 1]; n++) {
+          if (this.y[n] + 1 > last.y + STEP || this.y[n] + 1 < at.y) continue;
+          if (this.y[n] - pad.y > this.climb) this.throws.set(from, n);
+          return;
+        }
+      }
     }
 
     flood(queue) {
@@ -203,6 +229,9 @@
     console.assert(way && way.some((p) => p.z > 3) && nav.blocked(new THREE.Vector3(-3, 1, 0), new THREE.Vector3(3, 1, 0)), 'nav: around a wall');
     const low = new Nav({ colliders: [box(-1, 0, -5, 1, 1, 5)], pits: [] }, [[-4, 0]]);
     console.assert(low.path(low.near(-3, 0, 0), low.near(3, 0, 0)).some((p) => p.y === 1), 'nav: over a crate');
+    const high = [box(-1, 0, -5, 5, 5, 5)], pad = { x: -3.5, y: 0.22, z: 0.5, power: 16, push: [3, 0] };
+    const up = (pads) => { const n = new Nav({ colliders: high, pits: [], pads }, [[-4, 0]]); return n.path(n.near(-4, 0, 3), n.level(5 * n.size + 6, 5)); };
+    console.assert(up([pad]) && !up([]), 'nav: onto a roof by jump pad');
     FPS.CONFIG.arena.half = half;
   }
 

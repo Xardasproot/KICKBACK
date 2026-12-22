@@ -823,6 +823,10 @@
       const cfg = FPS.CONFIG.weapons[bot.weapon];
       if (this.ctx.vehicles.list.length) this.ctx.vehicles.pushOut(p);
       p.update(dt, input, !!target && real, (cfg.moveSpeedFactor || 1) * (match.bomb && match.bomb.to === bot.id ? 1.2 : 1) * (hunter ? 0.98 : 1) * (match.fun ? match.mayhem.pace(p) : 1) * match.party.speed * 0.92);
+      if (p.usePads() && bot.path) {   // Weg führt übers Pad nach oben: ab jetzt auf den Landepunkt zuhalten
+        const up = bot.path.findIndex((q, k) => k >= bot.step && k < bot.step + 5 && q.y - p.position.y > 2);
+        if (up >= 0) bot.step = up;
+      }
     }
 
     /** Ist ein Schritt in diese Richtung sicher (Boden auf ähnlicher Höhe)? */

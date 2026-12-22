@@ -1115,11 +1115,7 @@
       night.control(input);
       tactics.control(dt, input);
       if (!cheats.frame(dt, input)) player.update(dt, input, weapons.ads > 0.5, (current.cfg.moveSpeedFactor || 1) * slow * match.speedFactor * (match.sim ? soldier.pace : player.prone ? FPS.CONFIG.milsim.proneSpeed / FPS.CONFIG.player.speed : 1));
-      // Sprungpads
-      for (const pad of world.pads) {
-        const p = player.position;
-        if (player.onGround && p.y <= pad.y + 0.05 && p.y > pad.y - 0.3 && Math.hypot(p.x - pad.x, p.z - pad.z) < pad.radius + 0.15) player.bounce(pad.power, pad.push);
-      }
+      player.usePads();
       boosts(dt);
       gadgets.control(dt, input);
       swapWeapon();
