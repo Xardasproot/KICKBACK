@@ -835,7 +835,7 @@
   Object.assign(ballistics.ctx, { explosions, projectiles: () => projectiles });
   const equipment = match.equipment = new FPS.Equipment({ scene, world, net, match, player, bots: () => bots, projectiles, tactics, sound, hud, camera, eye: eyePosition });
   const thermal = new FPS.Thermal({ world, net, match, weapons, canvas: renderer.domElement });
-  const night = match.night = new FPS.Night({ scene, match, sound, player, camera, canvas: renderer.domElement });
+  const night = match.night = new FPS.Night({ scene, world, match, sound, player, camera, canvas: renderer.domElement });
   const missions = match.missions = bots.ctx.missions = new FPS.Missions({ scene, world, net, match, player, bots: () => bots, sound });
   let ownGun = null;   // NIGHT OF THE DEAD: die eigene Waffe, solange man eine geschenkte trägt
   const stand = match.stand = bots.ctx.stand = new FPS.LastStand({

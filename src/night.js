@@ -26,6 +26,7 @@
       this.torch = new THREE.SpotLight(0xfff0d0, 0, 60, 0.36, 0.6, 1.3);
       ctx.scene.add(this.flare, this.torch);
       this.sky = new FPS.NightSky(ctx.scene, ctx.camera);
+      this.alpine = new FPS.Alpine(ctx);
     }
 
     load(map) {
@@ -113,6 +114,7 @@
       }
       const { level } = this;
       this.sky.update(match.since || 0, this.map.dusk ? level : 0, match.mountain.storm);
+      this.alpine.update(this.map.dusk ? level : 0);
       if (playing && this.map.dusk && level > this.was && !this.was) match.announce('NIGHT IS FALLING');
       this.was = level;
       const cut = playing && match.sim && this.blackout;

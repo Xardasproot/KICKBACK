@@ -267,5 +267,5 @@
     return h;
   }
 
-  FPS.summitPlan = { HALF, EDGE, CELL, TOP, G1, G2, SAP, cells, CAVES, RUNS, STAIRS, GATES, PORTS, ROOMS, PADS, DITCHES, gap, path, shape };
+  FPS.summitPlan = { HALF, EDGE, CELL, TOP, G1, G2, SAP, cells, CAVES, RUNS, STAIRS, GATES, PORTS, ROOMS, PADS, DITCHES, PEAKS, gap, path, shape };
 })();

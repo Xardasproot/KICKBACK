@@ -150,6 +150,7 @@ Numbers of all weapons: `SCHOOL_REPORT.md`.
 | `src/avalanche.js` | Avalanches: a shell on a marked slope releases them |
 | `src/projectiles.js` | Shells, rockets, grenades, smoke |
 | `src/blast-doors.js` | Blast doors in the tunnels of COLD SUMMIT |
+| `src/alpine.js` | Clouds and snow plumes around the peaks of COLD SUMMIT |
 | `src/ammo-dump.js` | Shell stores of COLD SUMMIT |
 | `src/skis.js` | Skis on COLD SUMMIT |
 | `src/summit-signs.js` | Signs in the tunnels of COLD SUMMIT |

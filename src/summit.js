@@ -2,7 +2,8 @@
 // Ein Bergmassiv mit einer Festung darin: verwinkelte Stollen, Galerien mit Kasematten in der Bergwand, zwei Hornwerke jenseits der Pässe.
 (() => {
   const { kit, drums } = FPS.warkit;
-  const { HALF, EDGE, CELL, TOP, G1, G2, SAP, cells, CAVES, RUNS, STAIRS, GATES, PORTS, ROOMS, PADS, DITCHES, gap, path, shape } = FPS.summitPlan;
+  const { clamp } = FPS.util;
+  const { HALF, EDGE, CELL, TOP, G1, G2, SAP, cells, CAVES, RUNS, STAIRS, GATES, PORTS, ROOMS, PADS, DITCHES, PEAKS, gap, path, shape } = FPS.summitPlan;
   const noise = FPS.terrainNoise;
   const CONCRETE = 0x73777a, WALL = 0x6a6e71, DARK = 0x4d5154, ROCK = 0x5b5f64, STONE = 0x54585d, STEEL = 0x4a5058, WOOD = 0x6d5236, BEAM = 0x4c3a27, SNOW = 0xe6edf3, OLIVE = 0x55613f, SHELL = 0xb98a3a;
   const LITS = [0, 1].map(() => new THREE.MeshBasicMaterial({ color: 0xffe2a8 }));   // je Stromkreis: Ost (x > 0) und West
@@ -458,7 +459,11 @@
       const n = noise(x, z, 6, 15), m = noise(x, z, 22, 18);
       const [d] = path(x, z);
       if (d < 2.2 + n * 0.8 && slope < 0.8) color.set(0xb9b4ab);
-      else if (slope > 1.3 + n * 0.3 - Math.max(0, h - 45) * 0.004) color.set(h > 50 ? 0x7f8790 : 0x646a71).multiplyScalar(1 + m * 0.14);   // blanker Fels
+      else if (slope > 1.3 + n * 0.3 - Math.max(0, h - 45) * 0.004) {   // blanker Fels: schräge Schichten; hoch oben liegt Schnee in Rinnen und auf den Graten
+        const high = clamp((h - 34) / 60, 0, 1), vein = noise(x, z, 9, 41) + noise(x, z, 4, 42) * 0.5;
+        if (vein > 0.62 - high * 0.75 && slope < 2 + high * 2.2) color.set(vein > 0.8 - high * 0.6 ? 0xe9f0f5 : 0xc3cdd6);
+        else color.set(h > 50 ? 0x7b828b : 0x646a71).multiplyScalar((1 + m * 0.14) * (Math.sin(h * 0.62 + x * 0.05 + m * 2.4) > 0.35 ? 0.82 : 1.04));
+      }
       else if (slope > 0.95 + m * 0.15) color.set(0xa4aeb8);
       else color.set(n > 0.2 ? 0xf0f5f9 : SNOW);
       color.multiplyScalar(1 + noise(x, z, 2.6, 16) * 0.05);
@@ -640,7 +645,7 @@
     half: HALF, sky: 0xb4c3d1, dusk: true, fog: [90, 470], sides: true, weather: 'snow', roof: 230, not: ['convoy'], front: 105, blizzard: true, skis: true,
     spawns: [[0, 146, 0], [0, -146, Math.PI], [-20, 148, 0], [20, -148, Math.PI], [22, 150, 0], [-22, -150, Math.PI], [-10, 156, 0], [10, -156, Math.PI], [12, 158, 0], [-12, -158, Math.PI], [40, 162, 0], [-40, -162, Math.PI]],
     zone: [0, 0, TOP, 8], stand: [0, 128, 0],
-    flags: FLAGS,
+    flags: FLAGS, peaks: PEAKS.flatMap(([x, z]) => [[x, z], [-x, -z]]),
     rooms: ROOMS.flatMap((r) => [1, -1].map((s) => [r.name.toUpperCase(), (r.x0 + r.x1) / 2 * s, (r.z0 + r.z1) / 2 * s, r.y])).filter(([name], i) => name !== 'GUARD' && (name !== 'HALL' || i === 0)),
     names: [['SUMMIT', 0, 16], ['WEST PASS', -135, 0], ['EAST PASS', 135, 0], ['RED HQ', 0, 266], ['BLUE HQ', 0, -266], ['RED VILLAGE', 62, 172], ['BLUE VILLAGE', -62, -172]],
     spotter: { name: 'SUMMIT', x: 0, y: TOP, z: 0, r: 30 },   // wer hier jemanden stehen hat, schießt genauer mit Haubitze und Mörser
