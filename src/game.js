@@ -549,6 +549,7 @@
       return;
     }
     if (msg.e === 'door' || msg.e === 'doors') return mountain.doors.receive(msg);
+    if (msg.e === 'lens') return mountain.lights.receive(msg);
     if (msg.e === 'shell') return artillery.receive(msg);
     if (msg.e === 'proj' || msg.e === 'bang') return projectiles.receive(id, msg);
     if (msg.e === 'seat' || msg.e === 'veh' || msg.e === 'gun' || msg.e === 'vhit' || msg.e === 'vh') return vehicles.receive(id, msg);

@@ -392,6 +392,12 @@
       for (const e of [-1, 1]) w.box((16.3 + e * 1.75) * s, 0, 8.2 * s, 0.22, 16, 0.22, DARK);
       w.box(16.3 * s, 15.8, 8.2 * s, 4, 0.4, 0.5, DARK);
 
+      // ---------- Suchscheinwerfer: Gipfel, Pass und Hauptquartier, jeweils auf einen Punkt am Boden gerichtet ----------
+      const beacon = (x, z, y, tx, tz) => { const d = Math.hypot(tx - x, tz - z); w.beacons.push([x * s, y, z * s, Math.atan2(x - tx, z - tz) + (s > 0 ? 0 : Math.PI), Math.atan2(ground(tx * s, tz * s) - y - 1.5, d)]); };
+      beacon(-6, 24, ground(-6 * s, 24 * s), -20, 118);
+      beacon(141, 15, ground(141 * s, 15 * s), 128, -60);
+      beacon(28, 228, ground(28 * s, 228 * s), 40, 130);
+
       // ---------- Pässe: jede Seite hat an beiden eine Stellung ----------
       for (const e of [1, -1]) {
         const x = 135 * e;
@@ -487,7 +493,7 @@
   FPS.MAPS.summit = {
     name: 'COLD SUMMIT', sim: true, step: 'snow', old: true,
     info: 'The biggest map: 640 × 640 m of jagged mountains with a fortress inside. Winding tunnels on four levels, casemates with guns and machine guns that fire out of the rock, batteries, two passes and a cable car to the summit. Watch out for blizzards and avalanches.',
-    half: HALF, sky: 0xb4c3d1, fog: [90, 470], sides: true, weather: 'snow', roof: 230, not: ['convoy'], front: 105, blizzard: true,
+    half: HALF, sky: 0xb4c3d1, dusk: true, fog: [90, 470], sides: true, weather: 'snow', roof: 230, not: ['convoy'], front: 105, blizzard: true,
     spawns: [[0, 146, 0], [0, -146, Math.PI], [-20, 148, 0], [20, -148, Math.PI], [22, 150, 0], [-22, -150, Math.PI], [-10, 156, 0], [10, -156, Math.PI], [12, 158, 0], [-12, -158, Math.PI], [40, 162, 0], [-40, -162, Math.PI]],
     zone: [0, 0, TOP, 8], stand: [0, 128, 0],
     flags: FLAGS,

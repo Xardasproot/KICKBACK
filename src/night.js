@@ -8,6 +8,11 @@
   const glow = (t) => { const p = ((t % CYCLE) + CYCLE) % CYCLE - START; return segment(p, 0, 1.2) * (1 - segment(p, BURN - 4, BURN)); };
   console.assert(glow(0) === 0 && glow(START + 5) === 1 && glow(CYCLE + START + 5) === 1 && glow(START + BURN + 1) === 0, 'night: glow');
 
+  // Maps mit dusk (COLD SUMMIT): erst Tag, dann Dämmerung, Nacht und Morgen, immer im Kreis
+  const DUSK = { round: 600, falls: 210, night: 290, dawn: 450, day: 530, dark: 0.74 };
+  const duskAt = (t) => { const p = ((t % DUSK.round) + DUSK.round) % DUSK.round; return DUSK.dark * segment(p, DUSK.falls, DUSK.night) * (1 - segment(p, DUSK.dawn, DUSK.day)); };
+  console.assert(duskAt(100) === 0 && duskAt(350) === DUSK.dark && duskAt(560) === 0 && duskAt(DUSK.round + 350) === DUSK.dark, 'night: dusk');
+
   class Night {
     /** ctx: { scene, match, sound, canvas, player, camera } */
     constructor(ctx) {
@@ -28,11 +33,12 @@
       this.clear = [this.ctx.scene.fog.near, this.ctx.scene.fog.far];   // world.load hat den Nebel der Map gerade neu gesetzt
       this.flare.visible = false;
       this.dim = map.night || 0;
+      this.was = 1;
     }
 
     /** Grunddunkelheit: von der Map oder durch die Regel „Night battle“. */
-    get level() { return this.map ? this.map.night || (this.ctx.match.sim && (this.ctx.match.rules.includes('n') || this.ctx.match.undead.active) ? 0.86 : 0) : 0; }
-    get active() { return !!this.level && !!this.ctx.match.sim; }
+    get level() { return this.map ? this.map.night || (this.ctx.match.sim && (this.ctx.match.rules.includes('n') || this.ctx.match.undead.active) ? 0.86 : this.map.dusk && this.ctx.match.sim && this.ctx.match.mode ? duskAt(this.ctx.match.since) : 0) : 0; }
+    get active() { return this.level > (this.map && this.map.dusk ? 0.3 : 0) && !!this.ctx.match.sim; }
     /** Wie schlecht man sieht, für die Bots: 0 = Tag. */
     get dark() { return (this.active ? this.level * (1 - glow(this.ctx.match.since)) : 0) + (this.thick ? 0.8 : 0.6 * this.ctx.match.mountain.storm); }
 
@@ -81,14 +87,16 @@
       this.shine();
       this.mist();
       const { level } = this;
+      if (playing && this.map.dusk && level > this.was && !this.was) match.announce('NIGHT IS FALLING');
+      this.was = level;
       if (!level) { this.dim = 0; this.flare.visible = false; if (this.goggles) this.wear(false); return; }
       if (this.goggles && (!playing || !this.active || match.dead > 0)) this.wear(false);
       const t = match.since || 0;
       const light = match.sim && match.mode ? glow(t) : 0;
-      const base = level + (LIT - level) * light;
+      const base = level + Math.min(0, LIT - level) * light;
       this.dim = damp(this.dim, this.goggles ? base * 0.25 : base, 10, dt);
       const phase = t % CYCLE - START;
-      const up = light > 0;
+      const up = light > 0 && this.active;
       if (up && !this.flare.visible) sound.flare();
       this.flare.visible = up;
       if (up) {   // jede Rakete steigt woanders auf, aber bei allen Spielern an derselben Stelle

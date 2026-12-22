@@ -36,6 +36,7 @@
     constructor(ctx) {
       this.ctx = ctx;
       this.doors = new FPS.BlastDoors(ctx);
+      this.lights = new FPS.Searchlights(ctx);
       this.storm = 0;
       this.shake = 0;       // Lampen flackern so lange
       this.next = 20;
@@ -49,6 +50,7 @@
       this.storm = 0;
       this.shake = 0;
       this.doors.load();
+      this.lights.load();
       this.move();
     }
 
@@ -173,6 +175,7 @@
       if (!this.rides.length) { sound.wind(0); if (this.shown) this.show(''); return; }
       this.move();
       this.doors.update(dt);
+      this.lights.update(dt);
       if (!match.real || match.dead > 0 || !playing) this.on = this.rope = null;
       for (const { group, target, speed } of this.ctx.net.remotes.values()) {   // Mitfahrer: kommen übers Netz etwas verspätet an und hingen sonst neben der Kabine
         const ride = speed > 1.5 && this.rides.find((r) => r.s > 0 && r.s < 1 && r.at.distanceTo(target) < 5);
