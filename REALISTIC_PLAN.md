@@ -99,3 +99,4 @@ CONQUEST und BREAKTHROUGH sind eigene Modi und bleiben, wie sie sind. Alles Neue
 - [x] MAYHEM: Bowlingkugel und Hornissennest
 - [x] LAST EXPRESS: Host gibt den Takt der Brücke vor, damit sie bei allen gleichzeitig kommt
 - [x] Geschosse suchen Treffer im Raster der Kugeln (30 Hühner: 7,2 → 0,8 ms pro Bild)
+- [x] Map IRON KEEP: Burg mit Wehrgang, Breschen, Bergfried und Brücken

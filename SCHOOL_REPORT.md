@@ -74,7 +74,7 @@ Schaden gilt für einen Brusttreffer ohne Platte aus kurzer Entfernung. „Nachl
 | P08 LUGER | 9 × 19 PARA | 40 | 10 | Einzel | 429 | 350 | 8 / 5 | 1,6 / 2,2 | 0,9 | sehr genau |
 | SAWED-OFF | 12 GA 00 BUCK | 25 × 9 | 6 | Einzel | 333 | 380 | 2 / 9 | 2,6 / 2,6 | 2 | zwei Läufe, nur aus nächster Nähe |
 
-**Nur in MAYHEM:** SUPER SHOTGUN, RAIL-CANNON, SUPERNOVA, RAGNARÖK, M134 MINIGUN, M2 FLAMETHROWER, CUTLERY CANNON (Besteck), TESLA COIL, CRYO GUN (friert ein), WAR VACUUM (saugt Gegner an), BOVINE BALLISTICS (Kühe), NEW YEAR'S EVE (Feuerwerk), LEAF BLOWER 9000, EGGSTERMINATOR (Hühner), M32 MGL, DAVY CROCKETT (kleine Atombombe).
+**Nur in MAYHEM:** SUPER SHOTGUN, RAIL-CANNON, SUPERNOVA, RAGNARÖK, M134 MINIGUN, M2 FLAMETHROWER, CUTLERY CANNON (Besteck), TESLA COIL, CRYO GUN (friert ein), WAR VACUUM (saugt Gegner an), BOVINE BALLISTICS (Kühe), NEW YEAR'S EVE (Feuerwerk), STRIKE! (Bowlingkugel, rollt durch Gräben), HORNET'S NEST (Hornissen suchen Gegner selbst), LEAF BLOWER 9000, EGGSTERMINATOR (Hühner), M32 MGL, DAVY CROCKETT (kleine Atombombe).
 Messer: 70 Schaden, von hinten sofort tödlich, aus dem Sprint mit Gewehr ein Bajonettstoß.
 
 ## 4. Mechaniken
@@ -112,13 +112,14 @@ Messer: 70 Schaden, von hinten sofort tödlich, aus dem Sprint mit Gewehr ein Ba
 | BLACK GOLD | Bohrinsel im Sturm, wer über Bord geht, ist weg |
 | LAST STOP | U-Bahn-Station mit Zügen zum Durchlaufen |
 | LAST EXPRESS | Zwei fahrende Panzerzüge. Bei der Hupe ducken, wenn du auf einem Dach bist |
+| IRON KEEP | Belagerte Burg, 160 × 160 m: Tore, Breschen, Wehrgang, Holzbrücken zum Dach des Bergfrieds |
 | FIRING RANGE | Schießplatz |
 
 FRONTLINE und IRON VALLEY haben in der Simulation mehr Kulisse; in den anderen Modi sehen sie aus wie vorher.
 
 ## 6. Dateien und Trennung von den anderen Modi
 
-- **Neue Dateien:** `ballistics.js`, `body.js`, `bot-tactics.js`, `convoy.js`, `crows.js`, `equipment.js`, `express.js`, `fire.js`, `hazards.js`, `jungle.js`, `laststand.js`, `mayhem.js`, `metro.js`, `milsim-armory.js`, `milsim-arsenal.js`, `milsim-config.js`, `milsim-east.js`, `milsim-guns.js`, `milsim-ww2.js`, `missions.js`, `night.js`, `onelife.js`, `range.js`, `rig.js`, `sabotage.js`, `senses.js`, `soldier.js`, `squad.js`, `undead.js`, `warkit.js`, `warmap-details.js`, `warmaps.js`.
+- **Neue Dateien:** `ballistics.js`, `body.js`, `bot-tactics.js`, `castle.js`, `convoy.js`, `crows.js`, `equipment.js`, `express.js`, `fire.js`, `hazards.js`, `jungle.js`, `laststand.js`, `mayhem.js`, `metro.js`, `milsim-armory.js`, `milsim-arsenal.js`, `milsim-config.js`, `milsim-east.js`, `milsim-guns.js`, `milsim-ww2.js`, `missions.js`, `night.js`, `onelife.js`, `range.js`, `rig.js`, `sabotage.js`, `senses.js`, `soldier.js`, `squad.js`, `undead.js`, `warkit.js`, `warmap-details.js`, `warmaps.js`.
 - **Geänderte Dateien:** `README.md`, `index.html`, `artillery.js`, `attachments.js`, `audio.js`, `bots.js`, `camera-rig.js`, `explosion.js`, `figure.js`, `gadgets.js`, `game.js`, `maps.js`, `match.js`, `medic.js`, `menu.js`, `nav.js`, `net.js`, `party.js`, `player.js`, `projectiles.js`, `selftest.js`, `tacmap.js`, `tactics.js`, `valley.js`, `vehicles.js`, `weapons.js`, `weather.js`, `world.js`, `styles.css`.
 - **Trennung:** Alles hängt am Merkmal `sim` des Modus (`match.sim`, `FPS.sim`). Grundwerte in `config.js` werden nicht überschrieben, `FPS.gun(id)` liefert nur in der Simulation die neuen Werte.
 - **Geprüft:** Alle acht anderen Modi und sechs alten Maps mit der Online-Version verglichen: Texte, Bewegung, Waffenwerte, Kollisionen und Schützenplätze sind gleich, auch nachdem vorher die Simulation lief. Alle acht Modi liefen danach mit Bots ohne Fehler.
@@ -128,13 +129,12 @@ FRONTLINE und IRON VALLEY haben in der Simulation mehr Kulisse; in den anderen M
 
 **Nicht geprüft**
 - Von Hand gespielt habe ich nichts. Spielgefühl, Lautstärke und Schwierigkeit der Bots musst du beurteilen.
-- Mehr als zwei echte Spieler und Spielen übers Internet. Geprüft sind zwei Tabs auf diesem PC, aber nicht jeder Modus: ARMS RACE, LAST EXPRESS und die drei neuesten Kriegsereignisse liefen nur mit Bots.
+- Mehr als zwei echte Spieler und Spielen übers Internet. Geprüft sind zwei Tabs auf diesem PC, aber nicht alles: IRON KEEP, die Bowlingkugel und die drei neuesten Kriegsereignisse liefen nur mit Bots.
 
 **Bekannte Grenzen**
 - Alle Mitspieler müssen die Seite neu laden, alte und neue Version passen nicht zusammen.
 - Im CONVOY streift der Lastwagen auf BLACK GOLD an vielen Stellen Wände.
 - Auf LAST EXPRESS gibt es CONVOY, SABOTAGE, LAST STAND und NIGHT OF THE DEAD nicht, dafür ist kein Platz.
-- Wer mitten im Match dazukommt, sieht die niedrige Brücke auf LAST EXPRESS zu einer anderen Zeit als die anderen.
 
 **Stellschrauben** in [src/milsim-config.js](src/milsim-config.js):
 
