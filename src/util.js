@@ -9,6 +9,9 @@
   const segment = (p, a, b) => smooth(clamp((p - a) / (b - a), 0, 1));
   const noise = (t) => Math.sin(t * 1.7) * 0.5 + Math.sin(t * 3.1 + 1.3) * 0.3 + Math.sin(t * 7.9 + 2.1) * 0.2;
 
+  /** Anteil des Schadens einer Explosion in dieser Entfernung. cfg.fade: so viel geht bis zum Rand verloren. */
+  const falloff = (distance, cfg) => 1 - (cfg.fade ?? 0.6) * distance / cfg.radius;
+
   const materials = new Map();
   /** Gecachtes Low-Poly-Material. */
   const flat = (color, extra) => {
@@ -76,5 +79,5 @@
     return geometry;
   };
 
-  FPS.util = { clamp, lerp, damp, rand, smooth, segment, noise, flat, merge, Spring };
+  FPS.util = { clamp, lerp, damp, rand, smooth, segment, noise, falloff, flat, merge, Spring };
 })();

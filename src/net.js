@@ -151,7 +151,7 @@
       const pl = this.player;
       const pose = pl.prone ? 4 : pl.sliding ? 2 : pl.crouchBlend > 0.5 ? 1 : !pl.onGround ? 3 : 0;   // Haltung der Figur
       const host = this.session.mode === 'host';
-      this.broadcast({ id: this.peer.id, name: this.session.name, p: [p.x, p.y, p.z, this.player.yaw], s: this.score, w: this.weapon, c: pose, l: pl.lean ? Math.round(pl.lean * 100) / 100 : undefined, u: Math.round(pl.pitch * 100) / 100, h: this.hat, o: this.color, m: host ? this.map : undefined, g: host ? this.gameMode : undefined, r: host ? this.rules : undefined });
+      this.broadcast({ id: this.peer.id, name: this.session.name, p: [p.x, p.y, p.z, this.player.yaw], s: this.score, w: this.weapon, c: pose, l: pl.lean ? Math.round(pl.lean * 100) / 100 : undefined, f: this.loading ? 1 : undefined, u: Math.round(pl.pitch * 100) / 100, h: this.hat, o: this.color, m: host ? this.map : undefined, g: host ? this.gameMode : undefined, r: host ? this.rules : undefined });
     }
 
     attach(conn) {
@@ -202,6 +202,7 @@
         remote.pose = msg.c;
         remote.lean = Number.isFinite(msg.l) ? FPS.util.clamp(msg.l, -1, 1) : 0;
         remote.pitch = Number.isFinite(msg.u) ? msg.u : 0;
+        remote.loading = msg.f === 1;
       } else {
         return;
       }
@@ -272,11 +273,13 @@
         remote.group.rotation.y += diff * blend;
         // Laufanimation aus dem sichtbaren Tempo
         const at = remote.group.position;
-        const moved = dt > 0 ? Math.hypot(at.x - remote.last.x, at.z - remote.last.z) / dt : 0;
+        const mx = at.x - remote.last.x, mz = at.z - remote.last.z;
+        const moved = dt > 0 ? Math.hypot(mx, mz) / dt : 0;
+        if (moved > 0.4) remote.heading = Math.atan2(-mx, -mz) - remote.group.rotation.y;
         remote.speed = moved > 60 ? 0 : FPS.util.damp(remote.speed, moved, 12, dt);
         remote.last.copy(at);
         remote.kick = Math.max(0, remote.kick - dt * 2.6);
-        remote.figure.animate(dt, { speed: remote.speed, air: remote.pose === 3, slide: remote.pose === 2, crouch: remote.pose === 1, pitch: remote.pitch || 0, kick: remote.kick, prone: remote.pose === 4, lean: remote.lean });
+        remote.figure.animate(dt, { speed: remote.speed, heading: Math.atan2(Math.sin(remote.heading || 0), Math.cos(remote.heading || 0)), turn: diff * 12, reload: remote.loading, air: remote.pose === 3, slide: remote.pose === 2, crouch: remote.pose === 1, pitch: remote.pitch || 0, kick: remote.kick, prone: remote.pose === 4, lean: remote.lean });
         // Hupe: Pirouette mit kleinem Hüpfer (der Hüpfer wird jeden Frame neu aufgesetzt, nicht aufaddiert)
         remote.group.position.y -= remote.hop || 0;
         remote.spin = Math.max(0, (remote.spin || 0) - dt);

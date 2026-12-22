@@ -127,10 +127,14 @@ FPS.CONFIG = {
       mantle: { time: 0.6, exitSpeed: 2 }
     }
   },
-  realism: { damage: 1.7, push: 0.15, hipSpread: 0.03, deathTime: 7 },   // mehr Schaden, kaum Wegschleudern, ungenau aus der Hüfte
+  realism: { damage: 1.7, prone: 0.55, push: 0.15, hipSpread: 0.03, deathTime: 7 },   // mehr Schaden, kaum Wegschleudern, ungenau aus der Hüfte; prone: Splitterschaden im Liegen
 
   // Geschütze auf der Map FRONTLINE (F): Ziel von oben wählen, Granate fliegt ein paar Sekunden.
-  artillery: { radius: 9, damage: 240, flight: 2.6, reload: 7, spread: 2.5, minRange: 45, reach: 3, launchSpeed: 20, launchLift: 16, shockwaveTime: 0.6, debris: 110 },
+  // fade: Schadensverlust bis zum Rand, scatter: Streuung je Meter Entfernung, shells/refill: Vorrat und Sekunden bis zur nächsten Granate
+  // (tödlich ist ein Einschlag bis knapp 4 m, weiter draußen verwundet er; vehicle: Schaden an Fahrzeugen)
+  artillery: { name: 'HOWITZER', radius: 8, damage: 100, fade: 0.9, vehicle: 150, flight: 3.4, reload: 11, spread: 2, scatter: 0.018, shells: 6, refill: 24, minRange: 45, maxRange: 999, reach: 3, launchSpeed: 20, launchLift: 16, shockwaveTime: 0.6, debris: 110 },
+  // Mörser: nur, was sich vom Geschütz unterscheidet
+  mortar: { name: 'MORTAR', radius: 5.5, damage: 75, vehicle: 50, flight: 4, reload: 4.5, spread: 1.6, scatter: 0.022, shells: 10, refill: 10, minRange: 18, maxRange: 115, debris: 50 },
 
   // Wiederbeleben (F halten). time: Sekunden, reach: Meter, hp: Leben danach, skip: so lange wartet man mindestens, help: Umkreis, aus dem Bots kommen, show: Sichtweite des Kreuzes
   revive: { time: 2, reach: 2.4, hp: 50, skip: 2.5, help: 14, show: 70 },

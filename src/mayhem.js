@@ -219,7 +219,7 @@
         const to = at.clone().setY(at.y + 1).sub(point);
         const d = to.length();
         if (d > cfg.radius || (d > 1 && !cfg.through && world.space.blocked(point, to.clone().add(point)))) return;
-        const f = 1 - 0.6 * d / cfg.radius;
+        const f = FPS.util.falloff(d, cfg);
         to.setY(0).normalize();
         match.knock(match.soften([to.x * cfg.launchSpeed * f, cfg.launchLift * f, to.z * cfg.launchSpeed * f]), body);
         hurt(damage * f);

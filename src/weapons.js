@@ -6,8 +6,53 @@
     constructor(config) {
       this.base = config;
       this.model = FPS.viewmodels[config.id]();
+      this.findHands();
       this.fit();
       this.reset();
+    }
+
+    /** Hände und die Teile, nach denen sie greifen, in Ruhelage merken. */
+    findHands() {
+      const { group, parts } = this.model;
+      const middle = (part) => {
+        part.updateMatrixWorld(true);
+        return new THREE.Box3().setFromObject(part).getCenter(new THREE.Vector3());
+      };
+      this.hands = {};
+      for (const o of group.children) if (o.userData.hand) this.hands[o.userData.hand.left ? 'left' : 'right'] = o;   // Hände an beweglichen Teilen (Pumpe) führt das Modell selbst
+      this.grips = {};
+      for (const name of ['magazine', 'charge', 'bolt']) if (parts[name]) this.grips[name] = { part: parts[name], rest: parts[name].position.clone(), at: middle(parts[name]) };
+      if (this.grips.bolt) this.grips.bolt.at.x += 0.05;   // am Kammerstängel, nicht in der Mitte
+    }
+
+    /**
+     * Linke Hand: Magazin greifen, herausziehen, neues bringen, durchladen, zurück an den Handschutz. Rechte Hand: Kammerstängel.
+     * p = Fortschritt des Nachladens, check = Magazin nur ansehen (0..1), bolt = Hand am Verschluss (0..1).
+     */
+    moveHands(p, check, bolt) {
+      const { left, right } = this.hands;
+      const { magazine, charge } = this.grips;
+      const reach = (grip, hand, share, out) => out.addScaledVector(grip.at.clone().sub(hand.userData.hand.at).add(grip.part.position).sub(grip.rest), share);
+      if (left) {
+        left.position.set(0, 0, 0);
+        const busy = p > 0 && !this.cfg.charge;
+        const pull = busy && charge ? segment(p, 0.7, 0.8) * (1 - segment(p, 0.92, 1)) : 0;
+        const hold = Math.max(check, busy ? segment(p, 0.03, 0.15) * (1 - segment(p, charge ? 0.68 : 0.8, charge ? 0.8 : 0.96)) : 0);
+        if (magazine) reach(magazine, left, hold, left.position);
+        else if (busy) {   // Patrone holen und in die Kammer stecken
+          const fetch = segment(p, 0.12, 0.28) * (1 - segment(p, 0.42, 0.58));
+          const push = segment(p, 0.42, 0.6) * (1 - segment(p, 0.76, 0.92));
+          left.position.addScaledVector(new THREE.Vector3(0.02, 0.03, -0.02).sub(left.userData.hand.at), push);
+          left.position.y -= fetch * 0.3;
+          left.position.z += fetch * 0.12;
+        }
+        if (pull) reach(charge, left, pull, left.position);
+        left.rotation.z = (hold - pull) * 0.12;
+      }
+      if (right) {
+        right.position.set(0, 0, 0);
+        if (bolt > 0) reach(this.grips.bolt || { at: new THREE.Vector3(0.075, 0, 0.08), part: this.model.group, rest: this.model.group.position }, right, bolt, right.position);
+      }
     }
 
     /** Gewählte Aufsätze übernehmen: neue Werte, sichtbare Teile, volles Magazin. */
@@ -87,6 +132,7 @@
       this.sway = new THREE.Vector2();
       this.ads = 0;
       this.equip = 1;
+      this.climb = this.check = 0;   // 0..1: an einer Kante, Magazin wird geprüft
       this.stride = this.air = this.drift = 0;   // weich nachgeführt, sonst ruckt die Waffe beim Anhalten und Landen
       this.time = 0;
       this.current = null;
@@ -95,9 +141,10 @@
     select(id) {
       const next = this.weapons[id];
       if (this.current !== next) {
+        if (this.holster) this.holster.model.group.visible = false;
+        this.holster = this.current && { model: this.current.model, time: 0 };   // alte Waffe taucht sichtbar ab
         if (this.current) {
           this.cancelCharge();
-          this.current.model.group.visible = false;
           this.current.model.optic?.hide();
           this.current.reset();
         }
@@ -189,6 +236,7 @@
         } else if (input.firePressed) {
           this.sound.empty();
           if (!FPS.sim) this.startReload();
+          else this.soldier.say(`EMPTY – PRESS ${FPS.keys.name('KeyR')}`);
         }
       }
 
@@ -387,6 +435,8 @@
       // Schwere Waffen federn träger (tempo < 1).
       this.springs.forEach((s) => s.update(dt * (w.cfg.viewKick.tempo || 1)));
 
+      this.check = damp(this.check, FPS.sim && this.soldier.looking > 0 ? 1 : 0, 10, dt);
+
       // Nachlade- und Repetierbewegung
       let tilt = 0;
       let magDrop = 0;
@@ -397,6 +447,8 @@
         magDrop = segment(p, 0.18, 0.34) * (1 - segment(p, 0.5, 0.66));
         chargePull = segment(p, 0.82, 0.87) * (1 - segment(p, 0.9, 0.95));
       }
+      const raise = model.animate ? 0 : tilt;   // Waffen mit eigener Mechanik kippen wie bisher
+      if (raise) tilt = 0;
       let boltLift = 0;
       let boltBack = 0;
       let boltTilt = 0;
@@ -419,13 +471,21 @@
         this.kickSide.x += Math.sin(this.time * 83) * 0.0035 * rattle * rattle;
         this.kickUp.x += Math.cos(this.time * 71) * 0.0025 * rattle * rattle;
       } else {
-        model.parts.magazine.position.y = -magDrop * 0.3;
+        const { magazine } = w.grips;
+        magazine.part.position.y = magazine.rest.y - magDrop * 0.34 - this.check * 0.07;
+        magazine.part.rotation.x = magDrop * 0.35;   // kippt nach vorn aus dem Schacht
       }
-      if (model.parts.charge) model.parts.charge.position.z = 0.085 + chargePull * 0.06;
+      if (w.grips.charge && !model.animate) {   // beim Schuss läuft der Verschluss mit
+        const { part, rest } = w.grips.charge;
+        part.position.z = rest.z + Math.max(chargePull * 0.06, Math.max(0, 1 - w.sinceShot / (w.cfg.slam || 0.07)) * 0.045);
+      }
       if (model.parts.bolt) {
         model.parts.bolt.rotation.z = boltLift * 1.0;
         model.parts.bolt.position.z = 0.05 + boltBack * 0.11 + chargePull * 0.11;
       }
+
+      const reloading = w.reloading > 0 ? w.reloading / w.duration : 0;
+      w.moveHands(reloading, this.check, w.cycling || (w.cfg.id === 'kar' && reloading) ? Math.max(segment(w.sinceShot, 0.24, 0.38) * (1 - segment(w.sinceShot, 1.02, 1.2)), segment(reloading, 0.02, 0.08) * (1 - segment(reloading, 0.92, 1))) : 0);
 
       // Optik: Beim Zielen kommt nur ein Teil des Rückstoßes am Auge an.
       const optic = model.optic;
@@ -460,6 +520,33 @@
         this.sway.x * 1.4 * free + this.kickSide.x * 1.5 * shift + tilt * 0.35,
         this.kickRoll.x * (soft ? shift : 1) + (this.sway.x - this.drift * 1.5) * free + lean * 0.9 * free + tilt * 0.6 + away * 0.25 - boltTilt * 0.28 - Math.sin(player.bobPhase) * 0.012 * stride * free
       );
+
+      // Klettern: die Hände sind an der Kante, die Waffe hängt weg. Kriechen: sie schiebt sich im Takt der Ellbogen vor.
+      this.climb = damp(this.climb, player.mantle ? 1 : 0, player.mantle ? 18 : 9, dt);
+      const crawl = player.proneBlend * Math.min(1, player.speed / 0.6) * (1 - ads);
+      const elbows = Math.sin(this.time * 4.4);
+      group.position.x += elbows * 0.03 * crawl;
+      group.position.y -= this.climb * 0.24 + Math.abs(elbows) * 0.025 * crawl;
+      group.position.z += elbows * 0.03 * crawl;
+      group.rotation.x -= this.climb * 0.7;
+      group.rotation.z += this.climb * 0.45 + elbows * 0.1 * crawl + this.check * 0.55;
+      group.rotation.y += this.check * 0.3;
+      if (this.holster) {
+        const { model: old } = this.holster;
+        const down = FPS.util.smooth(Math.min(1, (this.holster.time += dt) / 0.16));
+        old.group.position.copy(old.hip).y -= down * 0.4;
+        old.group.rotation.set(-down * 0.7, down * 0.3, down * 0.5);
+        if (down === 1) { if (old !== model) old.group.visible = false; this.holster = null; }
+      }
+
+      // Nachladen: Waffe hoch und quer vor das Gesicht, damit man Schacht und Hand sieht
+      if (raise > 0) {
+        group.position.x -= raise * 0.07;
+        group.position.y += raise * 0.13;
+        group.rotation.x += raise * 0.3 + Math.sin(this.time * 9) * 0.012 * raise;
+        group.rotation.y += raise * 0.35;
+        group.rotation.z -= raise * 0.62;
+      }
 
       if (lowered > 0) {
         group.position.y -= lowered * 0.09;

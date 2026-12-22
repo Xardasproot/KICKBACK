@@ -177,7 +177,7 @@
       const pose = p.prone ? 4 : p.sliding ? 2 : p.crouchBlend > 0.5 ? 1 : !p.onGround && !bot.turret ? 3 : 0;
       this.ctx.net.receive(bot.id, {
         name: bot.name, p: [p.position.x, bot.dead > 0 ? -60 : p.position.y, p.position.z, p.yaw],
-        s: Math.max(0, bot.score), w: bot.weapon, c: pose, u: round(p.pitch), h: bot.hat, o: bot.color
+        s: Math.max(0, bot.score), w: bot.weapon, c: pose, f: bot.reload > 0 ? 1 : undefined, u: round(p.pitch), h: bot.hat, o: bot.color
       });
     }
 
@@ -285,6 +285,7 @@
       const { match } = this.ctx;
       if (bot.dead > 0 || bot.safe > 0 || !match.mode || match.ending > 0) return;
       if (damage < 900 && bot.ride && this.ctx.vehicles.armored(bot.id)) return;
+      damage *= match.shelter(bot.player, cause);
       if (match.undead.is(bot.id)) match.undead.hurt(bot, damage, zone, cause);
       else if (match.sim) {
         const before = bot.hp;
@@ -374,7 +375,7 @@
         const center = foe.at.clone().setY(foe.at.y + 1);
         const distance = center.distanceTo(point);
         if (distance > cfg.radius || (cover && this.nav.blocked(point, center))) continue;
-        const f = 1 - 0.6 * distance / cfg.radius;
+        const f = FPS.util.falloff(distance, cfg);
         const dir = center.sub(point).setY(0).normalize();
         this.strike(bot, foe, damage * f, false, match.soften([dir.x * cfg.launchSpeed * f, cfg.launchLift * f, dir.z * cfg.launchSpeed * f]), cause);
       }
@@ -634,7 +635,8 @@
           if (free.length) { const t = pick(free); return { at: nav.near(t.at[0] + Math.sin(t.at[3]) * 1, t.at[1], t.at[2] + Math.cos(t.at[3]) * 1), turret: t, wait: rand(12, 25) }; }
         }
         if (dice < 0.3 && match.teams) {
-          const gun = artillery.guns.find((g) => g.at[2] * south > 0 && !taken('gun', g));
+          const free = artillery.guns.filter((g) => g.at[2] * south > 0 && g.ammo > 0 && g !== artillery.active && !taken('gun', g));
+          const gun = free.length && pick(free);
           if (gun) return { at: nav.near(gun.seat.x, gun.seat.y, gun.seat.z), gun, wait: 24, shells: 3 };
         }
         if (dice < 0.8) {
@@ -678,9 +680,9 @@
         this.tell(bot, { e: 'mgu', to: goal.turret.owner, n: 1 });
       }
       if (goal.gun && goal.shells > 0 && bot.wait < goal.wait - 2) {
-        const foes = this.enemies(bot).filter((e) => e.at.distanceTo(goal.gun.seat) > FPS.CONFIG.artillery.minRange);
+        const foes = this.enemies(bot).filter((e) => artillery.reaches(goal.gun, e.at));
         goal.wait = bot.wait;
-        if (bot.wait > 0 && foes.length && goal.gun.cooldown <= 0) {
+        if (bot.wait > 0 && foes.length && goal.gun.cooldown <= 0 && goal.gun.ammo > 0) {
           const foe = pick(foes);
           artillery.fire(goal.gun, new THREE.Vector3(foe.at.x + rand(-9, 9), 0, foe.at.z + rand(-9, 9)), bot);
           goal.shells--;

@@ -751,6 +751,8 @@
       if (this.vehicles.armored(id)) return;   // sitzt im Panzer: nur das Fahrzeug nimmt Schaden
       const live = this.mode && this.mode !== 'bomb' && !this.ending;   // Hot Potato: niemand verliert HP
       if (!live && !k) return;
+      const seen = this.net.remotes.get(id);
+      if (seen) seen.figure.flinch = 1;
       if (this.power && this.power.id === 'dmg') d *= 2;
       if (live) d = Math.min(MAX_DAMAGE, this.party.damage(d, cause, this.net.peer.id));
       if (live && d <= 0 && !k) return;
@@ -794,7 +796,7 @@
         const dir = remote.group.position.clone().setY(remote.group.position.y + 1).sub(point);
         const distance = dir.length();
         if (distance > cfg.radius || (covered && covered(dir.clone().add(point)))) continue;
-        const f = 1 - 0.6 * distance / cfg.radius;
+        const f = FPS.util.falloff(distance, cfg);
         dir.setY(0);
         if (dir.lengthSq() < 1e-4) dir.set(0, 0, 1);
         dir.normalize();
@@ -818,6 +820,7 @@
       if (this.safe > 0 || this.dead > 0 || (this.cheats && this.cheats.has('god')) || (d < 900 && this.vehicles.armored(this.net.peer.id))) return;
       this.lastZone = zone;
       if (cause === 'cryo') this.mayhem.chill(this.player);
+      d *= this.shelter(this.player, cause);
       this.hp -= this.sim ? this.soldier.wound(d, zone, cause, from) : d * this.harm(this.net.peer.id);
       this.damage.style.opacity = 0.7;
       // Richtungsanzeige: Winkel zum Schützen relativ zur Blickrichtung (0 = vorne, im Uhrzeigersinn)
@@ -841,6 +844,11 @@
       }
       this.nemesis = from;
       this.die(from, cause, head);
+    }
+
+    /** Kriegssimulation: Wer liegt, bekommt weniger Splitter ab. */
+    shelter(player, cause) {
+      return this.real && player.prone && ['arty', 'frag', 'shell', 'rocket', 'strike'].includes(cause) ? FPS.CONFIG.realism.prone : 1;
     }
 
     /** ARMS RACE: wer erstochen wird, verliert eine Stufe. who: net oder ein Bot. */

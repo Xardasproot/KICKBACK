@@ -1097,7 +1097,10 @@
     chat.update();
     weather.update(dt, playing);
     targets.update(dt, player.position);
-    if (weapons.current) net.weapon = weapons.current.cfg.id;   // vor der ersten Waffenwahl gibt es noch keine
+    if (weapons.current) {   // vor der ersten Waffenwahl gibt es noch keine
+      net.weapon = weapons.current.cfg.id;
+      net.loading = weapons.current.reloading > 0;
+    }
     if (!paused) {
       bots.update(dt);
       net.update(dt);
@@ -1176,12 +1179,12 @@
       if (match.fun) mayhem.control(dt, input);
       match.range.control(input);
       if (match.sim) soldier.control(dt, input);
-      else if (match.real) player.lie(dt, input);
+      else player.lie(dt, input);
       equipment.control(input);
       squad.control(input);
       night.control(input);
       tactics.control(dt, input);
-      if (!cheats.frame(dt, input)) player.update(dt, input, weapons.ads > 0.5, (current.cfg.moveSpeedFactor || 1) * slow * match.speedFactor * (match.sim ? soldier.pace : player.prone ? FPS.CONFIG.milsim.proneSpeed / FPS.CONFIG.player.speed : 1));
+      if (!cheats.frame(dt, input)) player.update(dt, input, weapons.ads > 0.5, (current.cfg.moveSpeedFactor || 1) * slow * match.speedFactor * (match.sim ? soldier.pace : player.prone ? (match.real ? FPS.CONFIG.milsim.proneSpeed : 2.4) / FPS.CONFIG.player.speed : 1));
       player.usePads();
       boosts(dt);
       gadgets.control(dt, input);
@@ -1219,6 +1222,7 @@
       const mv = FPS.CONFIG.player.move;
       const speedFov = (player.speedBlend * mv.speedFov + player.slideBlend * mv.slide.fov) * (1 - ads * 0.8);
       rig.apply(player, THREE.MathUtils.lerp(FPS.CONFIG.camera.fov, weapons.current.cfg.adsFov, ads) + player.wallBlend * FPS.CONFIG.player.wallrun.fov + speedFov - pullFov);
+      artillery.settle(dt, camera);
       wallEffects(dt);
       slideEffects(dt);
       viewCamera.fov = FPS.CONFIG.camera.viewFov - ads * 8 + rig.fovShown * 0.4;

@@ -176,9 +176,9 @@
       recoil: { pitch: 0.0068, yaw: 0.006, escalation: 0, permanent: 0.7, recover: 8, shake: 0.2, fovKick: 1.4 }, pattern: RIFLE
     },
     amr: {
-      name: 'BARRETT M107', kind: 'ANTI-MATERIAL RIFLE', caliber: '.50 BMG', velocity: 853, drag: 0.0004, damage: 260, pen: 150, wall: 2.6, modes: ['semi'], mags: 3, weight: 12.9, zero: 300, tracer: 0, bipod: true, vehicle: 0.55,
-      info: 'Shoots through walls, trucks and light armor. Hurts tanks a little, too. Weighs as much as a bicycle – lie down.',
-      fireInterval: 0.62, reloadTime: 4.2, reloadEmpty: 5.2, adsTime: 0.7, adsFov: 15, magSize: 10, handling: 2.1, flash: 3, loud: 2, scope: true, vignette: 0.9,
+      name: 'BARRETT M107', kind: 'ANTI-MATERIAL RIFLE', caliber: '.50 BMG', velocity: 853, drag: 0.0004, damage: 260, pen: 150, wall: 2.6, modes: ['semi'], mags: 5, weight: 12.9, zero: 300, tracer: 0, bipod: true, vehicle: 0.55,
+      info: 'Five rounds that go through walls, trucks and light armor. Hurts tanks a little, too. Slow, and it weighs as much as a bicycle – lie down.',
+      fireInterval: 1.15, slam: 0.32, reloadTime: 4.2, reloadEmpty: 5.4, adsTime: 0.7, adsFov: 15, magSize: 5, handling: 2.1, flash: 3, loud: 2, scope: true, vignette: 0.9,
       spread: { base: 0.09, ads: 0.0002, perShot: 0.006, max: 0.03, recover: 0.02, move: 0.04, air: 0.15 },
       recoil: { pitch: 0.1, yaw: 0.03, escalation: 0, permanent: 0.45, recover: 3, shake: 1.2, fovKick: 8, roll: 0.05 }, pattern: [[1, 0.3], [1.1, -0.3]],
       viewKick: { back: 0.24, up: 0.05, rise: 0.5, roll: 0.16, side: 0.03, ads: { back: 0.3, rise: 0.4, shift: 0.45 } }

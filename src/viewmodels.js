@@ -98,9 +98,12 @@
   }
 
   /** Handschuh samt Ärmel, der von der Hand zur Schulter läuft. */
-  const arm = (parent, hand, shoulder) => {
+  const arm = (owner, hand, shoulder) => {
     const from = new THREE.Vector3(...hand);
     const to = new THREE.Vector3(...shoulder);
+    const parent = new THREE.Group();   // weapons.js führt die Hand beim Nachladen und Repetieren
+    parent.userData.hand = { left: to.x < 0, at: from };
+    owner.add(parent);
     const cloth = (mesh, color) => { mesh.material = flat(color, { roughness: 0.95, metalness: 0 }); return mesh; };
     const { x, y, z } = from;
     cloth(box(parent, GLOVE, 0.071, 0.07, 0.076, x, y, z + 0.006), GLOVE);

@@ -410,7 +410,20 @@ h1 span { color: #ff7a3d; }
 
 /* ---------- Artillerie und Modus REALISTIC ---------- */
 #arty, #toy { position: absolute; left: 50%; bottom: 110px; transform: translateX(-50%); font-size: 16px; font-weight: 700; letter-spacing: 3px; white-space: nowrap; }
+#arty.danger { color: #ff5a3c; font-size: 20px; bottom: 30%; animation: chargeBlink .3s infinite alternate; }
 #hud.spotting #crosshair { display: none; }
+/* Zielansicht des Geschützes: runde Optik mit Fadenkreuz, darunter Ladebalken und Granatenvorrat */
+#arty-sight { position: absolute; inset: 0; background: radial-gradient(circle at center, transparent 46vmin, rgba(6, 10, 6, .82) 62vmin); animation: sightIn .5s ease-out; }
+#arty-sight::before, #arty-sight::after { content: ''; position: absolute; left: 50%; top: 50%; background: rgba(210, 240, 190, .5); }
+#arty-sight::before { width: 84vmin; height: 1px; transform: translate(-50%, 0); mask: linear-gradient(90deg, #000 42%, transparent 42% 58%, #000 58%); }
+#arty-sight::after { width: 1px; height: 84vmin; transform: translate(0, -50%); mask: linear-gradient(#000 42%, transparent 42% 58%, #000 58%); }
+#arty-sight u { position: absolute; left: 50%; top: 50%; width: 92vmin; height: 92vmin; box-sizing: border-box; border: 1px dashed rgba(210, 240, 190, .35); border-radius: 50%; animation: sightTurn 90s linear infinite; }
+#arty-sight span { position: absolute; left: 50%; bottom: 98px; width: 240px; height: 5px; transform: translateX(-50%); background: rgba(0, 0, 0, .6); }
+#arty-sight b { display: block; height: 100%; width: 0; background: #ffa62b; }
+#arty-sight.ready b { background: #ff4a3c; }
+#arty-sight i { position: absolute; left: 50%; bottom: 72px; transform: translateX(-50%); font-style: normal; letter-spacing: 4px; color: #e8dfb8; }
+@keyframes sightIn { from { opacity: 0; transform: scale(1.35); } }
+@keyframes sightTurn { from { transform: translate(-50%, -50%) rotate(0); } to { transform: translate(-50%, -50%) rotate(360deg); } }
 #hud.real:not(.fun) #crosshair, #hud.real :is(#help, #move, #speedlines, #wallrun) { display: none; }
 .home-box .rules select { padding: 4px 8px; font: inherit; color: #fff; background: #1b2638; border: 2px solid #33445f; }
 .rules input[type="range"] { width: 160px; }
@@ -476,7 +489,7 @@ h1 span { color: #ff7a3d; }
 }
 /* Große Bildschirme: Anzeige und Menü mitwachsen lassen. Marken, Fadenkreuz und Vollbild-Effekte rechnen in Pixeln und bleiben. */
 @media (min-height: 1250px) and (min-width: 2000px) {
-  :is(#match, #match-banner, #announce, #death, #bomb-alert, #power, #mg, #arty, #toy, #vehicle, #medic, #conquest, #deploy, #tacmap, #charge, #uplink, #wallrun, #move, #reload, #score, #ammo, #help), .panel, #chat { zoom: 1.4; }
+  :is(#match, #match-banner, #announce, #death, #bomb-alert, #power, #mg, #arty, #arty-sight span, #arty-sight i, #toy, #vehicle, #medic, #conquest, #deploy, #tacmap, #charge, #uplink, #wallrun, #move, #reload, #score, #ammo, #help), .panel, #chat { zoom: 1.4; }
   #tacmap.full { zoom: 1; }   /* rechnet schon in Fensterhöhe */
 }
 
@@ -571,7 +584,7 @@ h1 span { color: #ff7a3d; }
 #hud.disco::before { content: ''; position: absolute; inset: 0; background: linear-gradient(120deg, #ff2ad4, #2ad4ff, #d4ff2a); opacity: .28; animation: disco 1.92s linear infinite; }
 #hud.frozen::before { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 16vmin 5vmin rgba(200, 240, 255, .8); }
 @keyframes disco { to { filter: hue-rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { #hud.disco::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #hud.disco::before, #arty-sight, #arty-sight u { animation: none; } }
 .card.sim small { font-size: 11px; letter-spacing: 2px; opacity: .7; }
 .card.sim.selected { border-color: #b9bfa8; background: rgba(48, 54, 40, .94); }
 .card.sim.selected svg { fill: #e8ecd8; }

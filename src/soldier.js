@@ -65,7 +65,7 @@
       this.body.reset(hp);
       this.pack();
       for (const w of Object.values(this.ctx.weapons.weapons)) w.temp = w.jam = 0;
-      Object.assign(this, { stamina: 1, rest: 0, air: 1, gasp: false, holding: false, lean: 0, ready: 1, rested: false, treating: null, held: 0, note: '', noteTime: 0, magTime: 0, stun: 0, sprinting: false });
+      Object.assign(this, { stamina: 1, rest: 0, air: 1, gasp: false, holding: false, lean: 0, ready: 1, rested: false, treating: null, held: 0, looking: 0, note: '', noteTime: 0, magTime: 0, stun: 0, sprinting: false });
       const { player } = this.ctx;
       player.prone = false;
       player.proneBlend = 0;
@@ -166,12 +166,12 @@
 
       // Waffe: Feuermodus (B), kurz R = nachladen, lang R = Magazin prüfen
       if (input.pressed.has('KeyB')) this.switchMode(w);
-      input.pressed.delete('KeyR');
+      const tapped = input.pressed.delete('KeyR');
       if (input.down('KeyR')) {
         this.pressing = (this.pressing || 0) + dt;
         if (this.pressing >= 0.4 && this.pressing - dt < 0.4) this.check(w);
       } else {
-        if (this.pressing > 0 && this.pressing < 0.4) weapons.startReload();
+        if (this.pressing > 0 ? this.pressing < 0.4 : tapped) weapons.startReload();   // tapped: zwischen zwei Bildern gedrückt und losgelassen
         this.pressing = 0;
       }
 
@@ -380,6 +380,7 @@
       if (w.reloading > 0) return;
       this.ready = 0;
       this.magTime = 3.5;
+      this.looking = 0.8;
       this.ctx.sound.magOut();
     }
 
@@ -489,6 +490,7 @@
       if (alive && match.mode) this.tour.walked += Math.min(player.speed, 12) * dt;
       this.noteTime -= dt;
       this.magTime -= dt;
+      if (this.looking > 0 && (this.looking -= dt) <= 0) this.ctx.sound.magIn();
       this.stun = Math.max(0, this.stun - dt * 0.22);
       sound.deafen(this.stun);
       if (this.stamina < 0.35 && alive && (this.pant = (this.pant || 0) - dt) <= 0) { this.pant = 0.9 + this.stamina * 1.6; sound.breath(1 - this.stamina); }

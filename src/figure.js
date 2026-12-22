@@ -104,7 +104,11 @@
       this.tint = [];    // Teile in Spielerfarbe
       this.glow = [];    // leuchtende Teile (Visier, Düsen)
       this.phase = 0;
-      this.pose = { slide: 0, crouch: 0, air: 0, run: 0, kick: 0, prone: 0, lean: 0 };
+      this.pose = { slide: 0, crouch: 0, air: 0, run: 0, kick: 0, prone: 0, lean: 0, twist: 0, back: 1, reload: 0, land: 0, busy: 0 };
+      this.shot = 0;     // 1 nach einem Schuss, Treffer oder Waffenwechsel, klingt in animate() ab
+      this.flinch = 0;
+      this.swap = 0;
+      this.time = Math.random() * 9;
       const main = flat(color);
       const dark = flat(DARK);
       const darker = flat(DARKER);
@@ -221,6 +225,7 @@
     setGun(id) {
       this.clear(this.gun);
       this.gunId = id;
+      this.swap = 1;
       this.gun = joint(this.aim, 0.16, -0.12, -0.34);
       for (const [w, h, l, x, y, z, color, lit] of GUNS[id]) add(this.gun, B(w, h, l), flat(color, lit ? { emissive: color, emissiveIntensity: 0.9 } : undefined), x, y, z);
       // beide Hände an die Waffe
@@ -228,6 +233,15 @@
       this.elbows[1].rotation.set(1.25, 0, 0.1);
       this.arms[0].rotation.set(0.95, 0, 0.55);
       this.elbows[0].rotation.set(0.65, 0, 0.35);
+    }
+
+    /** Linke Hand beim Nachladen (0..1): holt ein Magazin am Gürtel und schiebt es ein, die Waffe kippt dazu. */
+    handle(reload) {
+      const fetch = reload * (0.5 + 0.5 * Math.sin(this.time * 4.6));
+      this.arms[0].rotation.set(0.95 - fetch * 0.75, 0, 0.55 - fetch * 0.35);
+      this.elbows[0].rotation.set(0.65 + reload * 0.25, 0, 0.35 - fetch * 0.2);
+      this.gun.rotation.set(reload * 0.2, 0, reload * 0.5);
+      this.gun.position.z = -0.34 + this.shot * 0.05;
     }
 
     setHat(id) {
@@ -253,17 +267,30 @@
     }
 
     /**
-     * Bewegung: speed in m/s (vorwärts), air/slide/crouch als Wahrheitswerte, pitch = Blick hoch/runter,
-     * kick 1 → 0 zieht das rechte Bein hoch.
+     * Bewegung: speed in m/s, heading = Laufrichtung zum Blick (0 vorwärts, + nach links, ±π rückwärts), turn = Drehtempo (rad/s),
+     * air/slide/crouch/reload als Wahrheitswerte, pitch = Blick hoch/runter, kick 1 → 0 zieht das rechte Bein hoch.
      */
-    animate(dt, { speed = 0, air = false, slide = false, crouch = false, pitch = 0, kick = 0, prone = false, lean = 0 }) {
+    animate(dt, { speed = 0, heading = 0, turn = 0, air = false, slide = false, crouch = false, reload = false, pitch = 0, kick = 0, prone = false, lean = 0 }) {
       const p = this.pose;
       p.slide = damp(p.slide, slide ? 1 : 0, 12, dt);
       p.crouch = damp(p.crouch, crouch && !slide ? 1 : 0, 12, dt);
+      if (p.air > 0.6 && !air) p.land = 1;
       p.air = damp(p.air, air && !slide ? 1 : 0, 9, dt);
-      p.run = damp(p.run, clamp(speed / 7, 0, 1.25), 10, dt);
+      p.land = damp(p.land, 0, 7, dt);
+      const shuffle = speed < 0.5 ? clamp((Math.abs(turn) - 0.8) / 4, 0, 0.3) : 0;   // tritt beim Drehen auf der Stelle nach
+      p.run = damp(p.run, Math.max(shuffle, clamp(speed / 7, 0, 1.25)), 10, dt);
       p.kick = kick;
-      this.phase += dt * Math.min(speed, 13) * 1.35;
+      p.reload = damp(p.reload, reload ? 1 : 0, 9, dt);
+      // Beim Seitwärts- und Rückwärtslaufen drehen sich Hüfte und Beine in die Laufrichtung, der Oberkörper bleibt am Ziel
+      const back = Math.cos(heading) < -0.2;
+      const twist = speed > 0.5 && !prone && !slide ? clamp(back ? Math.atan2(-Math.sin(heading), -Math.cos(heading)) : heading, -1.1, 1.1) : 0;
+      p.twist = damp(p.twist, twist, 9, dt);
+      p.back = damp(p.back, back ? -1 : 1, 9, dt);
+      this.time += dt;
+      this.shot = damp(this.shot, 0, 16, dt);
+      this.flinch = damp(this.flinch, 0, 8, dt);
+      this.swap = damp(this.swap, 0, 7, dt);
+      this.phase += dt * (Math.min(speed, 13) * (prone ? 5 : 1.35) + shuffle * 22) * p.back;
       const ground = (1 - p.slide) * (1 - p.air);
       const s = Math.sin(this.phase);
       const low = Math.max(p.slide, p.crouch);
@@ -281,28 +308,39 @@
         this.legs[i].rotation.x = thigh;
         this.knees[i].rotation.x = knee;
       });
-      this.hips.position.y = 0.9 - low * (p.slide > p.crouch ? 0.62 : 0.36) + Math.abs(Math.cos(this.phase)) * 0.055 * p.run * ground;
-      this.torso.rotation.x = -0.2 * p.run * ground - 0.12 * p.air + p.slide * 0.5 - p.crouch * 0.2 + kick * 0.35;
-      this.torso.rotation.y = s * 0.12 * p.run * ground;
+      const breath = Math.sin(this.time * 1.7) * (1 - Math.min(1, p.run)) * (1 - p.air);
+      [0, 1].forEach((i) => { this.legs[i].rotation.x += p.land * 0.55; this.knees[i].rotation.x -= p.land * 1.05; });   // federt die Landung ab
+      this.hips.position.y = 0.9 - low * (p.slide > p.crouch ? 0.62 : 0.36) + Math.abs(Math.cos(this.phase)) * 0.055 * p.run * ground - p.land * 0.14 + breath * 0.006;
+      this.hips.rotation.y = p.twist;
+      this.hips.rotation.z = -s * 0.05 * p.run * ground;
+      this.torso.rotation.x = -0.2 * p.run * ground * p.back - 0.12 * p.air + p.slide * 0.5 - p.crouch * 0.2 + kick * 0.35 - p.land * 0.22 + breath * 0.018 + this.shot * 0.07 + this.flinch * 0.3;
+      this.torso.rotation.y = s * 0.12 * p.run * ground - p.twist;
       const look = clamp(pitch, -1.2, 1.2);
-      this.aim.rotation.x = look - this.torso.rotation.x;     // Waffe bleibt auf dem Ziel, egal wie der Körper kippt
-      this.aim.rotation.y = -this.torso.rotation.y;
-      this.head.rotation.x = clamp(look, -0.7, 0.7) - this.torso.rotation.x;
-      this.head.rotation.y = -this.torso.rotation.y;
+      this.aim.rotation.x = look - this.torso.rotation.x + this.shot * 0.1 - this.swap * 0.7 - p.reload * 0.25;     // Waffe bleibt auf dem Ziel, egal wie der Körper kippt
+      const facing = -this.torso.rotation.y - p.twist;
+      this.aim.rotation.y = facing;
+      this.aim.position.z = this.shot * 0.06;
+      if (this.gun) this.handle(p.reload);
+      this.head.rotation.x = clamp(look, -0.7, 0.7) - this.torso.rotation.x - p.reload * 0.3 + this.flinch * 0.25;
+      this.head.rotation.y = facing;
       // Liegen und Lehnen (nur REALISTIC): Körper flach nach vorn, Waffe und Kopf bleiben auf dem Ziel
       p.prone = damp(p.prone, prone ? 1 : 0, 8, dt);
       p.lean = damp(p.lean, lean, 10, dt);
       this.hips.rotation.x = -p.prone * 1.5;
       this.hips.position.x = p.lean * 0.12;
-      this.torso.rotation.z = -p.lean * 0.5;
+      this.torso.rotation.z = -p.lean * 0.5 - this.hips.rotation.z + this.flinch * 0.18;
       if (p.prone > 0.01) {
         this.hips.position.y += (0.16 - this.hips.position.y) * p.prone;
         this.hips.position.z = p.prone * 0.45;
         this.torso.rotation.x *= 1 - p.prone;
         this.aim.rotation.x += p.prone * 1.5;
         this.head.rotation.x += p.prone * 1.4;
-        this.legs.forEach((leg, i) => { leg.rotation.x *= 1 - p.prone * 0.9; leg.rotation.z = (i ? 1 : -1) * 0.22 * p.prone; });
-        this.knees.forEach((knee) => { knee.rotation.x *= 1 - p.prone * 0.8; });
+        // Kriechen: Becken schaukelt, ein Knie nach dem anderen wird seitlich angezogen
+        const crawl = Math.min(1, speed / 0.6) * p.prone;
+        this.hips.rotation.z = s * 0.12 * crawl;
+        this.legs.forEach((leg, i) => { const pull = Math.max(0, i ? -s : s) * crawl; leg.rotation.x = leg.rotation.x * (1 - p.prone * 0.9) + pull * 0.25; leg.rotation.z = (i ? 1 : -1) * (0.22 * p.prone + pull * 0.75); });
+        this.knees.forEach((knee, i) => { knee.rotation.x = knee.rotation.x * (1 - p.prone * 0.8) - Math.max(0, i ? -s : s) * crawl * 0.9; });
+        this.aim.position.z += s * 0.05 * crawl;
       } else if (this.hips.position.z) {
         this.hips.position.z = 0;
         for (const leg of this.legs) leg.rotation.z = 0;

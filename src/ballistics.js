@@ -71,7 +71,7 @@
     return aside > 0.22 ? 3 : 2;
   }
 
-  const POP = { radius: 3, launchSpeed: 12, launchLift: 8, shockwaveTime: 0.22, debris: 8 };
+  const POP = { radius: 3, damage: 32, launchSpeed: 12, launchLift: 8, shockwaveTime: 0.22, debris: 8 };
 
   class Ballistics {
     /** ctx: { world, net, match, player, camera, bots(), vehicles, tracers, impact(hit, groß), sound, rig, playing() } */
@@ -204,16 +204,17 @@
       return best;
     }
 
-    /** MAYHEM-Ereignis EXPLOSIVE BULLETS: jeder Einschlag knallt. */
+    /** Flak und MAYHEM-Ereignis EXPLOSIVE BULLETS: jeder Einschlag knallt. */
     pop(b, at) {
       const { match, explosions, sound, camera } = this.ctx;
-      if (!match.party || match.party.id !== 'ammo') return false;
+      const cfg = b.gun.burst || (match.party && match.party.id === 'ammo' && POP);   // burst: Sprenggranaten der Flak
+      if (!cfg) return false;
       if (this.popped && b.age < 0.2 && performance.now() - this.popped < 50) return true;   // Minigun: nicht jede Kugel einzeln
       this.popped = performance.now();
-      explosions.spawn(at, new THREE.Vector3(0, 1, 0), POP);
+      explosions.spawn(at, new THREE.Vector3(0, 1, 0), cfg);
       sound.place(at, () => sound.explosion(at.distanceTo(camera.position) + 45));
-      if (b.by === 'me') match.blast(at, POP, 32, b.gun.id);
-      else if (b.by) this.ctx.bots().blast(b.by, at, POP, 32, b.gun.id);
+      if (b.by === 'me') match.blast(at, cfg, cfg.damage, b.gun.id);
+      else if (b.by) this.ctx.bots().blast(b.by, at, cfg, cfg.damage, b.gun.id);
       return true;
     }
 

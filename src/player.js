@@ -80,15 +80,17 @@
       this.onGround = true;
     }
 
-    /** Hinlegen und aufstehen (nur Kriegssimulation), vor der Bewegung. Liefert true, wenn man sich gerade hinwirft. */
+    /** Hinlegen und aufstehen, vor der Bewegung. Liefert true, wenn man sich gerade hinwirft. */
     lie(dt, input) {
       let down = false;
+      // Weggeschleudert, am Haken oder im Dash (nur Movement-Shooter): liegen geht nur am Boden
+      if (this.prone && (this.launched || this.hook || this.dashTime > 0) && this.canStand()) this.prone = false;
       // KeyY dazu: auf deutschen Tastaturen liegen Y und Z vertauscht
       if (input.pressed.has('KeyZ') || input.pressed.has('KeyY') || (this.prone && (input.pressed.has('KeyC') || input.pressed.has('Space')))) {
         input.pressed.delete('Space');
         input.pressed.delete('KeyC');
         if (!this.prone) {
-          if (this.onGround && !this.mantle) { this.prone = down = true; this.crouched = false; this.sound.land(); }
+          if (this.onGround && !this.mantle) { this.prone = down = true; this.crouched = this.sliding = false; this.sound.land(); this.rig.dip.kick(-0.14); }
         } else if (this.canStand()) this.prone = false;
         else if (this.canStand(FPS.CONFIG.player.move.crouchHeight)) { this.prone = false; this.crouched = true; }
       }
@@ -136,7 +138,7 @@
 
     /** Gesamtes Kamerarollen aus Wallrun, Slide und Flug. */
     get roll() {
-      return this.wallTilt + this.slideTilt - this.lean * FPS.CONFIG.milsim.lean.tilt;
+      return this.wallTilt + this.slideTilt - this.lean * FPS.CONFIG.milsim.lean.tilt + Math.sin(this.rig.time * 4.4) * 0.022 * this.proneBlend * Math.min(1, this.speed / 0.6);   // Kriechen schaukelt
     }
 
     /** Ist über dem Spieler Platz zum Aufstehen? */
