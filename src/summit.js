@@ -173,6 +173,17 @@
       }
 
       // ----- Halle -----
+      if (s > 0) {   // Eisenbahngeschütz in der Mitte: Wagen auf dem Gleis, darüber der Schacht ins Freie
+        w.box(0, 0.5, 0, 6.8, 0.6, 2.5, STEEL);
+        for (const e of [-1, 1]) {
+          deco(0, 0.62, e * 1.27, 6.8, 0.12, 0.05, 0xd9a520);
+          for (const x of [-2.7, -1.6, 1.6, 2.7]) k.prop(new THREE.CylinderGeometry(0.42, 0.42, 0.2, 14).rotateX(Math.PI / 2), 0x1b1c1f, x, 0.42, e * 0.75);
+          deco(e * 3.5, 0.6, 0, 0.3, 0.3, 1.6, DARK);
+          for (const [a, b] of [[7, 0.6], [0.6, 7]]) deco(e * (b > 1 ? 3.2 : 0), 17.5, e * (b > 1 ? 0 : 3.2), a, 0.5, b, 0xc9a227);
+        }
+        deco(0, 17.9, 0, 6, 0.08, 6, 0x0b0d10);
+        w.guns.push([0, 1.1, 0, 0, 'siege']);
+      }
       for (const x of [-9, 9]) { w.box(x * s, 0, 6 * s, 1.5, 18, 1.5, DARK); post((x + 1.6) * s, 6.6 * s, 0, yaw, 2); }
       for (let i = 0; i < 30; i++) w.box((-17 + i + 0.5) * s, i * 0.4 + 0.05, 13.2 * s, 1, 0.35, 2.4, STEEL);        // Stahltreppe an der Wand
       w.box(16.3 * s, G1 - 0.4, 12.6 * s, 6.6, 0.4, 4.6, STEEL);                                                       // Balkon

@@ -136,6 +136,9 @@ FPS.CONFIG = {
   // Mörser: nur, was sich vom Geschütz unterscheidet
   mortar: { name: 'MORTAR', radius: 5.5, damage: 75, vehicle: 50, flight: 4, reload: 4.5, spread: 1.6, scatter: 0.022, shells: 10, refill: 10, minRange: 18, maxRange: 115, debris: 50 },
 
+  // Eisenbahngeschütz in der Halle von COLD SUMMIT: ein Schuss, dann lange laden; reicht über die ganze Map
+  siege: { name: 'RAILWAY GUN', radius: 15, damage: 240, fade: 0.85, vehicle: 600, flight: 6, reload: 75, spread: 2.5, scatter: 0.01, shells: 1, refill: 75, minRange: 55, debris: 170 },
+
   // Wiederbeleben (F halten). time: Sekunden, reach: Meter, hp: Leben danach, skip: so lange wartet man mindestens, help: Umkreis, aus dem Bots kommen, show: Sichtweite des Kreuzes
   revive: { time: 2, reach: 2.4, hp: 50, skip: 2.5, help: 14, show: 70 },
 

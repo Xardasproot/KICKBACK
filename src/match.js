@@ -733,10 +733,25 @@
       return rated[Math.floor(Math.random() * Math.ceil(rated.length / 2))][0];
     }
 
+    /** Riesenmap: Verstärkung kommt an einer eigenen Stellung nahe am Kampfgebiet an, wenn dort kein Gegner ist. Sonst null (= Hauptquartier). */
+    forward(team) {
+      const { hot, player } = this, { world } = player.space;
+      if (!hot || this.since < 15) return null;   // Matchstart: vom Hauptquartier aus
+      const foes = this.conquest.bodies().filter(([, , t]) => t !== team).map(([, at]) => at.clone().setY(at.y + 1.5));
+      const free = world.posts.filter(([x, z, y, , side]) => {
+        const d = Math.hypot(x - hot.x, z - hot.z), eye = new THREE.Vector3(x, y + 1.5, z);
+        return side === team && d > 40 && d < 100 && player.fits(x, y + 0.05, z)
+          && foes.every((f) => { const far = f.distanceTo(eye); return far > 32 && (far > 90 || world.space.blocked(eye, f)); });
+      });
+      if (!free.length) return null;
+      const [x, z, y, yaw] = free[Math.floor(Math.random() * free.length)];
+      return [x, z, yaw, y];
+    }
+
     respawn() {
       const map = FPS.MAPS[this.net.map];
       const spawns = map.sides && this.teams ? map.spawns.filter((_, i) => i % 2 === this.teamOf(this.net.peer.id)) : map.spawns;
-      FPS.CONFIG.arena.spawn = (this.conquest.active && this.conquest.spot(this.conquest.flags.find((f) => f.name === this.conquest.choice), this.teamOf(this.net.peer.id))) || (this.holds && this.stand.seat()) || (this.convoy.active && this.convoy.seat(this.teamOf(this.net.peer.id))) || this.safest(spawns);
+      FPS.CONFIG.arena.spawn = (this.conquest.active && this.conquest.spot(this.conquest.flags.find((f) => f.name === this.conquest.choice), this.teamOf(this.net.peer.id))) || (this.holds && this.stand.seat()) || (this.convoy.active && this.convoy.seat(this.teamOf(this.net.peer.id))) || this.forward(this.teamOf(this.net.peer.id)) || this.safest(spawns);
       this.player.spawn();
       if (this.onRespawn) this.onRespawn();
       this.hp = MAX_HP;

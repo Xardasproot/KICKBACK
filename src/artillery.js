@@ -5,7 +5,7 @@
   const { box } = FPS.viewmodelKit;
   const CFG = FPS.CONFIG.artillery;
   // Art des Geschützes: 5. Wert in world.guns ('mortar'), sonst Feldgeschütz
-  const KINDS = { gun: CFG, mortar: { ...CFG, ...FPS.CONFIG.mortar } };
+  const KINDS = { gun: CFG, mortar: { ...CFG, ...FPS.CONFIG.mortar }, siege: { ...CFG, ...FPS.CONFIG.siege } };
   const GREEN = 0x55613f;
   const STEEL = 0x3a404b;
   const SEAT = 1.9;          // so weit hinter dem Geschütz steht der Schütze
@@ -88,6 +88,40 @@
     return { root, top, barrel, tube, muzzle };
   }
 
+  /** Eisenbahngeschütz: nur der drehbare Oberbau, der Wagen darunter gehört zur Map (summit.js). */
+  function buildSiege() {
+    const root = new THREE.Group(), top = new THREE.Group(), barrel = new THREE.Group(), tube = new THREE.Group();
+    root.add(top);
+    const cyl = (parent, r0, r1, h, z, color, x = 0, y = 0) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 14), flat(color)); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); parent.add(m); };
+    const plate = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.4, 0.3, 18), flat(STEEL));
+    plate.position.y = 0.3;
+    root.add(plate);
+    for (const k of [-1, 1]) {
+      box(top, GREEN, 0.22, 2.1, 2.6, k * 0.85, 1.4, 0.1);                 // Lafettenwände
+      box(top, STEEL, 0.28, 0.5, 0.5, k * 0.88, 2.2, 0);
+      box(top, 0xd9a520, 0.24, 0.1, 2.62, k * 0.85, 0.42, 0.1);
+      box(top, 0x24272b, 0.5, 0.06, 1.6, k * 1.25, 0.95, 0.6);             // Trittbretter
+    }
+    box(top, GREEN, 1.6, 0.3, 1, 0, 0.6, -0.6);
+    barrel.position.set(0, 2.2, 0);
+    barrel.rotation.x = 1;
+    top.add(barrel);
+    barrel.add(tube);
+    cyl(tube, 0.3, 0.42, 6.4, -4.1, STEEL);
+    cyl(tube, 0.5, 0.56, 2.4, -0.4, GREEN);
+    cyl(tube, 0.62, 0.62, 0.5, 0.95, 0x24272b);                            // Verschluss
+    cyl(tube, 0.42, 0.42, 0.5, -7.1, 0x24272b);
+    for (const z of [-2, -3.4]) cyl(tube, 0.45, 0.45, 0.14, z, 0x24272b);
+    for (const k of [-1, 1]) cyl(barrel, 0.11, 0.11, 2.6, -1, 0x24272b, k * 0.42, 0.52);   // Rohrbremse
+    const muzzle = new THREE.Object3D();
+    muzzle.position.z = -7.5;
+    tube.add(muzzle);
+    root.traverse((o) => { o.castShadow = o.isMesh; });
+    FPS.util.compact(root);
+    return { root, top, barrel, tube, muzzle };
+  }
+  const BUILD = { gun: build, mortar: buildMortar, siege: buildSiege };
+
   class Artillery {
     /** ctx: { scene, world, player, net, match, bots(), explosions, smoke, sound, hud, rig, weapons, camera } */
     constructor(ctx) {
@@ -142,13 +176,14 @@
       const { world, scene } = this.ctx;
       this.guns = world.guns.map(([x, y, z, yaw, kind = 'gun']) => {
         const cfg = KINDS[kind];
-        const gun = { ...(kind === 'mortar' ? buildMortar() : build()), cfg, at: [x, y, z, yaw], cooldown: 0, ammo: cfg.shells, refill: 0, swing: 0, lift: null, seat: new THREE.Vector3(x + Math.sin(yaw) * SEAT, y, z + Math.cos(yaw) * SEAT) };
+        const gun = { ...BUILD[kind](), cfg, kind, at: [x, y, z, yaw], cooldown: 0, ammo: cfg.shells, refill: 0, swing: 0, lift: null, seat: new THREE.Vector3(x + Math.sin(yaw) * SEAT, y, z + Math.cos(yaw) * SEAT) };
         gun.root.position.set(x, y, z);
         gun.root.rotation.y = yaw;
         scene.add(gun.root);
         gun.root.updateMatrixWorld(true);
         const block = new THREE.Box3(new THREE.Vector3(x - 1.05, y, z - 0.75), new THREE.Vector3(x + 1.05, y + (kind === 'mortar' ? 0.9 : 1.5), z + 0.75));
-        block.wire = true;   // niedrig genug, um darüber zu schießen
+        if (kind === 'siege') block.expandByVector(new THREE.Vector3(0.2, 0.3, 0.5));
+        else block.wire = true;   // niedrig genug, um darüber zu schießen
         world.colliders.push(block);
         return gun;
       });
@@ -173,7 +208,7 @@
       const dx = at.x - x, dz = at.z - z;
       const turn = Math.atan2(-dx, -dz) - yaw;
       gun.swing = Math.atan2(Math.sin(turn), Math.cos(turn));
-      gun.lift = gun.cfg === CFG ? clamp(1.05 - Math.hypot(dx, dz) / 420, 0.35, 1) : clamp(1.4 - Math.hypot(dx, dz) / 260, 0.95, 1.35);
+      gun.lift = gun.kind === 'siege' ? clamp(1.3 - Math.hypot(dx, dz) / 800, 0.95, 1.25) : gun.cfg === CFG ? clamp(1.05 - Math.hypot(dx, dz) / 420, 0.35, 1) : clamp(1.4 - Math.hypot(dx, dz) / 260, 0.95, 1.35);
     }
 
     near() {
@@ -332,7 +367,8 @@
     recoil(gun) {
       const { sound, smoke, camera } = this.ctx;
       if (gun === this.active) this.jolt = 1;
-      gun.tube.position.z = gun.cfg === CFG ? 0.7 : 0.25;
+      gun.tube.position.z = { siege: 1.5, gun: 0.7, mortar: 0.25 }[gun.kind];
+      if (gun.kind === 'siege') { this.ctx.match.announce('RAILWAY GUN FIRED – TAKE COVER'); sound.siren(); }
       gun.root.updateMatrixWorld(true);
       const muzzle = gun.muzzle.getWorldPosition(new THREE.Vector3());
       sound.explosion(muzzle.distanceTo(camera.position) + 25);
@@ -383,7 +419,7 @@
       for (const gun of this.guns) {
         gun.cooldown -= dt;
         if (gun.ammo < gun.cfg.shells && (gun.refill -= dt) <= 0) { gun.ammo++; gun.refill = gun.cfg.refill; }
-        gun.tube.position.z = FPS.util.damp(gun.tube.position.z, 0, 4, dt);
+        gun.tube.position.z = FPS.util.damp(gun.tube.position.z, 0, gun.kind === 'siege' ? 1.4 : 4, dt);
         gun.top.rotation.y = FPS.util.damp(gun.top.rotation.y, gun.swing, 5, dt);
         if (gun.lift) gun.barrel.rotation.x = FPS.util.damp(gun.barrel.rotation.x, gun.lift, 5, dt);
       }

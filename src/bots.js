@@ -132,7 +132,7 @@
       const { stand } = this.ctx;
       if (stand.active) stand.arm(bot);
       bot.reset();
-      let at;
+      let at, up;
       // CONQUEST: meist an einer eigenen Flagge nahe der Front, sonst am Hauptquartier (dort stehen die Fahrzeuge)
       const team = conquest.active ? match.teamOf(bot.id) : 0;
       const gap = (f) => Math.min(...conquest.open.filter((o) => o.owner !== team).map((o) => Math.hypot(o.x - f.x, o.z - f.z)));
@@ -146,6 +146,9 @@
       } else if (deploy) {
         at = this.nav.at(this.nav.near(deploy[0], this.ground(deploy[0], deploy[1]), deploy[1]));
         bot.player.yaw = deploy[2];
+      } else if (match.teams && (up = match.forward(match.teamOf(bot.id)))) {
+        at = this.nav.at(this.nav.near(up[0], up[3], up[1]));
+        bot.player.yaw = up[2];
       } else if (map.sides && match.teams) {
         const [x, z, yaw] = pick(map.spawns.filter((_, i) => i % 2 === match.teamOf(bot.id)));
         at = this.nav.at(this.nav.near(x + rand(-4, 4), this.ground(x, z), z + rand(-3, 3)));
@@ -617,6 +620,10 @@
       if (match.mode === 'koth') {
         const z = match.zone.position, r = match.zone.scale.x * 0.6;
         return { at: nav.near(z.x + rand(-r, r), z.y, z.z + rand(-r, r)), wait: rand(2, 6) };
+      }
+      const siege = match.teams && !match.holds && p.y < 5 && artillery.guns.find((g) => g.kind === 'siege' && g.cooldown <= 0 && g !== artillery.active);
+      if (siege && Math.hypot(p.x - siege.at[0], p.z - siege.at[2]) < 70 && Math.random() < 0.4 && !this.list.some((b) => b !== bot && b.goal && b.goal.gun === siege)) {
+        return { at: nav.near(siege.seat.x, siege.seat.y, siege.seat.z), gun: siege, wait: 10, shells: 1 };
       }
       const { hot: big } = FPS.MAPS[world.mapId];   // Riesenmap: feste Waffen sind hier das Wichtigste
       if (big && match.teams && !match.holds && Math.random() < 0.2) {
