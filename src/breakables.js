@@ -25,6 +25,7 @@
       this.pools.clear();
       this.falling = [];
       this.changed = false;
+      this.shut = new Set();   // Wegfelder (1 m, wie in nav.js) auf gebrochenem Eis: Bots gehen außen herum
     }
 
     /**
@@ -114,6 +115,10 @@
         const axis = new THREE.Vector3(away.z, 0, -away.x).normalize();
         this.falling.push({ item, axis, t: quiet ? 1 : 0, start: item.slots.map(([pool, i]) => pool.matrices[i].clone()) });
       } else {
+        if (item.kind === 'ice') {
+          const { half } = FPS.CONFIG.arena, size = Math.floor(half * 2);
+          for (const { min, max } of item.boxes) for (let z = min.z - 0.4; z < max.z + 0.9; z++) for (let x = min.x - 0.4; x < max.x + 0.9; x++) this.shut.add(Math.floor(z + half) * size + Math.floor(x + half));
+        }
         for (const [pool, i] of item.slots) {
           pool.mesh.setMatrixAt(i, new THREE.Matrix4().makeScale(0, 0, 0));
           pool.mesh.instanceMatrix.needsUpdate = true;

@@ -113,6 +113,7 @@
       if (!this.nav || this.nav.root !== world.root) {
         this.nav = new FPS.Nav(world, map.spawns, map.low);
         this.nav.root = world.root;
+        this.nav.shut = world.breakables.shut;
       }
       this.drivers.prepare();
       this.tactics.reset();

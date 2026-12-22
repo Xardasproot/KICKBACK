@@ -217,6 +217,7 @@
         const links = this.around(n);
         for (let e = 0; e < links.length; e += 2) {
           const m = links[e];
+          if (this.shut && this.shut.has(this.cell[m]) && this.y[m] > -1 && this.y[m] < 0) continue;   // gebrochenes Eis
           const c = cost[n] + links[e + 1] * (this.low !== undefined && this.y[m] > this.low ? 2.2 : 1);   // offenes Feld meiden
           if (mark[m] === run && cost[m] <= c) continue;
           mark[m] = run; cost[m] = c; from[m] = n;

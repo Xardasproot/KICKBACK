@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div id="loading" class="hidden" role="status"></div>
+  <div id="loading" role="status">LOADING KICKBACK</div>
   <canvas id="game"></canvas>
 
   <div id="hud" class="hidden">
@@ -297,7 +297,7 @@
   <div id="error" class="hidden"></div>
 
   <script type="module">
-    // Three.js kommt vom CDN, danach werden die Spielmodule der Reihe nach geladen.
+    // Three.js kommt vom CDN, danach die Spielmodule.
     // Klassische Skripte statt ES-Module, damit ein Doppelklick auf index.html genügt.
     const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
     const FILES = [
@@ -307,6 +307,7 @@
     if (new URLSearchParams(location.search).has('debug')) FILES.splice(1, 0, 'selftest');
 
     const showError = (message) => {
+      document.getElementById('loading').classList.add('hidden');
       const box = document.getElementById('error');
       box.textContent = message;
       box.classList.remove('hidden');
@@ -315,15 +316,16 @@
 
     try {
       window.THREE = await import(THREE_URL);
-      for (const name of FILES) {
-        await new Promise((resolve, reject) => {
-          const script = document.createElement('script');
-          script.src = `src/${name}.js`;
-          script.onload = resolve;
-          script.onerror = () => reject(new Error(`src/${name}.js is missing`));
-          document.body.appendChild(script);
-        });
-      }
+      // alle auf einmal holen, async = false führt sie trotzdem in dieser Reihenfolge aus
+      await Promise.all(FILES.map((name) => new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.async = false;
+        script.src = `src/${name}.js`;
+        script.onload = resolve;
+        script.onerror = () => reject(new Error(`src/${name}.js is missing`));
+        document.body.appendChild(script);
+      })));
+      document.getElementById('loading').classList.add('hidden');
     } catch (err) {
       showError('Startup failed (Three.js needs an internet connection): ' + err.message);
     }
