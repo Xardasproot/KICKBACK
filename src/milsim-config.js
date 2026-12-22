@@ -435,7 +435,7 @@
     cowgun: { speed: 38, gravity: 13, radius: 7, damage: 230, vehicle: 500, life: 10, launchSpeed: 30, launchLift: 19, shockwaveTime: 0.45, debris: 60 },
     firework: { speed: 34, gravity: 0.5, radius: 6, damage: 120, vehicle: 120, life: 2.2, trail: true, wobble: 7, sparks: true, launchSpeed: 22, launchLift: 15, shockwaveTime: 0.4, debris: 20 },
     // keep: rollt fast ohne Verlust, arm: ab wann trip gilt, seek: so schnell dreht es auf Gegner ein, sting: kein Knall
-    bowling: { speed: 24, gravity: 16, radius: 3.6, damage: 190, vehicle: 200, fuse: 9, keep: 0.998, trip: 1.7, arm: 0.2, launchSpeed: 26, launchLift: 15, shockwaveTime: 0.3, debris: 20 },
+    bowling: { speed: 24, gravity: 16, radius: 3.6, damage: 190, vehicle: 200, fuse: 9, keep: 0.998, trip: 1.7, arm: 0.01, launchSpeed: 26, launchLift: 15, shockwaveTime: 0.3, debris: 20 },
     hornet: { speed: 16, gravity: 0, radius: 1.5, damage: 34, vehicle: 4, life: 5, seek: 4, wobble: 1.6, sting: true, launchSpeed: 3, launchLift: 1.5, shockwaveTime: 0.2, debris: 0 },
     // Rufe des Modus MAYHEM
     piano: { speed: 0, gravity: 16, radius: 7, damage: 260, vehicle: 500, life: 12, launchSpeed: 24, launchLift: 16, shockwaveTime: 0.5, debris: 90 },
