@@ -399,7 +399,7 @@
   Object.assign(FPS.MAPS, {
     city: {
       name: 'DEAD CITY', sim: true, step: 'stone',
-      info: 'REALISTIC only: house-to-house fighting on 160 × 160 m. 24 buildings you can enter, stairs up to four floors, windows, rubble and burning streets.',
+      info: 'House-to-house fighting on 160 × 160 m. 24 buildings you can enter, stairs up to four floors, windows, rubble and burning streets.',
       half: 80, sky: 0x8f8a84, fog: [25, 150], sides: true, weather: 'ash',
       spawns: [[0, 74, 0], [0, -74, Math.PI], [38, 72, 0], [-38, -72, Math.PI], [-42, 72, 0], [42, -72, Math.PI]],
       zone: [0, 0, 0, 7],
@@ -409,7 +409,7 @@
     },
     beach: {
       name: 'BLACK BEACH', sim: true, old: true,
-      info: 'REALISTIC only: Red storms the beach from landing craft, Blue holds the bunkers and the village on the cliff. 180 × 180 m.',
+      info: 'Red storms the beach from landing craft, Blue holds the bunkers and the village on the cliff. 180 × 180 m.',
       half: 90, sky: 0x98a5ad, fog: [50, 220], sides: true, weather: 'storm', low: 1,
       spawns: [[0, 78, 0], [0, -84, Math.PI, 2], [30, 78, 0], [-40, -86, Math.PI, 2], [-30, 78, 0], [44, -84, Math.PI, 2], [60, 78, 0], [18, -82, Math.PI, 2]],
       zone: [0, -30, 2, 7],
@@ -419,7 +419,7 @@
     },
     whiteout: {
       name: 'WHITEOUT', sim: true, step: 'snow', old: true,
-      info: 'REALISTIC only: winter night at a frozen river. Flares light up the forest every now and then – L switches your night vision. 180 × 180 m.',
+      info: 'Winter night at a frozen river. Flares light up the forest every now and then, in between you need your night vision. 180 × 180 m.',
       half: 90, sky: 0x46566e, fog: [18, 120], sides: true, weather: 'snow', low: 1.2, night: 0.72, flood: 1.35,
       spawns: [[0, 84, 0, 1.6], [0, -84, Math.PI, 1.6], [34, 84, 0, 1.6], [-34, -84, Math.PI, 1.6], [-34, 84, 0, 1.6], [34, -84, Math.PI, 1.6]],
       zone: [7, 0, 0.4, 7],   // neben dem Wrack, nicht darin

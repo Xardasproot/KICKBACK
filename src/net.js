@@ -82,6 +82,7 @@
       this.onEvent = null;        // (id, msg) => {} für Match-Nachrichten (hit, died, start, end)
       this.onSend = null;         // (msg) => {} eigene Nachrichten, für die Bots
       this.onJoin = null;         // (id) => {} wenn ein neuer Mitspieler auftaucht
+      this.onDrop = null;         // (id, Punkte) => {} wenn einer geht
     }
 
     /** Match-Nachricht an alle (Gäste schicken sie an den Host, der verteilt sie weiter). */
@@ -234,6 +235,7 @@
     drop(id) {
       const remote = this.remotes.get(id);
       if (!remote) return;
+      if (this.onDrop) this.onDrop(id, remote.score);
       this.scene.remove(remote.group);
       remote.group.traverse((o) => {
         if (o.isSprite) { o.material.map.dispose(); o.material.dispose(); }   // Farben teilen sich alle Figuren (util.flat)

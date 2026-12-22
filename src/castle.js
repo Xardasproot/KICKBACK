@@ -114,7 +114,7 @@
 
   FPS.MAPS.castle = {
     name: 'IRON KEEP', sim: true, step: 'soil',
-    info: 'REALISTIC only: a besieged castle in the evening mist, 160 × 160 m. Fight for the gate or climb through the breach, hold the battlements, cross the bridges to the roof of the keep.',
+    info: 'Besieged castle in the evening mist, 160 × 160 m. Fight for the gate or climb through the breach, hold the battlements, cross the bridges to the roof of the keep.',
     half: HALF, sky: 0x9a8f8c, fog: [45, 190], sides: true,
     spawns: [[0, 74, 0], [0, -74, Math.PI], [-24, 72, 0], [24, -72, Math.PI], [34, 72, 0], [-34, -72, Math.PI], [-44, 68, 0], [44, -68, Math.PI]],
     zone: [0, 0, 0, 7], stand: [0, 0, UP],

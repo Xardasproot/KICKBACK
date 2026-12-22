@@ -12,7 +12,7 @@
       this.field.maxLength = MAX;
 
       window.addEventListener('keydown', (e) => {
-        if (e.code !== 'Enter' || !this.net.session || !this.playing() || document.activeElement === this.field) return;
+        if (e.code !== 'Enter' || !this.online || !this.playing() || document.activeElement === this.field) return;
         this.input.reset();       // sonst läuft die Figur beim Tippen weiter
         this.root.classList.add('typing');
         this.field.focus();
@@ -53,7 +53,7 @@
     }
 
     update() {
-      const online = !!(this.net.peer && this.net.session);
+      const online = !!(this.net.peer && this.net.session && !this.net.session.local);   // gegen Bots liest niemand mit
       if (online !== this.online) {
         this.online = online;
         this.root.classList.toggle('hidden', !online);

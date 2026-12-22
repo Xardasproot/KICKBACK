@@ -182,6 +182,8 @@
       const ready = this.hookCooldown <= 0;
       this.bar.style.width = `${(1 - this.hookCooldown / cfg.hook.cooldown) * 100}%`;
       this.label.classList.toggle('ready', ready);
+      const name = `${FPS.keys.name('KeyE')} HOOK`;
+      if (this.label.textContent !== name) this.label.textContent = name;
 
       this.kickTime = Math.min(1, this.kickTime + dt * 2.4);
       const t = this.kickTime;

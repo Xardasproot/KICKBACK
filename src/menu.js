@@ -22,7 +22,6 @@
     elim: 'Rounds without respawn', sab: 'Plant or defuse the charge', wave: 'Survive 8 waves', dead: '10 waves of zombies',
     drill: 'Try every weapon in peace', mad: 'All weapons, crazy events', race: 'New weapon every second kill'
   };
-  const modeLabel = (id) => (id === 'real' ? 'TEAM BATTLE' : FPS.MODES[id].name.replace('REALISTIC: ', ''));
   // Waffen der Kriegssimulation nach Art, damit nie alle auf einmal zu sehen sind
   const GUN_GROUPS = {
     RIFLES: ['ar15', 'ak', 'famas', 'scar', 'val', 'stg', 'garand'], SMGS: ['smg', 'p90', 'mp40', 'thompson', 'ppsh'],
@@ -76,7 +75,7 @@
   console.assert(loadSetting({ id: '__test', value: 7 }) === 7, 'loadSetting default');
 
   class Menu {
-    constructor({ net, sound, input, video, onSelect, onStart, onMap, onMatch, onFit, onBots }) {
+    constructor({ net, sound, input, video, onSelect, onStart, onMap, onMatch, onStop, onFit, onBots }) {
       this.net = net;
       net.onChange = () => this.info();
       this.root = document.getElementById('menu');
@@ -159,7 +158,7 @@
         button.type = 'button';
         button.setAttribute('role', 'radio');
         button.dataset.mode = id;
-        button.textContent = modeLabel(id);
+        button.textContent = mode.name;
         if (mode.real) button.append(make('small', '', MODE_TAGS[id]));
         button.addEventListener('click', () => this.setMode(id));
         modes.appendChild(button);
@@ -174,7 +173,7 @@
           this.net.rules = this.ruleBoxes.filter((b) => b.checked).map((b) => b.dataset.rule).join('');
           box.blur();
         });
-        label.append(box, text.replace('REALISTIC: ', '').replace(' (REALISTIC)', ''));
+        label.append(box, text);
         document.getElementById('rules').appendChild(label);
         return box;
       });
@@ -191,7 +190,10 @@
       this.botCount.addEventListener('input', this.setBots);
       for (const el of [this.botCount, this.botLevel]) el.addEventListener('change', () => { this.setBots(); el.blur(); });
       this.lobbyStart.addEventListener('click', () => onMatch(this.net.gameMode));
-      document.getElementById('lobby-free').addEventListener('click', () => this.screen('loadout'));
+      this.lobbyFree = document.getElementById('lobby-free');
+      this.lobbyFree.addEventListener('click', () => this.screen('loadout'));
+      this.lobbyStop = document.getElementById('lobby-stop');
+      this.lobbyStop.addEventListener('click', onStop);
       document.getElementById('lobby-leave').addEventListener('click', () => this.quit());
 
       this.startButton = document.getElementById('start');
@@ -323,10 +325,11 @@
         this.roles.append(choice(name, () => this.pickRole(id), info));
         this.roles.lastChild.dataset.role = id;
       }
-      this.warKeys = panel('keys', 'war-keys war-only');
+      this.keyList = panel('keys', 'key-list');
       const cards = this.root.querySelector('.cards');
       cards.before(this.gearTabs, this.gunGroups);
-      cards.after(this.simCards, this.sideCards, this.roles, this.warKeys);
+      cards.after(this.simCards, this.sideCards, this.roles);
+      this.parts.after(this.keyList);
 
       this.armed = true;
       this.gear = 'weapon';
@@ -337,7 +340,7 @@
       this.pickRole(Object.hasOwn(FPS.milsim.ROLES, role || '') ? role : 'rifleman');
     }
 
-    /** Reiter der Ausrüstung öffnen. Beim Movement-Shooter wirkt .off nicht, dort bleibt alles auf einer Seite. */
+    /** Reiter der Ausrüstung öffnen. Beim Movement-Shooter wirkt .off nicht, dort steht alles untereinander auf einer Seite. */
     showGear(id) {
       this.gear = id;
       this.drawGear();
@@ -366,22 +369,36 @@
         return button;
       }));
       for (const node of this.loadout.querySelectorAll('[data-panel]')) node.classList.toggle('off', !!node.dataset.panel && node.dataset.panel !== this.gear);
-      if (this.gear !== 'keys') return;
+      this.drawKeys();
+    }
+
+    /** Alle Tasten des gewählten Spiels, mit der eigenen Belegung. */
+    drawKeys() {
       const key = FPS.keys.name;
-      const both = [[key('KeyF'), 'Machine gun, artillery · hold: revive a mate'], [key('KeyE'), 'Get into or out of a vehicle'], ['3 / 4 / 5', 'Recon, barrage, air strike'], ['1 / 2 / WHEEL', 'Switch weapon'], [key('KeyM'), 'Big map'], [key('KeyN'), 'Scoreboard'], ['TAB / ESC', 'This menu']];
+      const war = isWar(this.net.gameMode);
+      const both = [[key('KeyF'), 'Machine gun, artillery · hold: revive a mate'], [key('KeyE'), 'Get into or out of a vehicle'], ['3 / 4 / 5', 'Recon, barrage, air strike'], ['1 / 2 / WHEEL', 'Switch weapon'], [key('KeyM'), 'Big map'], [key('KeyN'), 'Hold: scoreboard'], ['ENTER', 'Chat (with friends)'], ['TAB / ESC', 'This menu']];
+      const wasd = [['KeyW', 'KeyA', 'KeyS', 'KeyD'].map(key).join(' '), 'Move'];
+      const { KILLS } = FPS.Missile;
       const climb = [`HOLD ${key('Space')}`, 'Climb a ledge (with W)'];
-      const keys = this.sim ? [
-        [key('ShiftLeft'), 'Sprint · while aiming: hold breath'], [key('KeyC'), 'Crouch'], [key('KeyZ'), 'Prone'], climb, [`${key('KeyQ')} / ${key('KeyE')}`, 'Lean left / right'],
+      const keys = !war ? [
+        wasd, [key('ShiftLeft'), 'Sprint'], [key('Space'), 'Jump · in the air: double jump · along a wall: wallrun'], [key('KeyC'), 'Crouch · while running: slide · in the air: slam'],
+        [key('KeyQ'), 'Dash'], [key('KeyE'), 'Grappling hook · pulls you to walls or enemies to you'], [key('KeyV'), 'Kick · in the air: push off a wall'], ['LMB / RMB', 'Shoot (Supernova, Ragnarök, Moonfall: hold) / aim'],
+        [key('KeyR'), 'Reload'], ['1 / 2 / WHEEL', 'Switch to the Deagle and back'], [key('KeyH'), 'Bounce grenade · throws everyone around, you too'], [key('KeyF'), 'Use a heavy MG'],
+        [key('KeyX'), `Missile · ${KILLS} streak points (a kill gives 2)`], [key('KeyB'), `Place a heavy MG · ${FPS.CONFIG.turret.kills} points`], [key('KeyG'), `Gunship · ${FPS.CONFIG.gunship.kills} points`],
+        [key('KeyM'), 'Big map'], [key('KeyN'), 'Hold: scoreboard'], [key('KeyT'), 'Honk'], ['ENTER', 'Chat (with friends)'], ['TAB / ESC', 'This menu']
+      ] : this.sim ? [
+        wasd, [key('ShiftLeft'), 'Sprint · while aiming: hold breath'], [key('KeyC'), 'Crouch'], [key('KeyZ'), 'Prone'], climb, [`${key('KeyQ')} / ${key('KeyE')}`, 'Lean left / right'],
         [key('KeyR'), 'Reload · hold: check the magazine'], [key('KeyB'), 'Fire mode'], [key('KeyH'), 'Hold: bandage a wound'], [key('KeyT'), 'Report contact'],
         [key('KeyG'), 'Grenade'], [key('KeyX'), 'Smoke'], ['6', 'Claymore'], ['7', 'Drone'], [key('KeyL'), 'Night vision (at night)'], [key('KeyO'), 'Squad orders'], ...both
       ] : [
-        [key('ShiftLeft'), 'Sprint'], [key('KeyC'), 'Crouch'], [key('KeyZ'), 'Prone'], climb, [key('KeyQ'), 'Spot an enemy'], [key('KeyR'), 'Reload'], [key('KeyG'), 'Grenade'], [key('KeyX'), 'Smoke'], ...both
+        wasd, [key('ShiftLeft'), 'Sprint'], [key('KeyC'), 'Crouch'], [key('KeyZ'), 'Prone'], climb, [key('KeyQ'), 'Spot an enemy'], [key('KeyR'), 'Reload'], [key('KeyG'), 'Grenade'], [key('KeyX'), 'Smoke'], ...both
       ];
-      this.warKeys.replaceChildren(...keys.map(([name, text]) => {
+      this.keyList.replaceChildren(make('h3', 'move-only', 'CONTROLS'), ...keys.map(([name, text]) => {
         const row = make('div');
         row.append(make('b', '', name), make('span', '', text));
         return row;
       }));
+      document.getElementById('help').textContent = keys.map(([name, text]) => `${name} ${text.split(/ [·(]/)[0]}`).join(' · ');   // Zeile unten im Spiel
     }
 
     showGroup(group) {
@@ -544,14 +561,15 @@
       this.root.classList.toggle('local', mode === 'bots');
       this.switchButton.textContent = `⇄ Switch to ${war ? 'MOVEMENT SHOOTER' : 'WAR SIMULATION'}`;
       this.switchButton.classList.toggle('hidden', mode === 'join' || !!this.running);
-      this.lobbyMapInfo.textContent = FPS.MAPS[this.map].info.replace('REALISTIC only: ', '');
+      this.lobbyMapInfo.textContent = FPS.MAPS[this.map].info;
       if (!mode) return void this.mapButtons.forEach((b) => { b.disabled = false; b.classList.remove('hidden'); });
       const error = this.net.lastError ? ` · ${this.net.lastError}` : '';
       const map = FPS.MAPS[this.map].name;
       this.sessionInfo.textContent = war
-        ? `${modeLabel(this.net.gameMode)} · ${map}${room ? ` · ROOM ${room}` : ''} – check your gear, then deploy.${error}`
+        ? `${FPS.MODES[this.net.gameMode].name} · ${map}${room ? ` · ROOM ${room}` : ''} – check your gear, then deploy.${error}`
         : mode === 'solo'
-        ? `${name} · SOLO · ${map} – pick your weapon.`
+        ? `PRACTICE · ${map} – pick your weapon.`
+        : !this.armed ? `GUN GAME · ${map} – the mode gives you the weapons: every second kill the next one.`
         : mode === 'bots' ? `${name} · VS ${this.net.count - 1} BOTS · ${map} – pick your weapon.`
         : `${name} · ROOM ${room}${mode === 'host' ? ' (Host – share the code)' : ''} · ${map} · ${this.net.count} ${this.net.count === 1 ? 'player' : 'players'}${error}`;
       if (mode === 'solo') return void this.mapButtons.forEach((b) => { b.disabled = false; });
@@ -560,8 +578,14 @@
       const host = mode === 'host' || local;
       this.botField.classList.toggle('hidden', !local);
       this.botCount.disabled = this.botLevel.disabled = !!this.running;
-      document.getElementById('lobby-free').classList.toggle('hidden', local);
-      this.lobbyInfo.textContent = (war ? 'WAR SIMULATION · ' : 'MOVEMENT SHOOTER · ') + (local ? `SOLO VS BOTS · ${map}` : `ROOM ${room}${host ? ' – share the code' : ''} · ${map}${error}`);
+      const { running } = this;
+      this.lobbyStart.textContent = running ? 'RESTART MATCH' : 'START MATCH';
+      this.lobbyStart.classList.toggle('alt', !!running);
+      this.lobbyFree.textContent = running ? 'BACK TO THE MATCH' : 'FREE ROAM';
+      this.lobbyFree.classList.toggle('alt', !running);
+      this.lobbyFree.classList.toggle('hidden', !running && (local || war));
+      this.lobbyStop.classList.toggle('hidden', !running || !host);
+      this.lobbyInfo.textContent = (war ? 'WAR SIMULATION · ' : 'MOVEMENT SHOOTER · ') + (local ? `VS BOTS · ${map}` : `ROOM ${room}${host ? ' – share the code' : ''} · ${map}${error}`);
       this.lobbyPlayers.replaceChildren(...[`${name} (you)`, ...[...this.net.remotes.values()].map((r) => r.name)].map((text) => {
         const li = document.createElement('li');
         li.textContent = text;
@@ -580,24 +604,23 @@
       }
       for (const box of this.ruleBoxes) {
         box.checked = this.net.rules.includes(box.dataset.rule);
-        box.disabled = !host;
-        if ('nf'.includes(box.dataset.rule)) box.parentElement.classList.toggle('hidden', !FPS.MODES[this.net.gameMode].sim);
+        box.disabled = !host || !!running;   // gelten erst ab dem nächsten Start
+        box.parentElement.classList.toggle('hidden', !FPS.ruleFits(box.dataset.rule, this.net.gameMode));
       }
-      this.modeInfo.textContent = FPS.MODES[this.net.gameMode].info + (host ? '' : ' · Waiting for the host to start …');
+      this.modeInfo.textContent = FPS.MODES[this.net.gameMode].info + (running ? (host ? ' · Match is running: end it to change mode, map or rules.' : '') : host ? '' : ' · Waiting for the host to start …');
       this.lobbyStart.classList.toggle('hidden', !host);
     }
 
     /** Match läuft (oder nicht mehr): verbotene Waffen sperren (allowed), aus der Lobby direkt zur Waffenwahl. */
     setMatch(running, allowed = () => true) {
       this.running = running;
+      this.armed = !running || !['race', 'gg'].includes(this.net.gameMode);   // ARMS RACE und GUN GAME geben die Waffe vor
+      this.root.classList.toggle('unarmed', !this.armed);
       this.info();
       for (const card of this.cards) card.disabled = !allowed(card.dataset.weapon);
       if (this.selected && !allowed(this.selected)) this.deselect();
-      if (running && isWar(this.net.gameMode)) {
-        this.armed = this.net.gameMode !== 'race';   // ARMS RACE gibt die Waffe vor
-        if (!this.selected) this.select('ar15');
-        this.showGear(this.armed ? 'weapon' : 'role');
-      }
+      if (running && !this.selected) this.select('ar15');
+      if (running) this.showGear(this.armed ? 'weapon' : 'role');
       if (running && !this.lobby.classList.contains('hidden')) this.screen('loadout');
     }
 
@@ -618,9 +641,14 @@
       if (which === 'home') document.getElementById('career').textContent = FPS.career.summary();
       this.lobby.classList.toggle('hidden', which !== 'lobby');
       this.loadout.classList.toggle('hidden', which !== 'loadout');
+      if (which === 'loadout') {
+        if (!this.selected) this.select('ar15');
+        this.drawKeys();   // Tasten können sich seit dem letzten Mal geändert haben
+      }
       this.settings.classList.toggle('hidden', which !== 'settings');
       this.homeHint.textContent = '';
       this.hint.textContent = '';
+      this.root.scrollTop = 0;
     }
 
     /** Baut die Einstellungs-Seite aus SETTINGS und wendet die gespeicherten Werte sofort an. */

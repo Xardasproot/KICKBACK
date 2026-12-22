@@ -51,7 +51,7 @@
       const ready = count >= needed;
       this.streakBox.classList.toggle('ready', ready);
       this.streakBar.style.width = `${Math.min(1, count / needed) * 100}%`;
-      this.streakText.textContent = text;
+      this.streakText.textContent = text.replace(/ {2,}/g, '\t');   // Spalten: die Schrift ist nicht dicktengleich
     }
 
     reset() {
@@ -197,7 +197,7 @@
       const empty = weapon.ammo === 0 && progress === 0 && !(orbital && status);
       this.reload.classList.toggle('hidden', progress === 0 && !empty);
       const loading = { rail: 'LOADING ENERGY CORES', nova: 'LOADING SINGULARITY CELL', ragnarok: 'SWAPPING TARGET MODULE', moon: 'GROWING A NEW MOON' }[weapon.cfg.id] || 'RELOADING';
-      this.reload.firstElementChild.textContent = empty ? 'EMPTY – PRESS R' : loading;
+      this.reload.firstElementChild.textContent = empty ? `EMPTY – PRESS ${FPS.keys.name('KeyR')}` : loading;
       this.reloadBar.style.width = `${progress * 100}%`;
     }
   }

@@ -6,15 +6,15 @@ Online: **https://xardasproot.github.io/KICKBACK/**
 
 Locally: double-click `index.html`. No build, no install. Three.js (CDN) needs an internet connection.
 
-## Solo vs bots
+## Play vs bots
 
 The start screen asks which game you want: **MOVEMENT SHOOTER** or **WAR SIMULATION** (all realistic modes, Conquest, Breakthrough and their maps). Each has its own menu with only its own modes and maps; the host can switch games in the lobby. In the war simulation the gear screen has tabs: weapon (by type), sidearm, attachments, role, controls.
 
-**SOLO VS BOTS** on the start screen plays every game mode against 1–25 bots (easy, normal, hard) without a connection. The lobby picks map, mode, rules, number and difficulty. The game pauses while the menu is open. Bots walk, climb, take jump pads, fetch medipacks, use the fixed MGs and the artillery, throw grenades, advance under smoke, revive fallen mates, and in Conquest and Breakthrough they capture flags, drive tanks and jeeps and fly helicopters. A bot is a fake guest: it sends the same packets as a real player (`src/bots.js`), and finds its way on a grid built from the map's collision boxes (`src/nav.js`), so it works on every map.
+**PLAY VS BOTS** on the start screen plays every game mode against 1–25 bots (easy, normal, hard) without a connection. The lobby picks map, mode, rules, number and difficulty. The game pauses while the menu is open. Bots walk, climb, take jump pads, fetch medipacks, use the fixed MGs and the artillery, throw grenades, advance under smoke, revive fallen mates, and in Conquest and Breakthrough they capture flags, drive tanks and jeeps and fly helicopters. A bot is a fake guest: it sends the same packets as a real player (`src/bots.js`), and finds its way on a grid built from the map's collision boxes (`src/nav.js`), so it works on every map.
 
 ## Multiplayer
 
-One player clicks **CREATE ROOM** and shares the 5-character code, the others enter it and click **JOIN**. Everyone lands in the **lobby**: player list, chat, map and game mode (the host picks) and **START MATCH** (host only). **FREE ROAM** just runs around without a match. Browsers connect directly (WebRTC via PeerJS); the host relays everything.
+One player clicks **CREATE ROOM** and shares the 5-character code, the others enter it and click **JOIN**. Everyone lands in the **lobby**: player list, chat, map and game mode (the host picks) and **START MATCH** (host only). While a match runs, the host can restart or end it there. **FREE ROAM** just runs around without a match. Browsers connect directly (WebRTC via PeerJS); the host relays everything.
 
 Game modes (100 HP; all weapons allowed – Supernova and Ragnarök blasts kill everyone in range):
 - **Deathmatch** – free for all, first to 25 kills wins.
@@ -51,11 +51,11 @@ Values: `conquest`, `support`, `vehicles` and `projectiles` in `src/config.js`.
 
 ## Realistic: war simulation
 
-All modes called **REALISTIC** share their own rules, weapons and bots. Nothing of it touches the other modes: everything hangs on the flag `sim` of the mode, and `FPS.gun(id)` returns the simulation values from `src/milsim-config.js` only while such a mode runs.
+All war modes except Conquest and Breakthrough share their own rules, weapons and bots. Nothing of it touches the other modes: everything hangs on the flag `sim` of the mode, and `FPS.gun(id)` returns the simulation values from `src/milsim-config.js` only while such a mode runs.
 
 - **Bullets** fly, slow down, drop and go through wood, plaster, brick and sheet metal. Helmet, plate, belly, arms and legs count separately; wounds bleed.
 - **No crosshair, no hit markers, no ammo counter, no automatic reload.** Magazines are counted one by one.
-- **Modes**: REALISTIC, MAYHEM (every weapon plus a war event every half minute), ARMS RACE (free for all through 13 weapons), ONE LIFE, SABOTAGE, CONVOY; solo only: LAST STAND, NIGHT OF THE DEAD, FIRING RANGE.
+- **Modes**: TEAM BATTLE, MAYHEM (every weapon plus a war event every half minute), ARMS RACE (free for all through 13 weapons), ONE LIFE, SABOTAGE, CONVOY; solo only: LAST STAND, NIGHT OF THE DEAD, FIRING RANGE.
 - **Maps** only for these modes: DEAD CITY, BLACK BEACH, WHITEOUT, GREEN HELL, BLACK GOLD (oil rig), LAST STOP (subway), LAST EXPRESS (two moving trains), IRON KEEP (castle), FIRING RANGE.
 
 | Key | Action in the simulation |
@@ -220,7 +220,7 @@ Field of view, speed lines and speedometer react to speed. All values are in `sr
 
 ## Maps
 
-Pick the map on the start screen before choosing Solo, Create room or Join (in a room the host's map is used, guests spawn on the opposite side).
+Pick the map in the lobby, for a practice run on the start screen (in a room the host's map is used, guests spawn on the opposite side).
 
 **OUTPOST** – a point-symmetric low-poly desert outpost: roofed spawn shelters, four huts, roofed arcades on both flanks, a terraced hill in the middle with a tunnel through it, a few cover walls in the midfield, and a network of underground mine shafts: a back shaft behind each spawn, shafts along both flanks, a wide shaft under the hill and one through the middle, with 12 stair ramps up to the spawns, flanks and midfield. A few crates and a low wall give cover underground. No dummies or target boards: OUTPOST is for PvP. Every roof, the tunnel and the mines block the gunship.
 

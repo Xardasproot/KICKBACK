@@ -178,7 +178,7 @@
   /** Alle Killstreaks untereinander; läuft jeden Frame, weil sich der Wallhack-Stand auch beim Tod ändert. */
   function showStreak() {
     if (match.real) return hud.setStreak(0, 1, tactics.text);
-    const wallhack = !match.mode ? 'MULTIPLAYER'
+    const wallhack = !match.mode ? 'IN MATCHES'
       : match.xray > 0 ? `ON ${Math.ceil(match.xray)}s` : `${match.streak % 3} / 3`;
     const rocket = missileUsed ? 'USED' : missileReady() ? `READY – ${FPS.keys.name('KeyX')}` : `${streak} / ${FPS.Missile.KILLS}`;
     const mg = mgUsed ? 'USED' : mgReady() ? `READY – ${FPS.keys.name('KeyB')}` : `${streak} / ${FPS.CONFIG.turret.kills}`;
@@ -196,8 +196,8 @@
   /** Gunship oder Rakete rufen und, solange sie fliegen, statt des Spielers steuern. Liefert true, wenn eins fliegt. */
   function gunshipFrame(dt, realDt) {
     showStreak();
-    if (match.unarmed) return false;
-    if (match.real) return false;   // ernste Modi: G und X gehören den Granaten
+    if (match.unarmed || match.real) return false;   // ernste Modi: G und X gehören den Granaten
+    if (match.dead > 0 && !gunship.active && !missile.active) return false;
     if (input.pressed.has('KeyG') && !missile.active) {
       if (gunship.active) {
         gunship.exit();
@@ -820,6 +820,11 @@
       net.event({ e: 'start', g: mode, t: red });
       match.start(mode, red);
     },
+    onStop: () => {   // Host bricht das Match ab: Gäste sehen kurz den Endstand, dann die Lobby
+      net.event({ e: 'end', w: 'NOBODY' });
+      match.stop();
+      match.onEnd();
+    },
     onSelect: (id) => {
       sound.unlock();
       weapons.select(primary = id);
@@ -1211,6 +1216,7 @@
       camera.lookAt(0, 1.5, -3);
       const gun = weapons.current ? weapons.current.cfg.id : 'shotgun';
       if (gun !== mirrorGun) mirror.setGun(mirrorGun = gun);
+      mirror.setField(!!FPS.MODES[net.gameMode].real);   // Kriegssimulation: Uniform statt Hut, wie im Match
       mirror.root.rotation.y = Math.sin(elapsed * 0.6) * 0.7;
       mirror.animate(dt, { pitch: -0.15 });
       camera.fov = 70;

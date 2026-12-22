@@ -108,7 +108,7 @@
 
   FPS.MAPS.metro = {
     name: 'LAST STOP', sim: true, step: 'stone',
-    info: 'REALISTIC only: a sealed subway station on emergency power. Trains you can fight through, a gallery across the tracks, dark service rooms. No sky – no long shots.',
+    info: 'Sealed subway station on emergency power. Trains you can fight through, a gallery across the tracks, dark service rooms. No sky – no long shots.',
     half: HALF, sky: 0x121517, fog: [14, 90], sides: true, night: 0.14, deck: 1.5, roof: 3,
     spawns: [[0, 55, 0, P], [0, -55, Math.PI, P], [-5, 55, 0, P], [5, -55, Math.PI, P], [4, 55, 0, P], [-4, -55, Math.PI, P], [-13, 56, 0, P], [13, -56, Math.PI, P]],
     zone: [0, 0, P, 6],

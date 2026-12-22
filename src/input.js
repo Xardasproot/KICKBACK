@@ -2,9 +2,9 @@
 (() => {
   // Aktionen heißen im ganzen Spiel wie ihre Standardtaste. Umbelegen übersetzt nur gedrückte Taste → Aktion.
   const BINDS = {
-    KeyW: 'Forward', KeyS: 'Backward', KeyA: 'Left', KeyD: 'Right', Space: 'Jump', ShiftLeft: 'Sprint', KeyC: 'Crouch / Slide / Slam', KeyZ: 'Prone (War simulation)',
-    KeyQ: 'Dash · Spot enemy (Realistic)', KeyE: 'Grappling hook · Enter vehicle', KeyF: 'Use MG / artillery · Revive (Realistic)', KeyV: 'Kick', KeyR: 'Reload', KeyG: 'Gunship · Grenade (Realistic)',
-    KeyH: 'Grenade', KeyX: 'Missile · Smoke grenade (Realistic)', KeyB: 'Heavy MG', KeyT: 'Honk', KeyM: 'Big map', KeyN: 'Scoreboard (hold)'
+    KeyW: 'Forward', KeyS: 'Backward', KeyA: 'Left', KeyD: 'Right', Space: 'Jump', ShiftLeft: 'Sprint', KeyC: 'Crouch · Slide · Slam', KeyZ: 'War: prone',
+    KeyQ: 'Dash · War: lean left, spot', KeyE: 'Hook · War: lean right, vehicle', KeyF: 'Use MG · War: revive, artillery', KeyV: 'Kick · War: knife', KeyR: 'Reload', KeyG: 'Gunship · War: grenade',
+    KeyH: 'Bounce grenade · War: bandage', KeyX: 'Missile · War: smoke', KeyB: 'Heavy MG · War: fire mode', KeyT: 'Honk · War: report contact', KeyL: 'War: night vision', KeyO: 'War: squad orders', KeyM: 'Big map', KeyN: 'Scoreboard (hold)'
   };
   const held = {};      // Aktion → gedrückte Taste, nur Abweichungen vom Standard
   let actions = {};     // gedrückte Taste → Aktion

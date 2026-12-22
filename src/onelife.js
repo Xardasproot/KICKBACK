@@ -18,6 +18,8 @@
     }
 
     get active() { return this.ctx.match.byRounds; }
+    /** Rundensiege bis zum Matchsieg. */
+    get goal() { return Math.ceil(CFG.wins * (this.ctx.match.rules.includes('h') ? 0.5 : 1)); }
     get charge() { return this.ctx.match.charge; }   // Munitionslager im Modus SABOTAGE
 
     start() { Object.assign(this, { wins: [0, 0], round: 1, time: CFG.time, pause: 0, gap: 0, watching: null }); this.charge.begin(); }
@@ -49,7 +51,7 @@
       if (winner < 2) wins[winner]++;
       net.event({ e: 'round', n: winner, a: [...wins, this.round] });
       this.finish(winner, wins);
-      if (winner < 2 && wins[winner] >= CFG.wins) match.finish(`${NAMES[winner]} TEAM`);
+      if (winner < 2 && wins[winner] >= this.goal) match.finish(`${NAMES[winner]} TEAM`);
       else sound.streakReady();
     }
 
@@ -66,7 +68,7 @@
       this.charge.over(winner);
       this.pause = CFG.pause;
       match.announce(winner === 2 ? 'ROUND DRAW' : `${NAMES[winner]} WINS THE ROUND`);
-      match.log(`RED ${wins[0]} : ${wins[1]} BLUE · FIRST TO ${CFG.wins}`, true);
+      match.log(`RED ${wins[0]} : ${wins[1]} BLUE · FIRST TO ${this.goal}`, true);
     }
 
     next() {

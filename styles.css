@@ -176,7 +176,6 @@ h1 span { color: #ff7a3d; }
 #career::first-line { color: #ffd32a; font-weight: 700; }
 #career:empty { display: none; }
 #menu-hint { min-height: 20px; margin-top: 12px; color: #ffd32a; font-size: 14px; }
-.keys { margin-top: 6px; font-size: 12px; opacity: .7; }
 .options { display: grid; grid-template-columns: auto 260px 64px; gap: 16px 18px; align-items: center; width: max-content; max-width: 100%; margin: 10px auto 14px; padding: 22px 26px; text-align: left; font-size: 13px; letter-spacing: 2px; background: rgba(20, 30, 48, .88); border: 3px solid #33445f; }
 .options label { display: contents; cursor: pointer; }
 .options input[type="range"] { width: 100%; accent-color: #ff7a3d; cursor: pointer; }
@@ -288,7 +287,7 @@ h1 span { color: #ff7a3d; }
 #streak { margin-top: 10px; font-size: 11px; letter-spacing: 3px; opacity: .85; }
 #streak .bar { width: 130px; height: 5px; margin: 4px 0; background: rgba(0, 0, 0, .5); }
 #streak b { display: block; height: 100%; width: 0; background: #9aa7b8; }
-#streak em { font-style: normal; font-size: 12px; white-space: pre; line-height: 1.5; }
+#streak em { font-style: normal; font-size: 12px; white-space: pre; tab-size: 9.6em; line-height: 1.5; }
 #streak.ready { opacity: 1; color: #ffd32a; animation: streakBlink .5s infinite alternate; }
 #streak.ready b { background: #ffd32a; }
 @keyframes streakBlink { from { opacity: 1; } to { opacity: .45; } }
@@ -497,7 +496,7 @@ h1 span { color: #ff7a3d; }
 #menu.local :is(.host-note, .player-field) { display: none; }
 #menu.war :is(#modes, #lobby-maps) { gap: 7px; }
 #menu.war :is(#modes, #lobby-maps) button { padding: 7px 6px; letter-spacing: 1px; }
-#menu.local:not(.hidden) ~ #chat, #menu.war:not(.hidden):has(#loadout:not(.hidden)) ~ #chat { display: none; }
+#menu.war:not(.hidden):has(#loadout:not(.hidden)) ~ #chat { display: none; }
 
 /* Ausrüstung der Kriegssimulation: Reiter statt einer langen Seite */
 #menu.war #loadout { width: min(1000px, 100%); margin-top: 0; }   /* oben fest: Reiter springen beim Wechseln nicht */
@@ -508,9 +507,14 @@ h1 span { color: #ff7a3d; }
 .gun-groups { gap: 6px; margin-bottom: 12px; }
 #menu.war .gun-groups button { flex: 0 1 auto; padding: 6px 12px; font-size: 13px; letter-spacing: 1px; }
 #menu.war .card:disabled { display: none; }   /* in diesem Modus nicht erlaubt */
-.war-keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 8px 20px; padding: 18px 20px; text-align: left; font-size: 14px; background: rgba(20, 30, 48, .88); border: 3px solid #33445f; }
-.war-keys div { display: flex; gap: 12px; align-items: center; }
-.war-keys b { flex: 0 0 104px; padding: 4px 6px; text-align: center; font-size: 13px; color: #14180c; background: #a9b67a; }
+.key-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 8px 20px; padding: 18px 20px; text-align: left; font-size: 14px; background: rgba(20, 30, 48, .88); border: 3px solid #33445f; }
+.key-list div { display: flex; gap: 12px; align-items: center; }
+.key-list b { flex: 0 0 104px; padding: 4px 6px; text-align: center; font-size: 13px; color: #14180c; background: #a9b67a; }
+#home .field small { font-size: 13px; letter-spacing: 0; line-height: 1.4; }
+.key-list h3 { grid-column: 1 / -1; font-size: 15px; letter-spacing: 3px; }
+#menu:not(.war) .key-list { margin: 16px 0; }
+#menu:not(.war) .key-list b { background: #ffb38a; }
+#menu.unarmed:not(.war) :is([data-panel="weapon"], [data-panel="parts"]) { display: none; }   /* GUN GAME gibt die Waffen vor */
 
 /* ---------- Kriegssimulation (nur Modus REALISTIC, #hud.sim) ---------- */
 .sim #death { flex-direction: column; }

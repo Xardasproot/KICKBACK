@@ -199,7 +199,7 @@
   FPS.Express = Express;
   FPS.MAPS.train = {
     name: 'LAST EXPRESS', sim: true, step: 'metal', not: ['convoy', 'wave', 'dead', 'sab'],
-    info: 'REALISTIC only: two armored trains side by side at full speed. Fight through boxcars, cross on planks, climb the roofs – and duck when the horn sounds. Whoever falls off stays behind.',
+    info: 'Two armored trains side by side at full speed. Fight through boxcars, cross on planks, climb the roofs – and duck when the horn sounds. Whoever falls off stays behind.',
     half: HALF, sky: 0xd9a878, fog: [45, 190], sides: true, deck: FLOOR + 0.4, roof: FLOOR + 1.4, moving: true, lane: 11, sea: 0.8,
     spawns: [[X, 57, 0, FLOOR], [-X, -57, Math.PI, FLOOR], [X, 52.5, 0, FLOOR], [-X, -52.5, Math.PI, FLOOR], [X, 49, 0, FLOOR], [-X, -49, Math.PI, FLOOR], [X, 41, 0, FLOOR], [-X, -41, Math.PI, FLOOR]],
     zone: [X, 0, FLOOR, 6],

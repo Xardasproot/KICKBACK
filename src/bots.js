@@ -728,8 +728,8 @@
         if (v) return this.drivers.board(bot, v, 1);
       }
 
-      // Vom MG gerissen oder MG weg
-      if (bot.turret && (bot.turret.user !== bot.id || Math.hypot(p.knock.x, p.knock.z) > FPS.CONFIG.turret.throwOff)) { this.leaveTurret(bot); bot.goal = null; }
+      // Vom MG gerissen, MG weg oder neuer Befehl (Squad, Sabotage, Funkspruch löschen den Auftrag)
+      if (bot.turret && (!bot.goal || bot.turret.user !== bot.id || Math.hypot(p.knock.x, p.knock.z) > FPS.CONFIG.turret.throwOff)) { this.leaveTurret(bot); bot.goal = null; }
       if (bot.turret) {
         const [x, y, z] = bot.turret.at;
         p.position.set(x + Math.sin(p.yaw) * 0.95, y, z + Math.cos(p.yaw) * 0.95);
