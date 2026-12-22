@@ -287,9 +287,11 @@
       if (damage < 900 && bot.ride && this.ctx.vehicles.armored(bot.id)) return;
       if (match.undead.is(bot.id)) match.undead.hurt(bot, damage, zone, cause);
       else if (match.sim) {
+        const before = bot.hp;
         bot.body.hp = bot.hp;
         bot.body.hit(zone || cause === 'kick' || cause === 'fall' ? damage : damage * match.harm(bot.id), zone, cause, from);
         bot.hp = bot.body.hp;
+        if (match.range.active) match.range.note(bot, before, zone, cause);
         const shooter = from === this.ctx.net.peer.id ? this.ctx.player.position : this.byId(from)?.player.position;
         if (shooter) this.tactics.suppress(bot, 0.4, shooter);
       } else bot.hp -= damage * match.harm(bot.id);
@@ -901,7 +903,8 @@
       this.turnOf = ((this.turnOf || 0) + 1) % Math.max(1, this.list.length);
       this.list.forEach((_, i) => {
         const bot = this.list[(i + this.turnOf) % this.list.length];
-        if (running) {
+        if (running && match.range.active) match.range.stand(bot, this.list.indexOf(bot), dt);
+        else if (running) {
           if (bot.dead > 0) {
             if ((bot.dead -= dt) <= 0) this.spawn(bot);
           } else {

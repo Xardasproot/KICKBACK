@@ -760,6 +760,7 @@
     }
   });
   const charge = match.charge = new FPS.Sabotage({ scene, world, net, match, player, bots: () => bots, artillery, sound, camera });
+  match.range = new FPS.Range({ net, match, player, bots: () => bots, weapons, get soldier() { return soldier; }, sound, give: (id) => { weapons.select(primary = id); hud.setWeapon(weapons.current.cfg); } });
   match.convoy = new FPS.Convoy({ scene, world, net, match, player, bots: () => bots, sound, camera });
   const rounds = match.rounds = new FPS.OneLife({ net, match, player, bots: () => bots, sound, projectiles });
   const squad = match.squad = bots.ctx.squad = new FPS.Squad({ net, match, player, bots: () => bots, sound, aimPoint });
@@ -1048,6 +1049,7 @@
       match.convoy.update(dt);
       match.hazards.update(dt);
       match.crows.update(dt);
+      match.range.update(dt);
       fire.update(dt);
       mayhem.update(dt);
       tactics.update(dt);
@@ -1099,6 +1101,7 @@
       vehicles.control(input);
       if (vehicles.list.length) vehicles.pushOut(player);
       if (match.fun) mayhem.control(dt, input);
+      match.range.control(input);
       if (match.sim) soldier.control(dt, input);
       equipment.control(input);
       squad.control(input);

@@ -101,10 +101,10 @@
         button.textContent = mode.name;
         button.addEventListener('click', () => {
           this.net.gameMode = id;
-          const war = FPS.MAPS[this.map].sim;
+          const war = FPS.MAPS[this.map].sim && !FPS.MAPS[this.map].only && id !== 'drill';   // der Schießplatz gehört nur zu seinem Modus
           if (!this.running && !(war && mode.sim)) {
             if (mode.map) this.pickMap(mode.map, false);   // dafür ist die Map gebaut, andere bleiben wählbar
-            else if (war) this.pickMap(this.homeMap, false);
+            else if (FPS.MAPS[this.map].sim) this.pickMap(this.homeMap, false);
           }
           this.info();
         });
@@ -432,7 +432,7 @@
       }
       for (const b of this.mapButtons) {
         b.disabled = !host || this.running;   // laufendes Match: Map bleibt
-        b.classList.toggle('hidden', !!FPS.MAPS[b.dataset.map].sim && !FPS.MODES[this.net.gameMode].sim);
+        b.classList.toggle('hidden', (!!FPS.MAPS[b.dataset.map].sim && !FPS.MODES[this.net.gameMode].sim) || (this.net.gameMode === 'drill' ? b.dataset.map !== 'range' : !!FPS.MAPS[b.dataset.map].only));
       }
       for (const box of this.ruleBoxes) {
         box.checked = this.net.rules.includes(box.dataset.rule);

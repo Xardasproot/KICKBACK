@@ -60,7 +60,7 @@
     let i = 0;
     for (const mode of Object.keys(FPS.MODES)) list.push(await match(mode, FPS.MODES[mode].map || maps[i++ % maps.length], { seconds }));
     for (; i < maps.length; i++) list.push(await match('dm', maps[i], { seconds }));
-    for (const id of Object.keys(FPS.MAPS)) if (FPS.MAPS[id].sim) list.push(await match('real', id, { seconds }));
+    for (const id of Object.keys(FPS.MAPS)) if (FPS.MAPS[id].sim && !FPS.MAPS[id].only) list.push(await match('real', id, { seconds }));
     return list;
   }
 

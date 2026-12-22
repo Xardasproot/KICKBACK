@@ -42,7 +42,7 @@
     }
 
     name(id) { return id === this.ctx.net.peer.id ? 'YOU' : this.ctx.match.nameOf(id).toUpperCase(); }
-    get active() { const { match } = this.ctx; return !!match.sim && !!match.mode && !(match.ending > 0); }
+    get active() { const { match } = this.ctx; return !!match.sim && !!match.mode && match.mode !== 'drill' && !(match.ending > 0); }
 
     surface(x, z) { return new THREE.Vector3(x, this.ctx.world.space.ground(x, FPS.MAPS[this.ctx.world.mapId].roof ?? 30, z), z); }
 
