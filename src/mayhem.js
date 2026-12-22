@@ -24,7 +24,11 @@
     { id: 'heads', name: 'INFLATED EGOS', time: 24 },
     { id: 'train', name: 'GHOST TRAIN – GET OFF THE TRACKS', time: 28 },
     { id: 'twister', name: 'COW TORNADO', time: 28 },
-    { id: 'ufo', name: 'ALIENS ARE TAKING SAMPLES', time: 27 }
+    { id: 'ufo', name: 'ALIENS ARE TAKING SAMPLES', time: 27 },
+    { id: 'ice', name: 'BLACK ICE – GOOD LUCK STOPPING', time: 28 },
+    { id: 'swap', name: 'MUSICAL CHAIRS – EVERYONE SWAPS PLACES', time: 31 },
+    { id: 'quake', name: 'EARTHQUAKE – HOLD ON TO SOMETHING', time: 24 },
+    { id: 'insta', name: 'MADE OF GLASS – EVERY HIT KILLS', time: 24 }
   ];
   const COW = { radius: 6, launchSpeed: 22, launchLift: 14, shockwaveTime: 0.45, debris: 50 };
   const NUKE_AT = 12;         // Sekunden vom Alarm bis zum Einschlag
@@ -57,6 +61,11 @@
     for (const x of [-0.3, 0.3]) for (const z of [-0.7, 0.7]) add(0.2, 0.7, 0.2, 0x2a2622, x, -0.75, z);
     return cow;
   }
+
+  const SWAP = 6;             // Sekunden zwischen zwei Platzwechseln
+  /** Schlittern: slip ist die Bewegung, die man wirklich hat. Sie folgt dem Willen (want) nur träge, Stöße (push) kommen obendrauf. */
+  const slide = (slip, want, push, dt) => slip + push + (want * 1.15 - slip) * Math.min(1, dt * 0.9);
+  console.assert(slide(10, 0, 0, 0.1) > 9 && slide(0, 10, 0, 0.1) < 1.1 && slide(0, 0, 5, 0) === 5, 'mayhem: slide');
 
   const GHOST = new THREE.MeshBasicMaterial({ color: 0x8ff0d0, transparent: true, opacity: 0.35, depthWrite: false });
   const WIND = new THREE.MeshBasicMaterial({ color: 0x5a5446, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide });
@@ -281,6 +290,39 @@
       });
     }
 
+    /** Eis: der Unterschied zwischen Rutschen und Laufen steckt in knock, das der Spieler ohnehin abarbeitet. */
+    ice(dt) {
+      this.bodies((p) => {
+        const old = p.icy || { x: 0, z: 0, kx: 0, kz: 0 }, keep = Math.exp(-6 * dt);
+        const push = (now, was) => { const d = now - was * keep; return Math.abs(d) > 2.5 ? d : 0; };   // echte Stöße, nicht das normale Abklingen
+        const x = slide(old.x, p.velocity.x, push(p.knock.x, old.kx), dt), z = slide(old.z, p.velocity.z, push(p.knock.z, old.kz), dt);
+        p.icy = { x, z, kx: x - p.velocity.x, kz: z - p.velocity.z };
+        if (!p.onGround) return;
+        p.knock.x = p.icy.kx;
+        p.knock.z = p.icy.kz;
+      });
+    }
+
+    /** Alle rücken einen Platz weiter. Die Reihenfolge ist überall gleich, jeder versetzt nur sich selbst (der lokale Host dazu die Bots). */
+    swap() {
+      const { net, match, player, hud, sound } = this.ctx;
+      const mine = net.peer.id, bots = net.session.local ? this.ctx.bots().list : [];
+      const seat = (id) => { const b = bots.find((e) => e.id === id); return id === mine ? player : b ? b.player : null; };
+      const free = (id) => (id === mine ? !(match.dead > 0) && !match.vehicles.mine : !match.vehicles.seatOf(id));
+      const ids = [mine, ...net.remotes.keys()].sort().filter((id) => free(id) && (id === mine || net.remotes.get(id).group.position.y > -50) && !(bots.find((e) => e.id === id) || {}).dead);
+      if (ids.length < 2) return;
+      const from = ids.map((id) => (seat(id) ? seat(id).position : net.remotes.get(id).group.position).clone());
+      ids.forEach((id, i) => {
+        const p = seat(id);
+        if (!p) return;
+        p.position.copy(from[(i + 1) % ids.length]);
+        p.velocity.set(0, 0, 0);
+        p.knock.set(0, 0, 0);
+        p.wall = null;
+      });
+      if (ids.includes(mine)) { hud.flash(0.6, 0.35); sound.abduct(0); }
+    }
+
     ufo(t, dt) {
       const { sound, camera } = this.ctx;
       const g = this.props[0], phase = t % UFO.gap;
@@ -414,6 +456,15 @@
           if (!(match.dead > 0) && player.position.y + player.eye * 0.75 < level) match.hurt(null, 6, 'water');
           if (net.session.local) for (const bot of this.ctx.bots().list) if (!(bot.dead > 0) && bot.player.position.y + bot.player.eye * 0.75 < level) this.ctx.bots().hurt(bot, null, 6, 'water');
         }
+      } else if (this.id === 'ice') this.ice(dt);
+      else if (this.id === 'swap') { if (t < 26) every(SWAP, () => { if (this.next > SWAP) this.swap(); }); }   // nicht gleich beim Alarm
+      else if (this.id === 'quake') {
+        this.ctx.rig.addShake(dt * 2.2);
+        every(3, () => {
+          if (this.next <= 3) return;
+          sound.doom(30);
+          this.bodies((p) => { if (p.onGround) match.knock([rand(-7, 7), rand(7, 10), rand(-7, 7)], p); });
+        });
       } else if (this.id === 'birds') {
         if (t < 20) every(0.65, () => { const at = this.spot(0.6); this.ctx.projectiles.fire('chicken', at.setY(at.y + 14), new THREE.Vector3(0, -2, 0), 'wild'); });
       } else if (this.id === 'roulette') {

@@ -789,6 +789,7 @@
 
     hurt(from, d, cause, head = false, zone = undefined) {
       if (this.safe > 0 || this.dead > 0 || (this.cheats && this.cheats.has('god')) || (d < 900 && this.vehicles.armored(this.net.peer.id))) return;
+      this.lastZone = zone;
       this.hp -= this.sim ? this.soldier.wound(d, zone, cause, from) : d * this.harm(this.net.peer.id);
       this.damage.style.opacity = 0.7;
       // Richtungsanzeige: Winkel zum Schützen relativ zur Blickrichtung (0 = vorne, im Uhrzeigersinn)
@@ -836,6 +837,7 @@
       this.player.velocity.set(0, 0, 0);
       this.deathText.textContent = from ? `KILLED BY ${this.nameOf(from)}${Object.hasOwn(CAUSES, cause) ? ` · ${CAUSES[cause]}` : ''}` : cause === 'bomb' ? 'BOOM!' : causeName(cause);
       if (this.grim) this.deathText.textContent = `KILLED IN ACTION${Object.hasOwn(CAUSES, cause) ? ` · ${from ? FPS.gun(cause)?.name || CAUSES[cause] : CAUSES[cause]}` : ''}`;
+      if (this.sim) this.deathText.append(this.soldier.report(from, cause, this.lastZone, this.deathAt));
       this.deathText.classList.remove('hidden');
       this.party.burst(this.deathAt, (point, cfg, damage, why) => { if (this.onBoom) this.onBoom(point.clone()); this.blast(point, cfg, damage, why); });
     }

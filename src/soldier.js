@@ -425,6 +425,20 @@
       return taken;
     }
 
+    /** Zweite Zeile unter KILLED IN ACTION: Schütze, Körperstelle, Kaliber und Entfernung. */
+    report(from, cause, zone, at) {
+      const { match, net } = this.ctx;
+      const by = from && net.remotes.get(from), gun = FPS.gun(cause);
+      const line = document.createElement('small');
+      line.textContent = [
+        by && match.grim ? match.nameOf(from) : '',
+        zone && gun ? ['', 'HEAD', 'CHEST', 'ARM', 'LEG', 'STOMACH'][zone] : '',
+        zone && gun ? gun.caliber : '',
+        by && by.group.position.y > -50 ? `${Math.round(by.group.position.distanceTo(at))} M` : ''
+      ].filter(Boolean).join(' · ');
+      return line;
+    }
+
     /** Explosion in der Nähe: Schütteln, Taubheit, Unterdrückung. */
     blast(at, radius) {
       const { camera, rig, match } = this.ctx;
