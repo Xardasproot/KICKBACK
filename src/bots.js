@@ -326,6 +326,7 @@
       bot.deaths++;
       bot.run = 0;
       bot.dead = match.deathTime(bot.id);
+      bot.rope = null;
       p.knock.set(0, 0, 0);
       this.state(bot);
       match.party.burst(p.position, (point, cfg, d, why) => this.blast(bot, point, cfg, d, why));
@@ -751,6 +752,12 @@
         this.drivers.pilot(bot, dt);
         return;
       }
+      if (bot.rope) {   // hängt am Seil (mountain.js)
+        const { a, b } = bot.rope.line;
+        this.turn(bot, Math.atan2(a.x - b.x, a.z - b.z), 0, dt, 5);
+        if (match.mountain.glide(bot.rope, p, dt)) bot.rope = null;
+        return;
+      }
       if (this.drivers.nav && match.teams && (bot.hitch = (bot.hitch || 0) - dt) <= 0) {
         bot.hitch = 1.5;
         const v = this.drivers.hitch(bot);
@@ -894,6 +901,8 @@
         dz = point.z - p.position.z;
       }
       const d = Math.hypot(dx, dz) || 1;
+      const line = d > 12 && this.ctx.world.ropes.find(({ a }) => Math.hypot(p.position.x - a.x, p.position.z - a.z) < 2.4 && Math.abs(p.position.y + 2.9 - a.y) < 1.5);
+      if (line) { bot.rope = { line, d: 0, v: 3 }; return null; }   // der Weg führt über ein Seil
       if (point.y - p.position.y > 0.5) {
         bot.climbing = true;
         // erst zur Kante schauen, dann springen; hochziehen passiert mit W von selbst

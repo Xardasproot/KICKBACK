@@ -110,6 +110,13 @@
     slide(input, dt) {
       const { player } = this.ctx, { rope } = this;
       if (input.pressed.has('KeyF')) { input.pressed.delete('KeyF'); this.rope = null; return; }
+      if (!this.glide(rope, player, dt)) return;
+      this.rope = null;
+      this.ctx.sound.heavyUnlock();
+    }
+
+    /** Ein Stück am Seil hinunter, für Spieler und Bots. Liefert true, wenn man unten ist. */
+    glide(rope, player, dt) {
       rope.v = Math.min(17, rope.v + 7 * dt);
       rope.d += rope.v * dt;
       const share = Math.min(1, rope.d / rope.line.a.distanceTo(rope.line.b));
@@ -117,10 +124,9 @@
       player.position.y -= HANG;
       player.velocity.set(0, 0, 0);
       player.onGround = true;
-      if (share < 1) return;
+      if (share < 1) return false;
       player.position.copy(rope.line.exit);
-      this.rope = null;
-      this.ctx.sound.heavyUnlock();
+      return true;
     }
 
     /** Nach der Bewegung des Spielers: einsteigen, mitfahren, aussteigen. */

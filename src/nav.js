@@ -50,6 +50,11 @@
       this.climb = FPS.realistic ? CLIMB : LEAP;
       this.throws = new Map();   // Knoten eines Sprungpads → Knoten, auf dem man oben landet
       for (const pad of world.pads || []) this.aim(pad);
+      this.slides = new Map();   // Knoten am oberen Ende eines Seils → [Knoten unten, Kosten]
+      for (const { a, b, exit } of world.ropes || []) {
+        const top = this.near(a.x, a.y - 2.9, a.z), end = this.near(exit.x, exit.y, exit.z);
+        if (top >= 0 && end >= 0) this.slides.set(top, [end, a.distanceTo(b) * 0.4]);
+      }
       this.cost = new Float64Array(this.y.length);   // 32 Bit runden: gleiche Wege sähen kürzer aus und kämen endlos wieder dran
       this.from = new Int32Array(this.y.length);
       this.mark = new Int32Array(this.y.length);
@@ -126,6 +131,7 @@
         if (m >= 0) list.push(m, 1.42);
       }
       if (this.throws.has(n)) list.push(this.throws.get(n), 6);
+      if (this.slides.has(n)) list.push(...this.slides.get(n));
       return (this.links[n] = list);
     }
 
@@ -239,6 +245,9 @@
     const high = [box(-1, 0, -5, 5, 5, 5)], pad = { x: -3.5, y: 0.22, z: 0.5, power: 16, push: [3, 0] };
     const up = (pads) => { const n = new Nav({ colliders: high, pits: [], pads }, [[-4, 0]]); return n.path(n.near(-4, 0, 3), n.level(5 * n.size + 6, 5)); };
     console.assert(up([pad]) && !up([]), 'nav: onto a roof by jump pad');
+    const rope = { a: new THREE.Vector3(-3.5, 2.9, 0.5), b: new THREE.Vector3(3.5, 2.9, 0.5), exit: new THREE.Vector3(3.5, 0, 0.5) };
+    const over = (ropes) => { const n = new Nav({ colliders: [box(-0.3, 0, -5, 0.3, 4, 5)], pits: [], ropes }, [[-4, 0]]); return n.path(n.near(-4, 0, 3), n.near(4, 0, 3)); };
+    console.assert(over([rope]) && !over([]), 'nav: across by rope');
     FPS.CONFIG.arena.half = half;
   }
 
