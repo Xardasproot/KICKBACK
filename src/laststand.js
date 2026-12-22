@@ -17,10 +17,26 @@
     { name: 'SURROUNDED', dirs: 4, guns: ['ak', 'scar', 'lmg', 'val'], smoke: true },
     { name: 'FINAL ASSAULT', dirs: 4, guns: ['mg42', 'aa12', 'scar', 'ak'], shells: 16, armor: true }
   ];
+  // NIGHT OF THE DEAD (undead.js): kinds statt guns, mehr Gegner, kürzere Wege
+  const NIGHTS = [
+    { name: 'SOMETHING IS OUT THERE', dirs: 1, kinds: ['walker'] },
+    { name: 'THE HORDE', dirs: 3, kinds: ['walker'] },
+    { name: 'RUNNERS', dirs: 2, kinds: ['walker', 'runner'] },
+    { name: 'DO NOT LET THEM CLOSE', dirs: 3, kinds: ['walker', 'walker', 'bloater'] },
+    { name: 'THE BIG ONES', dirs: 2, kinds: ['walker', 'walker', 'walker', 'brute'] },
+    { name: 'THEY SMELL YOU', dirs: 4, kinds: ['runner'] },
+    { name: 'CHAIN REACTION', dirs: 4, kinds: ['bloater', 'walker', 'bloater', 'runner'] },
+    { name: 'BRUTE FORCE', dirs: 3, kinds: ['brute', 'runner', 'walker'] },
+    { name: 'THE DEAD OF THE NIGHT', dirs: 4, kinds: ['walker', 'runner', 'runner', 'bloater', 'brute'] },
+    { name: 'THE LAST HOUR BEFORE DAWN', dirs: 4, kinds: ['runner', 'walker', 'brute', 'bloater'] }
+  ];
+  const HORDE = 1.7;   // so viel mehr Untote als Soldaten je Welle
+  const GIFTS = ['flamer', 'minigun', 'tesla', 'blunder', 'mgl', 'firework'];   // Waffen aus MAYHEM, jede für eine Welle
   /** Stärke der Welle n (ab 1), wenn foes Angreifer gleichzeitig auf dem Feld sein können. */
   const size = (n, foes) => Math.round((3 + 2 * n) * (0.6 + foes / 14));
   /** Kameraden des Spielers bei so vielen Bots. */
   const mates = (bots) => Math.min(CFG.mates, Math.floor(bots / 3));
+  console.assert(NIGHTS.every((w) => w.kinds.every((k) => Object.hasOwn(FPS.Undead.KINDS, k))) && GIFTS.every((g) => FPS.milsim.CRAZY.includes(g)), 'laststand: nights');
   console.assert(WAVES.every((w, i) => w.guns.every((g) => Object.hasOwn(FPS.milsim.GUNS, g)) && size(i + 2, 7) > size(i + 1, 7)) && size(1, 1) > 0 && mates(1) === 0 && mates(25) === CFG.mates, 'laststand: waves');
 
   class LastStand {
@@ -31,8 +47,9 @@
       this.reset();
     }
 
-    get active() { return this.ctx.match.mode === 'wave'; }
-    get waves() { return WAVES.length; }
+    get active() { return this.ctx.match.holds; }
+    get plan() { return this.ctx.match.undead.active ? NIGHTS : WAVES; }
+    get waves() { return this.plan.length; }
 
     banner() {
       const g = new THREE.Group();
@@ -57,7 +74,9 @@
       this.home = FPS.standAt(this.ctx.world);
       this.flag.position.copy(this.home);
       this.flag.visible = true;
-      this.ctx.match.log(`HOLD THE POSITION · ${WAVES.length} WAVES · ${CFG.lives} REINFORCEMENTS`, true);
+      this.ctx.gift(null);
+      if (this.plan === NIGHTS) this.ctx.match.log('AIM FOR THE HEAD · DO NOT LET THE FAT ONES COME CLOSE', true);
+      this.ctx.match.log(`HOLD THE POSITION · ${this.waves} WAVES · ${CFG.lives} REINFORCEMENTS`, true);
     }
 
     /** IDs der Angreifer (Rot). */
@@ -86,7 +105,8 @@
     /** Waffe eines Bots vor dem Einstieg. */
     arm(bot) {
       if (this.ctx.match.teamOf(bot.id) !== RED) return;
-      const { guns } = WAVES[Math.max(0, this.wave - 1)];
+      const { guns, kinds } = this.plan[Math.max(0, this.wave - 1)];
+      if (kinds) { bot.kind = kinds[Math.floor(Math.random() * kinds.length)]; return; }
       bot.weapon = guns[Math.floor(Math.random() * guns.length)];
     }
 
@@ -99,17 +119,17 @@
         bot.player.yaw = yaw;
         return nav.at(nav.near(x, y, z));
       }
-      if (this.wave && WAVES[this.wave - 1].armor && Math.random() < 0.5) { bot.body.plate = bot.body.helmet = CFG.plate; }
+      if (this.wave && this.plan[this.wave - 1].armor && Math.random() < 0.5) { bot.body.plate = bot.body.helmet = CFG.plate; }
       const guards = bots().enemies(bot);
       const angle = this.angles[Math.floor(Math.random() * this.angles.length)] || 0;
-      const reach = Math.min(CFG.far, FPS.CONFIG.arena.half * 0.9);
+      const reach = Math.min(this.plan === NIGHTS ? CFG.near : CFG.far, FPS.CONFIG.arena.half * 0.9);
       let best = null, least = Infinity;
       for (let i = 0; i < 60; i++) {
         const at = nav.at(nav.random());
         const d = Math.hypot(at.x - home.x, at.z - home.z);
         const turn = Math.abs(Math.atan2(Math.sin(Math.atan2(at.z - home.z, at.x - home.x) - angle), Math.cos(Math.atan2(at.z - home.z, at.x - home.x) - angle)));
         const seen = guards.some((g) => !nav.blocked({ x: g.at.x, y: g.at.y + g.eye, z: g.at.z }, { x: at.x, y: at.y + 1.5, z: at.z }));
-        const cost = Math.abs(d - reach) / 10 + turn * 4 + (d < CFG.near ? 50 : 0) + (seen ? 6 : 0);
+        const cost = Math.abs(d - reach) / 10 + turn * 4 + (d < CFG.near * (this.plan === NIGHTS ? 0.65 : 1) ? 50 : 0) + (seen ? 6 : 0);
         if (cost < least) { least = cost; best = at; }
       }
       bot.player.yaw = Math.atan2(best.x - home.x, best.z - home.z);
@@ -137,11 +157,12 @@
     }
 
     over(won) {
-      const reached = won ? WAVES.length + 1 : this.wave;
+      this.ctx.gift(null);
+      const reached = won ? this.waves + 1 : this.wave, key = this.plan === NIGHTS ? 'kickback.dead' : 'kickback.stand';
       let best = 0;
-      try { best = Number(localStorage.getItem('kickback.stand')) || 0; localStorage.setItem('kickback.stand', Math.max(best, reached)); } catch { /* Speicher gesperrt */ }
-      const text = (n) => (n > WAVES.length ? 'ALL WAVES' : `WAVE ${n}`);
-      this.report = `${won ? 'THE POSITION HELD' : this.lost >= 1 ? 'THE POSITION WAS OVERRUN' : 'NO REINFORCEMENTS LEFT'} · REACHED ${text(reached)} · ${this.killed} ATTACKERS DOWN${best ? ` · BEST BEFORE: ${text(best)}` : ''}`;
+      try { best = Number(localStorage.getItem(key)) || 0; localStorage.setItem(key, Math.max(best, reached)); } catch { /* Speicher gesperrt */ }
+      const text = (n) => (n > this.waves ? 'ALL WAVES' : `WAVE ${n}`);
+      this.report = `${won ? 'THE POSITION HELD' : this.lost >= 1 ? 'THE POSITION WAS OVERRUN' : 'NO REINFORCEMENTS LEFT'} · REACHED ${text(reached)} · ${this.killed} ${this.plan === NIGHTS ? 'UNDEAD' : 'ATTACKERS'} DOWN${best ? ` · BEST BEFORE: ${text(best)}` : ''}`;
       this.ctx.match.finish(won ? 'BLUE TEAM' : 'RED TEAM');
     }
 
@@ -163,7 +184,7 @@
         return;
       }
       // Reihen auffüllen, solange die Welle Nachschub hat
-      const calm = GONE - CFG.refill;
+      const calm = GONE - (this.plan === NIGHTS ? 1 : CFG.refill);
       for (const b of foes) if (this.queue > 0 && b.dead > 0 && b.dead < calm) { this.queue--; this.ctx.bots().spawn(b); }
       for (const b of this.friends) if (b.dead > 0 && b.dead < GONE - CFG.back) this.ctx.bots().spawn(b);   // Kameraden kommen nach einer Weile von selbst zurück
       this.siege(dt, foes);
@@ -180,14 +201,14 @@
       const { match, sound, projectiles, world } = this.ctx;
       this.pause = 0;
       this.wave++;
-      const w = WAVES[this.wave - 1];
+      const w = this.plan[this.wave - 1];
       const first = rand(0, Math.PI * 2);
       this.angles = Array.from({ length: w.dirs }, (_, i) => first + i * Math.PI * 2 / w.dirs);
-      this.queue = size(this.wave, this.foes.length);
+      this.queue = Math.round(size(this.wave, this.foes.length) * (w.kinds ? HORDE : 1));
       for (const b of this.foes) this.bench(b);
       for (const b of this.foes) b.dead -= 1;   // darf sofort herein
       match.announce(`WAVE ${this.wave}`);
-      match.log(`${w.name} · ${this.queue} ATTACKERS · FROM ${this.angles.map((a) => match.missions.where(this.edge(a)).split(' ').pop()).join(', ')}`, true);
+      match.log(`${w.name} · ${this.queue} ${w.kinds ? 'UNDEAD' : 'ATTACKERS'} · FROM ${this.angles.map((a) => match.missions.where(this.edge(a)).split(' ').pop()).join(', ')}`, true);
       sound.siren();
       if (w.smoke) for (const a of this.angles) for (const side of [-0.35, 0.35]) {
         const x = this.home.x + Math.cos(a + side) * 24, z = this.home.z + Math.sin(a + side) * 24;
@@ -199,7 +220,7 @@
 
     /** Vorbereitungsfeuer: beginnt in der Pause vor der Welle. */
     barrage(dt) {
-      const next = WAVES[this.wave];
+      const next = this.plan[this.wave];
       if (this.pause > 0 && this.pause < 13 && next && next.shells && !this.warned) {
         this.warned = true;
         this.shells = next.shells;
@@ -229,7 +250,7 @@
 
     cleared() {
       const { match, sound } = this.ctx;
-      if (this.wave >= WAVES.length) return this.over(true);
+      if (this.wave >= this.waves) return this.over(true);
       this.pause = CFG.pause;
       this.warned = false;
       this.lost = 0;
@@ -241,6 +262,9 @@
       match.announce(`WAVE ${this.wave} REPELLED`);
       match.log(`${CFG.pause} SECONDS TO THE NEXT WAVE · AMMO AND ARMOR DELIVERED${this.wave % 2 === 0 ? ' · +1 REINFORCEMENT' : ''}`, true);
       sound.streakReady();
+      if (this.plan === NIGHTS) {   // jede zweite Pause ein Geschenk, das nach der nächsten Welle wieder weg ist
+        this.ctx.gift(this.wave % 2 === 0 ? GIFTS[Math.floor(Math.random() * GIFTS.length)] : null);
+      }
       if (!(match.dead > 0)) match.soldier.airdrop(CFG.points);
     }
 
@@ -250,7 +274,7 @@
     // ---------- Anzeige ----------
     get text() {
       const state = this.pause > 0 ? `NEXT ${Math.ceil(this.pause)}s` : `${this.left} LEFT`;
-      return ` · WAVE ${this.wave}/${WAVES.length} · ${state} · RESERVES ${this.lives}${this.lost > 0 ? ` · POSITION LOST ${Math.round(this.lost * 100)}%` : ''}`;
+      return `\nWAVE ${this.wave}/${this.waves} · ${state} · RESERVES ${this.lives}${this.lost > 0 ? ` · POSITION LOST ${Math.round(this.lost * 100)}%` : ''}`;
     }
 
     get lines() {

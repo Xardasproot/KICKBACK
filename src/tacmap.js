@@ -109,8 +109,8 @@
           pen.fillStyle = color; pen.font = `bold ${13 * k}px Bahnschrift, sans-serif`; pen.textAlign = 'center'; pen.textBaseline = 'middle'; pen.fillText(f.name, px, py + 1);
         }
         pen.globalAlpha = 1;
-      } else if (match.mode === 'koth' || match.mode === 'wave') {
-        const at = match.mode === 'wave' ? match.stand.home : match.zone.position;
+      } else if (match.mode === 'koth' || match.holds) {
+        const at = match.holds ? match.stand.home : match.zone.position;
         const [px, py] = edge(at.x, at.z);
         pen.strokeStyle = '#ffd32a'; pen.lineWidth = 2.5; pen.strokeRect(px - 6, py - 6, 12, 12);
       }

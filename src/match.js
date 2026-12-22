@@ -15,6 +15,8 @@
     mad: { name: 'REALISTIC: MAYHEM', info: 'The war simulation without common sense: every weapon in the game unlocked, plus flamethrower, minigun, chicken cannon and a pocket nuke. A new war event every half minute. First team to 40 kills wins.', limit: 40, unit: ' kills', map: 'frontline', real: true, sim: true, fun: true, teams: true }
   };
   MODES.wave = { name: 'REALISTIC: LAST STAND', info: 'You and up to four squad mates hold a position against eight waves. Attackers come with smoke, artillery and body armor. Ammo, armor and support points between the waves, only a few reinforcements. War simulation rules. Solo vs bots.', limit: 0, unit: ' kills', map: 'frontline', real: true, sim: true, solo: true, teams: true };
+  MODES.dead = { name: 'REALISTIC: NIGHT OF THE DEAD', info: 'Ten waves of the undead at night. They have no guns, no fear and no pulse: shoot the head. Runners, exploding bloaters and brutes join in later. After every second wave a crate brings a weapon that is banned everywhere else. Solo with up to four squad mates.', limit: 0, unit: ' kills', map: 'city', real: true, sim: true, solo: true, teams: true, hold: true, undead: true };
+  MODES.wave.hold = true;
   MODES.elim = { name: 'REALISTIC: ONE LIFE', info: 'Red vs Blue in rounds. No respawn: whoever falls watches until the round is over, unless a mate revives them in time. Three minutes per round, first team to win 4 rounds. War simulation rules.', limit: 0, unit: ' kills', map: 'city', real: true, sim: true, teams: true, rounds: true };
   MODES.sab = { name: 'REALISTIC: SABOTAGE', info: 'Rounds without respawn. Attackers plant a charge at ammo depot A or B (hold F), defenders stop them or defuse it. Teams swap roles every round, first to win 4 rounds. War simulation rules.', limit: 0, unit: ' points', map: 'jungle', real: true, sim: true, teams: true, rounds: true };
   const REAL_WEAPONS = ['ar15', 'lmg', 'shotgun', 'sniper', 'rocket', 'deagle'];
@@ -51,7 +53,7 @@
 
   // Womit jemand getroffen wurde, für Killfeed und Todesbildschirm
   const CAUSES = { kick: 'KICK', knife: 'KNIFE', bayonet: 'BAYONET', hook: 'HOOK', slam: 'SLAM', gunship: 'GUNSHIP', missile: 'MISSILE', mg: 'HEAVY MG', arty: 'ARTILLERY', bomb: 'BOMB', shell: 'TANK SHELL', frag: 'GRENADE', boing: 'BOING', tank: 'TANK', jeep: 'JEEP', heli: 'HELICOPTER', veh: 'WRECK', fall: 'GRAVITY', infect: 'CLAWS', hot: 'HOT FEET', bleed: 'BLED OUT',
-    fire: 'FIRE', cow: 'FALLING COW', barrel: 'FUEL DRUM', train: 'GHOST TRAIN', twister: 'TORNADO', nuke: 'NUCLEAR BLAST', water: 'DROWNED', piano: 'PIANO', napalm: 'NAPALM', fatman: 'NUCLEAR BLAST', grenade40: '40 MM GRENADE', claymore: 'CLAYMORE', drone: 'KAMIKAZE DRONE' };
+    fire: 'FIRE', cow: 'FALLING COW', barrel: 'FUEL DRUM', bloater: 'BLOATER', train: 'GHOST TRAIN', twister: 'TORNADO', nuke: 'NUCLEAR BLAST', water: 'DROWNED', piano: 'PIANO', napalm: 'NAPALM', fatman: 'NUCLEAR BLAST', grenade40: '40 MM GRENADE', claymore: 'CLAYMORE', drone: 'KAMIKAZE DRONE' };
   // Schwung des Ragdolls je nach Todesursache (m/s)
   const PUNCH = { ar15: 4.5, lmg: 5, deagle: 7, sniper: 12, mg: 8, shotgun: 6, kick: 3, hook: 3 };
   for (const [id, cfg] of Object.entries(FPS.CONFIG.weapons)) CAUSES[id] = cfg.name;
@@ -209,7 +211,7 @@
 
     /** Körperfarbe im Teammodus, sonst null (eigene Farbe). */
     bodyMaterial(id) {
-      return this.party.infected(id) ? INFECTED_MAT : this.teams ? (this.sim ? FIELD_MATS : TEAM_MATS)[this.teamOf(id)] : null;
+      return this.party.infected(id) ? INFECTED_MAT : this.undead.is(id) ? this.undead.kind(id).mat : this.teams ? (this.sim ? FIELD_MATS : TEAM_MATS)[this.teamOf(id)] : null;
     }
 
     /** Schadensfaktor beim Getroffenen (id). */
@@ -238,7 +240,7 @@
     /** Sekunden bis zum Wiedereinstieg. Verteidiger in BREAKTHROUGH warten länger, sonst steht der Graben sofort wieder voll. */
     deathTime(id) {
       if (this.byRounds) return 1e6;   // bis onelife.js die nächste Runde aufstellt
-      if (this.mode === 'wave') return id === this.net.peer.id ? FPS.CONFIG.milsim.stand.death : 1e6;   // Bots holt laststand.js zurück
+      if (this.holds) return id === this.net.peer.id ? FPS.CONFIG.milsim.stand.death : 1e6;   // Bots holt laststand.js zurück
       if (this.sim) return (this.fun ? FPS.CONFIG.milsim.fun : FPS.CONFIG.milsim).deathTime;
       return this.real ? FPS.CONFIG.realism.deathTime + (this.conquest.push && this.teamOf(id) === 1 ? this.conquest.rate.hold : 0) : DEATH_TIME;
     }
@@ -374,7 +376,7 @@
 
     /** Host: Spieler zufällig auf Rot/Blau verteilen. Liefert die IDs des roten Teams (geht mit dem Start raus). */
     pickTeams() {
-      if (this.net.gameMode === 'wave') return this.stand.pickRed();
+      if (MODES[this.net.gameMode].hold) return this.stand.pickRed();
       const ids = [this.net.peer.id, ...this.net.remotes.keys()].sort(() => Math.random() - 0.5);
       return this.net.gameMode === 'inf' ? ids.slice(0, Math.ceil(ids.length / 6)) : ids.filter((id, i) => i % 2 === 0);
     }
@@ -388,7 +390,7 @@
       // trust boundary: Liste roter IDs vom Host, nur Strings
       this.red = new Set(Array.isArray(red) ? red.filter((id) => typeof id === 'string').slice(0, 32) : []);
       this.mode = mode;
-      setRealistic(this.real, this.sim, this.fun, mode === 'wave');
+      setRealistic(this.real, this.sim, this.fun, this.holds);
       if (this.onSim) this.onSim();
       this.hud.root.classList.toggle('real', this.real);
       this.rules = this.net.rules;
@@ -425,7 +427,7 @@
         this.log(`${key('KeyQ')} SPOT · ${key('KeyG')} FRAG · ${key('KeyX')} SMOKE · ${key('KeyE')} VEHICLE · ${key('KeyF')} MG/REVIVE · ${key('KeyM')} MAP`);
       }
       this.clearPacks();
-      const home = mode === 'wave' ? FPS.standAt(this.player.space.world) : null;
+      const home = this.holds ? FPS.standAt(this.player.space.world) : null;
       this.packs = [...(FPS.MAPS[this.net.map].packs || []), ...(home ? [[home.x - 2, home.z, home.y]] : [])].map(([x, z, y = 0]) => {
         const mesh = this.sim ? supplyCrate() : new THREE.Group();
         if (!this.sim) mesh.add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), FPS.util.flat(0xffffff, { emissive: 0x335533 })));
@@ -449,12 +451,15 @@
         this.packs.push({ mesh, timer: 0, power: true, turn: i });
       });
       if (this.conquest.active) this.conquest.start(); else this.conquest.stop();
-      if (mode === 'wave') this.stand.start();
+      if (this.holds) this.stand.start();
       if (this.byRounds) this.rounds.start();
       this.respawn();
       if (this.forced && this.onWeapon) this.onWeapon(this.forced);
       if (this.onStart) this.onStart();
     }
+
+    /** Stellung halten gegen Wellen (laststand.js)? */
+    get holds() { return !!this.mode && !!MODES[this.mode].hold; }
 
     /** Modus mit Runden ohne Wiedereinstieg (onelife.js)? */
     get byRounds() { return !!this.mode && !!MODES[this.mode].rounds; }
@@ -501,7 +506,7 @@
         ['deaths', 'PUNCHING BAG', (v) => `${v} deaths`]
       ].filter(([key, , , min = 1]) => top(key)[key] >= min).map(([key, title, text]) => `★ ${title}: ${top(key).name} (${text(top(key)[key])})`);
       this.banner.textContent = `${this.winner} WINS`;
-      for (const [text, name] of [[this.lastBoard || '', ''], [awards.join('\n'), 'awards'], ...(this.mode === 'wave' ? [[this.stand.report || '', 'awards']] : []), ...(this.sim ? [[this.soldier.report, 'awards']] : []), [this.progress, 'awards']]) {
+      for (const [text, name] of [[this.lastBoard || '', ''], [awards.join('\n'), 'awards'], ...(this.holds ? [[this.stand.report || '', 'awards']] : []), ...(this.sim ? [[this.soldier.report, 'awards']] : []), [this.progress, 'awards']]) {
         const block = document.createElement('small');
         block.className = name;
         block.textContent = text;
@@ -880,7 +885,7 @@
           remote.xray.userData.xray = true;
           remote.group.add(remote.xray);
         }
-        remote.group.scale.setScalar(size);
+        remote.group.scale.setScalar(size * this.undead.dress(id, remote));
         remote.xray.visible = !!this.mode && (this.xray > 0 || (this.party.last && this.unarmed)) && !(this.teams && this.teamOf(id) === ownTeam);
         remote.tag.visible = !this.real || this.teamOf(id) === ownTeam;   // Namen leuchten durch Wände und würden Gegner verraten
         // Team Deathmatch: Körper in Teamfarbe, sonst die eigene Farbe zurück
@@ -888,7 +893,8 @@
         if (want !== remote.wantMat) remote.figure.setMain(remote.wantMat = want);   // nur bei Wechsel: das Wärmebild tauscht Materialien auch
         remote.figure.head.scale.setScalar(head);
         remote.figure.setField(this.sim);
-        remote.figure.gun.visible = !this.party.infected(id);
+        remote.figure.hatSlot.visible = !remote.figure.field && !remote.undead;
+        remote.figure.gun.visible = !this.party.infected(id) && !remote.undead;
       }
       this.hud.root.classList.toggle('unarmed', this.unarmed);
       this.showBomb();
@@ -960,7 +966,7 @@
         : this.mode === 'conq' ? ` · YOU ARE ${TEAMS[myTeam].name}`
         : this.mode === 'brk' ? (myTeam ? ' · DEFEND THE SECTOR' : ' · ATTACK THE SECTOR')
         : this.mode === 'inf' ? ''
-        : this.mode === 'wave' ? this.stand.text
+        : this.holds ? this.stand.text
         : this.byRounds ? this.rounds.text
         : teams ? ` · RED ${teamScore[0]} : ${teamScore[1]} BLUE · YOU ARE ${TEAMS[myTeam].name}` : '';
       this.status.textContent = `${cfg.name} · YOU ${this.net.score}${limit ? `/${limit}` : ''}${cfg.unit}${extra}${this.party.text}${this.safe > 0 ? ' · SPAWN PROTECTION' : ''}${this.xray > 0 ? ` · WALLHACK ${Math.ceil(this.xray)}s` : ''}`;

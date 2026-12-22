@@ -97,11 +97,11 @@
       const { match } = this.ctx;
       if (!this.active) { if (this.crates.size || this.case.visible) this.clear(); return; }
       this.drops(dt);
-      if (match.mode !== 'wave' && match.mode !== 'sab') this.intel(dt);
+      if (!match.holds && match.mode !== 'sab') this.intel(dt);
     }
 
     spot(n) {
-      if (this.ctx.match.mode === 'wave') {   // LAST STAND: vor die Stellung, holen kostet Mut
+      if (this.ctx.match.holds) {   // LAST STAND: vor die Stellung, holen kostet Mut
         const a = hash(n) * Math.PI * 2, { home } = this.ctx.match.stand;
         return this.surface(home.x + Math.cos(a) * 17, home.z + Math.sin(a) * 17);
       }

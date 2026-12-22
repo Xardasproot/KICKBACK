@@ -281,7 +281,8 @@
       const { match } = this.ctx;
       if (bot.dead > 0 || bot.safe > 0 || !match.mode || match.ending > 0) return;
       if (damage < 900 && bot.ride && this.ctx.vehicles.armored(bot.id)) return;
-      if (match.sim) {
+      if (match.undead.is(bot.id)) match.undead.hurt(bot, damage, zone, cause);
+      else if (match.sim) {
         bot.body.hp = bot.hp;
         bot.body.hit(zone || cause === 'kick' || cause === 'fall' ? damage : damage * match.harm(bot.id), zone, cause, from);
         bot.hp = bot.body.hp;
@@ -307,6 +308,7 @@
       p.knock.set(0, 0, 0);
       this.state(bot);
       match.party.burst(p.position, (point, cfg, d, why) => this.blast(bot, point, cfg, d, why));
+      match.undead.burst(bot);
     }
 
     /** Jemand hilft einem gefallenen Bot: 0 = fängt an (der Respawn wartet), 1 = fertig. */
@@ -695,7 +697,7 @@
       bot.strafe -= dt;
       if (bot.alert && (bot.alert.time -= dt) <= 0) bot.alert = null;
       if (bot.reload > 0 && (bot.reload -= dt) <= 0) bot.ammo = FPS.gun(bot.weapon).magSize;
-      if ((bot.look -= dt) <= 0) { bot.look = rand(0.15, 0.25); if (match.sim && !bot.ride) this.tactics.look(bot, 0.2); else this.observe(bot); }
+      if ((bot.look -= dt) <= 0) { bot.look = rand(0.15, 0.25); if (match.undead.is(bot.id)) match.undead.look(bot); else if (match.sim && !bot.ride) this.tactics.look(bot, 0.2); else this.observe(bot); }
       if (bot.target && ((bot.target.me && match.dead > 0) || (bot.target.bot && bot.target.bot.dead > 0))) bot.target = bot.lost = null;
       if (bot.target && bot.target.vehicle && bot.target.vehicle.dead > 0) bot.target = null;
       if (bot.target && !bot.target.vehicle) {   // Körperhaltung des Ziels kann sich seit dem letzten Blick geändert haben
@@ -727,6 +729,7 @@
         return;
       }
 
+      if (match.undead.is(bot.id)) return match.undead.live(bot, dt);
       if (match.sim) return this.tactics.live(bot, dt);
 
       if (real && !bot.target && bot.goal && !bot.goal.aid && !bot.climbing && this.ctx.medic.near(bot.id, p.position, REVIVE.help, true)) bot.goal = null;   // Kamerad gefallen: hin da

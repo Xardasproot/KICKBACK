@@ -748,7 +748,16 @@
   const equipment = match.equipment = new FPS.Equipment({ scene, world, net, match, player, bots: () => bots, projectiles, tactics, sound, hud, camera, eye: eyePosition });
   const night = match.night = new FPS.Night({ scene, match, sound, canvas: renderer.domElement });
   const missions = match.missions = bots.ctx.missions = new FPS.Missions({ scene, world, net, match, player, bots: () => bots, sound });
-  const stand = match.stand = bots.ctx.stand = new FPS.LastStand({ scene, world, net, match, player, bots: () => bots, artillery, projectiles, sound });
+  let ownGun = null;   // NIGHT OF THE DEAD: die eigene Waffe, solange man eine geschenkte trägt
+  const stand = match.stand = bots.ctx.stand = new FPS.LastStand({
+    scene, world, net, match, player, bots: () => bots, artillery, projectiles, sound,
+    gift: (id) => {
+      if (!id && !ownGun) return;
+      if (id) { ownGun = ownGun || primary; primary = id; match.log(`SPECIAL DELIVERY: ${FPS.gun(id).name} – FOR ONE WAVE`, true); } else { primary = ownGun; ownGun = null; }
+      weapons.select(primary);
+      if (playing) hud.setWeapon(weapons.current.cfg);
+    }
+  });
   const charge = match.charge = new FPS.Sabotage({ scene, world, net, match, player, bots: () => bots, artillery, sound, camera });
   const rounds = match.rounds = new FPS.OneLife({ net, match, player, bots: () => bots, sound, projectiles });
   const squad = match.squad = bots.ctx.squad = new FPS.Squad({ net, match, player, bots: () => bots, sound, aimPoint });
@@ -758,6 +767,7 @@
     scene, world, net, match, player, bots: () => bots, artillery, projectiles, fire, smoke, explosions, sound, hud, rig, camera, weapons,
     give: (id) => { weapons.select(id); if (playing) hud.setWeapon(weapons.current.cfg); }
   });
+  match.undead = new FPS.Undead({ match, player, bots: () => bots, camera, sound, explosions, mayhem });
   match.hazards = new FPS.Hazards({ world, net, match, player, bots: () => bots, explosions, fire, mayhem, sound, camera });
   const soldier = match.soldier = weapons.soldier = new FPS.Soldier({
     net, match, player, weapons, rig, sound, hud, camera, world, tactics, ballistics, fire, main: () => primary, side: secondary

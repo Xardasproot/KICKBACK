@@ -83,6 +83,7 @@
     howl(distance) { const g = Math.max(0, 1 - distance / 110); if (g > 0.04) this.noise({ duration: 0.7, gain: 0.55 * g, type: 'bandpass', from: 260 + Math.random() * 160, to: 520, attack: 0.25 }); }
     abduct(distance) { const g = Math.max(0, 1 - distance / 120); if (g > 0.04) for (let i = 0; i < 9; i++) this.tone({ wave: 'sine', from: i % 2 ? 640 : 420, to: i % 2 ? 420 : 640, duration: 0.36, gain: 0.3 * g, delay: i * 0.35, wet: 0.5 }); }
     bombBeep(distance) { const g = Math.max(0, 1 - distance / 60); if (g > 0.03) this.tone({ wave: 'square', from: 1750, duration: 0.07, gain: 0.16 * g }); }
+    groan(distance, size) { const g = Math.max(0, 1 - distance / 45); if (g > 0.05) { const f = (95 + Math.random() * 45) / size; this.tone({ wave: 'sawtooth', from: f, to: f * 0.7, duration: 0.9, gain: 0.22 * g, wet: 0.3 }); this.noise({ duration: 0.9, gain: 0.3 * g, type: 'bandpass', from: 420 / size, to: 260, attack: 0.2 }); } }
     ping() { this.tone({ wave: 'triangle', from: 3300, to: 3150, duration: 0.7, gain: 0.3, delay: 0.05, wet: 0.4 }); this.tone({ wave: 'sine', from: 5100, duration: 0.4, gain: 0.12, delay: 0.05 }); }
     zapGun(distance = 0) { const g = Math.max(0, 1 - distance / 90); if (g > 0.03) { this.noise({ duration: 0.18, gain: 0.7 * g, type: 'highpass', from: 2400 }); this.tone({ wave: 'sawtooth', from: 110, to: 60, duration: 0.2, gain: 0.35 * g }); } }
     clink(distance) { const g = Math.max(0, 1 - distance / 40); if (g > 0.05) this.click(1900 + Math.random() * 500, 0, 0.4 * g); }

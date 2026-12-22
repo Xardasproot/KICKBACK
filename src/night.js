@@ -29,7 +29,7 @@
     }
 
     /** Grunddunkelheit: von der Map oder durch die Regel „Night battle“. */
-    get level() { return this.map ? this.map.night || (this.ctx.match.sim && this.ctx.match.rules.includes('n') ? 0.86 : 0) : 0; }
+    get level() { return this.map ? this.map.night || (this.ctx.match.sim && (this.ctx.match.rules.includes('n') || this.ctx.match.undead.active) ? 0.86 : 0) : 0; }
     get active() { return !!this.level && !!this.ctx.match.sim; }
     /** Wie schlecht man sieht, für die Bots: 0 = Tag. */
     get dark() { return (this.active ? this.level * (1 - glow(this.ctx.match.since)) : 0) + (this.thick ? 0.8 : 0); }

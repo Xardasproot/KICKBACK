@@ -41,7 +41,7 @@
     get left() {
       const { match } = this.ctx;
       if (match.byRounds) return 1e6;   // kein Wiedereinstieg in der Runde
-      const { deathTime, skip } = match.mode === 'wave' ? { deathTime: match.deathTime(this.me), skip: FPS.CONFIG.milsim.skip } : match.fun ? FPS.CONFIG.milsim.fun : match.sim ? FPS.CONFIG.milsim : { deathTime: FPS.CONFIG.realism.deathTime, skip: CFG.skip };
+      const { deathTime, skip } = match.holds ? { deathTime: match.deathTime(this.me), skip: FPS.CONFIG.milsim.skip } : match.fun ? FPS.CONFIG.milsim.fun : match.sim ? FPS.CONFIG.milsim : { deathTime: FPS.CONFIG.realism.deathTime, skip: CFG.skip };
       return match.dead - (deathTime - skip);
     }
 
