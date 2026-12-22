@@ -169,6 +169,10 @@
       if (!this.rides.length) { sound.wind(0); if (this.shown) this.show(''); return; }
       this.move();
       if (!match.real || match.dead > 0 || !playing) this.on = this.rope = null;
+      for (const { group, target, speed } of this.ctx.net.remotes.values()) {   // Mitfahrer: kommen übers Netz etwas verspätet an und hingen sonst neben der Kabine
+        const ride = speed > 1.5 && this.rides.find((r) => r.s > 0 && r.s < 1 && r.at.distanceTo(target) < 5);
+        if (ride && target.y - world.space.floor(target.x, target.z, target.y + 0.5) > 1.2) group.position.copy(ride.at);
+      }
       this.shake = Math.max(0, this.shake - dt);
       world.flicker = this.shake > 0 ? 1 - Math.random() * Math.min(0.8, this.shake) : 1;
       const cave = world.space.cave(camera.position.x, camera.position.z, camera.position.y);

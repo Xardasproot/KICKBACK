@@ -59,6 +59,7 @@
     fit() {
       const ids = FPS.attachments.list(this.base.id);
       this.cfg = FPS.attachments.apply(FPS.gun(this.base.id), ids);
+      this.mode = 0;   // der Granatwerfer bringt einen eigenen Feuermodus mit
       FPS.attachments.dress(this.model, this.base.id, ids);
       this.ammo = this.cfg.magSize;
       if (this.cfg.mags) FPS.magazines.stock(this);
@@ -199,6 +200,7 @@
       const w = this.current;
       const cfg = w.cfg;
       w.cooldown = Math.max(w.cooldown - dt, -dt);
+      if (w.tube > 0 && (w.tube -= dt) <= 0 && w.nades > 0) this.sound.magIn();
       w.sinceShot += dt;
       w.bloom = Math.max(0, w.bloom - cfg.spread.recover * dt * (w.sinceShot > 0.1 ? 1 : 0.15));
       if (w.sinceShot > 0.2) w.heat = Math.max(0, w.heat - dt * 28);
@@ -240,12 +242,24 @@
       }
       if (cfg.shells && w.reloading > 0 && w.ammo > 0 && input.firePressed) w.reloading = 0;
       const mode = cfg.modes[w.mode];
+      if (mode === 'gl') { if (input.firePressed) this.launch(w); return false; }
       if (mode === 'auto') return input.fire || input.firePressed;
       if (mode !== 'burst') return input.firePressed;
       if (w.ammo === 0) w.burst = 0;
       if (w.burst > 0) return true;
       if (input.firePressed && w.cooldown <= 0 && w.ammo > 0) w.burst = 3;
       return input.firePressed;
+    }
+
+    /** Granatwerfer unter dem Lauf: ein Schuss, dann lädt er von selbst nach. */
+    launch(w) {
+      if (w.reloading > 0 || this.equip < 1 || this.soldier.ready < 1) return;
+      if (w.nades < 1 || w.tube > 0) { this.sound.empty(); this.soldier.say(w.nades < 1 ? 'NO GRENADES LEFT' : 'LOADING GRENADE'); return; }
+      w.nades--;
+      w.tube = 2.6;
+      this.kickBack.kick(0.12, 0.26);
+      this.kickRise.kick(0.3, 0.7);
+      this.onLaunch(w);
     }
 
     /** Aufladewaffe (Supernova): Halten lädt auf, Loslassen feuert, zu kurzes Halten bricht ab. */

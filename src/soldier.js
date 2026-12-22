@@ -5,7 +5,7 @@
   const CFG = FPS.CONFIG.milsim;
   const $ = (id) => document.getElementById(id);
   const AMOUNTS = [[0.95, 'FULL'], [0.62, 'MORE THAN HALF'], [0.4, 'ABOUT HALF'], [0.16, 'LESS THAN HALF'], [0.001, 'ALMOST EMPTY']];
-  const MODE_NAMES = { auto: 'AUTO', burst: 'BURST', semi: 'SEMI', bolt: 'BOLT', pump: 'PUMP' };
+  const MODE_NAMES = { auto: 'AUTO', burst: 'BURST', semi: 'SEMI', bolt: 'BOLT', pump: 'PUMP', gl: 'GRENADE LAUNCHER' };
   const amount = (share) => (AMOUNTS.find(([least]) => share >= least) || [0, 'EMPTY'])[1];
 
   // ---------- Magazine ----------
@@ -13,6 +13,8 @@
   function stock(w, load = true) {
     const { cfg } = w;
     if (load) w.ammo = cfg.magSize;
+    w.nades = cfg.launcher || 0;
+    w.tube = 0;
     const more = FPS.sim ? FPS.milsim.role.mags : 0;
     w.mags = cfg.shells ? [cfg.mags + more * cfg.magSize] : Array(Math.max(0, cfg.mags - 1 + more)).fill(cfg.magSize);
   }
@@ -452,7 +454,7 @@
       const { body } = this;
       const guns = [weapons.weapons[this.ctx.side()], weapons.weapons[this.ctx.main()]];
       const { role } = FPS.milsim;
-      const full = guns.every((w) => spare(w) >= (w.cfg.shells ? w.cfg.mags : (w.cfg.mags - 1 + role.mags) * w.cfg.magSize));
+      const full = guns.every((w) => spare(w) >= (w.cfg.shells ? w.cfg.mags : (w.cfg.mags - 1 + role.mags) * w.cfg.magSize) && w.nades === (w.cfg.launcher || 0));
       if (full && body.bandages === CFG.heal.bandages + role.bandages && body.kits === CFG.heal.kits + role.kits && tactics.frags === FPS.CONFIG.support.frags + role.frags && tactics.smokes === FPS.CONFIG.support.smokes && match.equipment.claymores === CFG.equipment.claymores + role.claymores) return false;
       for (const w of guns) stock(w, false);
       body.supply();
@@ -563,8 +565,9 @@
       if (w && w.cfg.modes) {
         const known = this.magTime > 0 && !(w.reloading > 0);
         set(this.gunName, `${w.cfg.name} · ${MODE_NAMES[w.cfg.modes[w.mode]]}`);
+        const tube = w.cfg.modes[w.mode] === 'gl' && `${w.tube > 0 ? 'LOADING · ' : ''}${w.nades} ${w.nades === 1 ? 'GRENADE' : 'GRENADES'} LEFT`;
         const left = w.cfg.shells ? `${w.mags[0]} SHELLS LEFT` : `${w.mags.length} ${w.mags.length === 1 ? 'MAG' : 'MAGS'} LEFT`;
-        set(this.gunState, this.ranged ? `RANGE ${this.ranged >= 600 ? '---' : `${this.ranged} M`}` : w.jam > 0 ? 'STOPPAGE' : w.reloading > 0 ? 'RELOADING' : known ? `${amount(w.ammo / w.cfg.magSize)} · ${left}` : w.temp > CFG.barrel.limit ? 'BARREL HOT' : '');
+        set(this.gunState, this.ranged ? `RANGE ${this.ranged >= 600 ? '---' : `${this.ranged} M`}` : w.jam > 0 ? 'STOPPAGE' : w.reloading > 0 ? 'RELOADING' : tube ? tube : known ? `${amount(w.ammo / w.cfg.magSize)} · ${left}` : w.temp > CFG.barrel.limit ? 'BARREL HOT' : '');
       }
 
       const wounds = [body.bleed > 0 ? `BLEEDING${body.bandages ? ` · HOLD ${FPS.keys.name('KeyH')}` : ' · NO BANDAGE'}` : '', body.armHurt ? 'ARM' : '', body.legHurt ? 'LEG' : ''].filter(Boolean).join(' · ');

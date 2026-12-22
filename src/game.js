@@ -267,6 +267,17 @@
     if (player.prone && !cfg.quiet) smoke.spawn(start.clone().setY(player.position.y + 0.1), vec(rand(-1, 1), rand(0.3, 0.9), rand(-1, 1)), { size: rand(0.25, 0.5), life: rand(0.5, 1), color: 0xa8957a, opacity: 0.4, rise: 0.3 });
   }
 
+  /** Granatwerfer unter dem Lauf (Aufsatz M203): fliegt wie die Granate des M79. */
+  weapons.onLaunch = () => {
+    rig.aimQuaternion(player, aim);
+    const direction = scatter(0.006 + 0.02 * (1 - weapons.ads));
+    const origin = new THREE.Vector3(player.position.x, player.position.y + player.eye + rig.dip.x, player.position.z);
+    rig.addShot(FPS.gun('m79').recoil, 0.8, 0);
+    projectiles.fire('grenade40', origin.addScaledVector(direction, 0.35), direction.clone().multiplyScalar(FPS.CONFIG.projectiles.grenade40.speed), 'me');
+    sound.thump(0);
+    puffMuzzle(6, 1.2);
+  };
+
   weapons.onShot = (weapon, scale, heat) => {
     if (FPS.sim && weapon.cfg.velocity && !weapon.cfg.projectile) return simShot(weapon);
     const cfg = weapon.cfg;   // Werte samt Aufsätzen

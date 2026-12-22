@@ -121,7 +121,7 @@
       this.bulbs.forEach((bulb, i) => {
         const [d, l] = near[i];
         bulb.position.set(...l);
-        bulb.intensity = 26 * (this.flicker ?? 1) * Math.min(1, (edge - d) / 5) * Math.max(0, Math.min(1, (60 - d) / 20));
+        bulb.intensity = 11 * (this.flicker ?? 1) * Math.min(1, (edge - d) / 5) * Math.max(0, Math.min(1, (60 - d) / 20));
       });
     }
 

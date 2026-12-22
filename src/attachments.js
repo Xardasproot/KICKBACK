@@ -42,6 +42,7 @@
     hollow: { slot: 'mag', war: true, name: 'HOLLOW POINT', info: 'Terrible wounds, but any plank stops them.', for: LONG.concat('smg', 'mp40', 'thompson', 'p90', 'ppsh', 'pistol', 'deagle', 'luger', 'revolver', 'g18'), mods: { wall: 0.35, damage: 1.2 } },
     grip: { slot: 'under', war: true, name: 'FOREGRIP', info: 'Keeps the muzzle from wandering, a bit slower to aim.', for: RIFLES, mods: { 'recoil.yaw': 0.55, 'recoil.pitch': 0.85, adsTime: 1.12 } },
     bipod: { slot: 'under', war: true, name: 'BIPOD', info: 'Hardly any kick when lying down or resting on cover, awkward standing up.', plus: 'ROCK STEADY WHEN RESTED', minus: 'KICKS HARD STANDING', for: LONG.filter((id) => !GUNS[id].bipod), set: { bipod: true }, mods: { moveSpeedFactor: 0.96 } },
+    launcher: { slot: 'under', war: true, name: 'M203 LAUNCHER', info: 'Three 40 mm grenades under the barrel. Switch to it with the fire mode key (B). Heavy.', plus: '3 GRENADES – FIRE MODE KEY (B)', for: ['ar15', 'ak', 'scar', 'famas', 'stg'], set: { launcher: 3 }, mods: { adsTime: 1.3, moveSpeedFactor: 0.94, 'spread.base': 1.15 } },
     torch: { slot: 'under', war: true, name: 'TACTICAL LIGHT', info: 'Switch it with L. Lights up tunnels, but everybody sees where you are.', plus: 'LIGHTS THE DARK', minus: 'GIVES YOU AWAY', for: RIFLES.concat('pump', 'lmg'), set: { torch: true }, mods: {} }
   };
 
@@ -61,6 +62,7 @@
         owner[last] = (owner[last] ?? 1) * factor;
       }
     }
+    if (cfg.launcher) cfg.modes.push('gl');   // eigener Feuermodus
     cfg.magSize = Math.max(1, Math.round(cfg.magSize));
     if (cfg.reloadEmpty) cfg.reloadEmpty *= cfg.reloadTime / base.reloadTime;
     return cfg;
@@ -203,6 +205,12 @@
     bipod: (kit, m, side) => {
       box(kit.body, BLACK, 0.05, 0.02, 0.03, 0, side[1] - 0.045, side[2] - 0.06);
       for (const e of [-1, 1]) box(kit.body, STEEL, 0.012, 0.2, 0.012, e * 0.05, side[1] - 0.14, side[2] - 0.07, 0.12, 0, e * 0.32);
+    },
+    launcher: (kit, m, side) => {
+      tube(kit.body, 0x262a31, 0.026, 0.27, 0, side[1] - 0.062, side[2] + 0.03);
+      tube(kit.body, BLACK, 0.029, 0.02, 0, side[1] - 0.062, side[2] - 0.1);
+      box(kit.body, 0x3a404b, 0.034, 0.05, 0.08, 0, side[1] - 0.055, side[2] + 0.17);
+      box(kit.body, BLACK, 0.008, 0.03, 0.012, 0, side[1] - 0.095, side[2] + 0.19, 0.3);
     },
     torch: (kit, m, side) => {
       tube(kit.body, BLACK, 0.017, 0.11, side[0] * 0.5, side[1] - 0.052, side[2]);
