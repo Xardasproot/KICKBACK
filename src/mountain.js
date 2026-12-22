@@ -19,6 +19,27 @@
     console.assert(right && place(2, { ...plan, phase: 0.5 }) === 1, 'mountain: timetable');
   }
 
+  /** Punkt auf einem Linienzug [[x, z], …] nach share 0..1 der Länge; Ecken werden abgerundet. Liefert [x, z, Gier]. */
+  function follow(path, share) {
+    const legs = path.slice(1).map((q, i) => Math.hypot(q[0] - path[i][0], q[1] - path[i][1]));
+    const total = legs.reduce((a, b) => a + b, 0);
+    const at = (d) => {
+      let i = 0;
+      while (i < legs.length - 1 && d > legs[i]) d -= legs[i++];
+      const t = d / legs[i];
+      return [path[i][0] + (path[i + 1][0] - path[i][0]) * t, path[i][1] + (path[i + 1][1] - path[i][1]) * t];
+    };
+    const d = share * total, back = at(Math.max(0, d - 2.2)), mid = at(d), front = at(Math.min(total, d + 2.2));
+    const inner = d > 2.2 && d < total - 2.2;
+    return [inner ? (back[0] + mid[0] + front[0]) / 3 : mid[0], inner ? (back[1] + mid[1] + front[1]) / 3 : mid[1], Math.atan2(front[0] - back[0], front[1] - back[1])];
+  }
+  {
+    const path = [[0, 0], [10, 0], [10, 10]];
+    const near = (a, b) => Math.abs(a - b) < 1e-9;
+    const [x, z] = follow(path, 0.25), corner = follow(path, 0.5), end = follow(path, 1);
+    console.assert(near(x, 5) && near(z, 0) && corner[0] < 10 && corner[1] > 0 && near(end[0], 10) && near(end[1], 10) && near(end[2], 0), 'mountain: track');
+  }
+
   /** Stärke des Schneesturms 0..1. */
   function stormAt(t) {
     const at = (t - STORM.first) % STORM.every;
@@ -64,6 +85,7 @@
       for (const ride of this.rides) {
         ride.s = place(t, ride);
         ride.at.lerpVectors(ride.a, ride.b, ride.s);
+        if (ride.track) [ride.at.x, ride.at.z, ride.mesh.rotation.y] = follow(ride.track, ride.s);
         ride.at.y -= ride.sag * 4 * ride.s * (1 - ride.s);
         ride.mesh.position.copy(ride.at);
       }
@@ -183,8 +205,9 @@
       if (!match.real || match.dead > 0 || !playing) this.on = this.rope = null;
       for (const { group, target, speed } of this.ctx.net.remotes.values()) {   // Mitfahrer: kommen übers Netz etwas verspätet an und hingen sonst neben der Kabine
         const ride = speed > 1.5 && this.rides.find((r) => r.s > 0 && r.s < 1 && r.at.distanceTo(target) < 5);
-        if (ride && target.y - world.space.floor(target.x, target.z, target.y + 0.5) > 1.2) group.position.copy(ride.at);
+        if (ride && (ride.track ? speed > 3 && ride.at.distanceTo(target) < 2.5 : target.y - world.space.floor(target.x, target.z, target.y + 0.5) > 1.2)) group.position.copy(ride.at);
       }
+      this.carts(dt, playing);
       this.shake = Math.max(0, this.shake - dt);
       world.flicker = this.shake > 0 ? 1 - Math.random() * Math.min(0.8, this.shake) : 1;
       const cave = world.space.cave(camera.position.x, camera.position.z, camera.position.y);
@@ -194,6 +217,25 @@
       const key = FPS.keys.name('KeyF');
       const line = this.rope || (playing && !(match.dead > 0) && !ride && this.hook());
       this.show(line ? (this.rope ? `${key} LET GO` : `${key} SLIDE DOWN THE ROPE`) : !ride ? (playing && !(match.dead > 0) ? this.doors.hint || this.power.hint : '') : this.on ? (ride.s === this.on.from ? `DEPARTING · ${key} GET OUT` : `${ride.name} · ${key} JUMP`) : `${key} ${ride.name} TO ${ride.ends[ride.s ? 0 : 1]}`);
+    }
+
+    /** Grubenbahn: rattert, öffnet Panzertore auf ihrem Weg und stößt weg, wer auf dem Gleis steht. */
+    carts(dt, playing) {
+      const { player, sound, match, camera } = this.ctx;
+      this.clack = (this.clack || 0) - dt;
+      this.bump = (this.bump || 0) - dt;
+      for (const ride of this.rides) {
+        if (!ride.track || ride.s === 0 || ride.s === 1) continue;
+        const far = ride.at.distanceTo(camera.position);
+        if (this.clack <= 0 && far < 40) { this.clack = 0.32; sound.place(ride.at, () => sound.clink(far)); }
+        if (this.doors.host) { const door = this.doors.near(ride.at, 9); if (door && door.state === 1) this.doors.turn(door, 0); }
+        const p = player.position, x = p.x - ride.at.x, z = p.z - ride.at.z, d = Math.hypot(x, z);
+        if (!playing || this.bump > 0 || match.dead > 0 || (this.on && this.on.ride === ride) || d > 1.5 || Math.abs(p.y - ride.at.y) > 1.5) continue;
+        this.bump = 1;
+        player.velocity.set(x / (d || 1) * 7, 3, z / (d || 1) * 7);
+        player.onGround = false;
+        match.hurt(null, 30, 'cart');
+      }
     }
 
     show(text) {

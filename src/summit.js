@@ -266,6 +266,33 @@
     w.doors.push({ x, y, z, alongX, half, tall, mesh, lamp, box, red: glow(0xff3b30), green: glow(0x3ddc6a) });
   }
 
+  // Grubenbahn: von der Halle durch den Querstollen und das Depot bis zum Generator
+  const TRACK = [[13, 0], [32.5, 0], [42.5, 7.5], [60, 7.5], [70, 0], [125, 0], [135, 7.5], [150, 7.5], [162.5, -5], [184, -5]];
+
+  function railway(w, k, s) {
+    const track = TRACK.map(([x, z]) => [x * s, z * s]);
+    for (let i = 1; i < track.length; i++) {
+      const [x0, z0] = track[i - 1], [x1, z1] = track[i], long = Math.hypot(x1 - x0, z1 - z0), turn = Math.atan2(x1 - x0, z1 - z0);
+      const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, sx = Math.cos(turn), sz = -Math.sin(turn);
+      for (const e of [-0.75, 0.75]) k.prop(k.B(0.1, 0.1, long + 0.3), STEEL, cx + sx * e, 0.09, cz + sz * e, [0, turn, 0]);
+      for (let d = 0.6; d < long; d += 1.2) k.prop(k.B(2.1, 0.06, 0.28), BEAM, x0 + (x1 - x0) * d / long, 0.03, z0 + (z1 - z0) * d / long, [0, turn, 0]);
+    }
+    const mesh = new THREE.Group();
+    const part = (geometry, x, y, z, color) => { const m = new THREE.Mesh(geometry, FPS.util.flat(color)); m.position.set(x, y - 0.5, z); m.castShadow = true; mesh.add(m); };   // Nullpunkt: Wagenboden
+    part(k.B(1.9, 0.14, 3.4), 0, 0.42, 0, DARK);
+    for (const e of [-1, 1]) {
+      part(k.B(0.08, 0.55, 3.4), e * 0.92, 0.76, 0, OLIVE); part(k.B(1.9, 0.55, 0.08), 0, 0.76, e * 1.68, OLIVE);
+      part(k.B(0.12, 0.1, 3.5), e * 0.94, 1.06, 0, 0xd9a520);
+      for (const f of [-1.1, 1.1]) part(new THREE.CylinderGeometry(0.28, 0.28, 0.14, 12).rotateZ(Math.PI / 2), e * 0.75, 0.3, f, 0x1b1c1f);
+      part(k.B(0.5, 0.3, 0.2), 0, 1.24, e * 1.68, DARK);
+    }
+    for (const e of [-1, 1]) { const m = new THREE.Mesh(k.B(0.34, 0.2, 0.06), new THREE.MeshBasicMaterial({ color: 0xfff3c4 })); m.position.set(0, 0.74, e * 1.8); mesh.add(m); }
+    FPS.util.compact(mesh);
+    w.root.add(mesh);
+    const v = (x, z, y = 0) => new THREE.Vector3(x * s, y, z * s);
+    w.rides.push({ mesh, track, a: v(13, 0, 0.5), b: v(184, -5, 0.5), at: v(13, 0, 0.5), exitA: v(13, 2.6), exitB: v(184, -2.2), s: 0, sag: 0, room: 0.3, wait: 9, travel: 24, phase: 0, name: 'MINE TRAIN', ends: ['THE HALL', `THE ${s > 0 ? 'EAST' : 'WEST'} GENERATOR`] });
+  }
+
   /** Seilbahn (cable) oder Lastenaufzug: Fahrkorb und Fahrplan für mountain.js. a und b: Boden des Korbs an den beiden Enden. */
   function ride(w, { a, b, exitA, exitB, cable, ...plan }) {
     const mesh = new THREE.Group(), v = (p) => new THREE.Vector3(...p);
@@ -393,6 +420,7 @@
       w.crate(8 * s, 14 * s, 1.1, TOP - 0.05); w.crate(-20 * s, 12 * s, 1.1, TOP - 0.05);
 
       cableway(w, k, s, ground);
+      railway(w, k, s);
       for (const rope of ROPES) ropeway(w, k, s, ground, rope);
       // Lastenaufzug in der Halle: vom Boden auf den Balkon
       ride(w, { a: [16.3 * s, 0.1, 8.2 * s], b: [16.3 * s, G1, 8.2 * s], exitA: [16.3 * s, 0, 5.6 * s], exitB: [16.3 * s, G1, 11.6 * s], wait: 6, travel: 6, phase: s > 0 ? 0 : 0.5, name: 'LIFT', ends: ['THE HALL', 'THE GALLERY'] });
