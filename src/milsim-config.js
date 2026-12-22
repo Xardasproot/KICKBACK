@@ -12,6 +12,8 @@
 
     // Ergänzt CONFIG.realistic: noch etwas schwerfälliger
     move: { speed: 3.1, jumpVelocity: 4.6, adsSpeedFactor: 0.5, move: { sprint: 5.4, crouchSpeed: 0.55, mantle: { time: 0.85, exitSpeed: 1 } } },
+    // Modus MAYHEM: schnellere Beine, kurzer Tod, kräftiges Wegschleudern
+    fun: { deathTime: 4, skip: 1.5, push: 0.7, move: { speed: 5.2, jumpVelocity: 6.6, adsSpeedFactor: 0.7, move: { sprint: 8.6, crouchSpeed: 0.6, mantle: { time: 0.4, exitSpeed: 3 } } } },
     proneSpeed: 0.8,      // m/s im Liegen
     proneEye: 0.36,
     proneHeight: 0.6,
@@ -128,8 +130,116 @@
       recoil: { pitch: 0.062, yaw: 0.02, permanent: 0.3, recover: 6, shake: 0.55, fovKick: 4 }, pattern: [[1, 0.3], [1, -0.3]]
     }
   };
-  const PRIMARIES = ['ar15', 'ak', 'famas', 'smg', 'dmr', 'sniper', 'lmg', 'pump', 'rocket'];
-  const SIDEARMS = ['pistol', 'deagle'];
+  Object.assign(GUNS, {
+    scar: {
+      name: 'SCAR-H', kind: 'BATTLE RIFLE', caliber: '7.62 × 51', velocity: 800, drag: 0.001, damage: 88, pen: 56, wall: 0.68, modes: ['auto', 'semi'], mags: 6, weight: 4.6, zero: 100,
+      info: 'Full-size cartridge on full auto. Two hits, plate or not – if you can hold it down. Only 20 rounds.',
+      fireInterval: 0.105, reloadTime: 2.6, reloadEmpty: 3.5, adsTime: 0.34, adsFov: 45, magSize: 20, handling: 1.2, flash: 1.7, loud: 1.3,
+      spread: { base: 0.04, ads: 0.0007, perShot: 0.0009, max: 0.007, recover: 0.018, move: 0.016, air: 0.09 },
+      recoil: { pitch: 0.026, yaw: 0.012, escalation: 0, permanent: 0.74, recover: 6, shake: 0.5, fovKick: 3 },
+      pattern: [[1.5, 0.2], [1.3, -0.4], [1.2, -0.7], [1.1, 0.3], [1.1, 0.8], [1, 0.9], [1, -0.2], [1, -0.8], [1, -0.4]]
+    },
+    kar: {
+      name: 'KAR98K', kind: 'BOLT ACTION', caliber: '7.92 × 57', velocity: 760, drag: 0.0009, damage: 128, pen: 62, wall: 0.85, modes: ['bolt'], mags: 9, weight: 3.9, zero: 100, boltUnscopeDelay: 0.35,
+      info: 'Iron sights, five rounds, one shot per second. Chest hits kill. Lighter and quicker than the AWM.',
+      fireInterval: 1.15, reloadTime: 2.5, reloadEmpty: 2.9, adsTime: 0.3, adsFov: 42, magSize: 5, handling: 1.1, flash: 1.9, loud: 1.4,
+      spread: { base: 0.05, ads: 0.0004, perShot: 0.01, max: 0.02, recover: 0.04, move: 0.02, air: 0.1 },
+      recoil: { pitch: 0.06, yaw: 0.016, escalation: 0, permanent: 0.4, recover: 4, shake: 0.7, fovKick: 5, roll: 0.03 }, pattern: [[1, 0.3], [1, -0.2]],
+      viewKick: { back: 0.16, up: 0.03, rise: 0.34, roll: 0.12, side: 0.02 }
+    },
+    p90: {
+      name: 'P90', kind: 'PERSONAL DEFENSE', caliber: '5.7 × 28', velocity: 715, drag: 0.0021, damage: 35, pen: 24, wall: 0.16, modes: ['auto', 'semi'], mags: 5, weight: 2.8, zero: 75,
+      info: '50 rounds and a red dot. Barely kicks, eats plates slowly, empties before you notice.',
+      fireInterval: 0.067, reloadTime: 2.7, reloadEmpty: 3.3, adsTime: 0.21, adsFov: 55, magSize: 50, handling: 0.75, flash: 0.8, loud: 0.8,
+      spread: { base: 0.022, ads: 0.0014, perShot: 0.0004, max: 0.006, recover: 0.03, move: 0.008, air: 0.07 },
+      recoil: { pitch: 0.0068, yaw: 0.006, escalation: 0, permanent: 0.7, recover: 8, shake: 0.2, fovKick: 1.4 }, pattern: RIFLE
+    },
+    m79: {
+      sound: 'thump', near: 14, reach: 120, name: 'M79', kind: 'GRENADE LAUNCHER', caliber: '40 × 46 MM', modes: ['semi'], projectile: 'grenade40', mags: 11, weight: 2.9, zero: 0,
+      info: 'One 40 mm grenade at a time, in a high arc. Clears trenches from above. Arms at any range – mind your own feet.',
+      fireInterval: 0.4, reloadTime: 2.6, reloadEmpty: 2.6, autoReloadDelay: 0, adsTime: 0.28, adsFov: 60, magSize: 1, handling: 0.95, flash: 1.4, velocity: 76, pen: 0, wall: 0, drag: 0, damage: 95, loud: 0.8,
+      spread: { base: 0.03, ads: 0.003, perShot: 0, max: 0.01, recover: 0.05, move: 0.01, air: 0.05 },
+      recoil: { pitch: 0.05, yaw: 0.012, escalation: 0, permanent: 0.3, recover: 5, shake: 0.5, fovKick: 4, roll: 0.02 }, pattern: [[1, 0.2]]
+    },
+    revolver: {
+      name: '.44 MAGNUM', kind: 'SIDEARM', caliber: '.44 MAG', velocity: 440, drag: 0.0024, damage: 60, pen: 17, wall: 0.2, modes: ['semi'], mags: 4, weight: 1.4, zero: 25, side: true,
+      info: 'Six rounds, dead accurate, slow to reload. Goes through helmets.',
+      fireInterval: 0.32, reloadTime: 2.7, reloadEmpty: 2.7, adsTime: 0.19, adsFov: 52, magSize: 6, handling: 0.65, flash: 1.6, loud: 1.1,
+      spread: { base: 0.026, ads: 0.0016, perShot: 0.003, max: 0.015, recover: 0.02, move: 0.01, air: 0.06 },
+      recoil: { pitch: 0.05, yaw: 0.014, permanent: 0.3, recover: 6, shake: 0.5, fovKick: 3.5 }, pattern: [[1, 0.3], [1, -0.3]]
+    },
+    g18: {
+      name: 'GLOCK 18', kind: 'MACHINE PISTOL', caliber: '9 × 19', velocity: 360, drag: 0.0025, damage: 34, pen: 9, wall: 0.1, modes: ['auto', 'semi'], mags: 3, weight: 0.9, zero: 25, side: true,
+      info: '33 rounds at 1200 a minute from one hand. A last resort that works at arm\'s length and nowhere else.',
+      fireInterval: 0.05, reloadTime: 1.7, reloadEmpty: 2.3, adsTime: 0.16, adsFov: 60, magSize: 33, handling: 0.55, flash: 0.8, loud: 0.7,
+      spread: { base: 0.03, ads: 0.004, perShot: 0.0016, max: 0.024, recover: 0.03, move: 0.01, air: 0.06 },
+      recoil: { pitch: 0.017, yaw: 0.012, escalation: 0, maxHeat: 14, permanent: 0.6, recover: 7, shake: 0.26, fovKick: 1.8, roll: 0.02 }, pattern: [[1.2, 0.3], [1.1, -0.5], [1, 0.6], [1, 0.4], [1, -0.6], [1, -0.4]],
+      viewKick: { back: 0.05, up: 0.012, rise: 0.18, roll: 0.06, side: 0.012 }
+    }
+  });
+
+  // Nur im Modus MAYHEM: fünf neue und die Super-Waffen des normalen Spiels. crazy sperrt sie in REALISTIC.
+  const FUN = {
+    shotgun: { name: 'SUPER SHOTGUN', kind: 'ARCADE CLASSIC', info: 'Four barrels, two at a time. Things leave the trench.', caliber: '4 BORE', velocity: 380, drag: 0.006, damage: 26, pen: 12, wall: 0.1, modes: ['semi'], mags: 30, weight: 5, zero: 25, loud: 1.5, handling: 0.9, reloadEmpty: 1.45, pattern: [[1, 0.2]] },
+    rail: { name: 'RAIL-CANNON', kind: 'ARCADE CLASSIC', info: 'A trench becomes a crater.', caliber: '', modes: ['semi'], mags: 20, weight: 9, zero: 0, handling: 1.2, pattern: [[1, 0]] },
+    nova: { name: 'SUPERNOVA', kind: 'ARCADE CLASSIC', info: 'Brings a black hole to a gunfight.', caliber: '', modes: ['semi'], mags: 20, weight: 9, zero: 0, handling: 1.2, pattern: [[1, 0]] },
+    ragnarok: { name: 'RAGNARÖK', kind: 'ARCADE CLASSIC', info: 'Orbital lance and meteors. Sorry, neighbours.', caliber: '', modes: ['semi'], mags: 20, weight: 9, zero: 0, handling: 1.2, pattern: [[1, 0]] },
+    minigun: {
+      name: 'M134 MINIGUN', kind: 'WAR CRIME', caliber: '7.62 × 51', velocity: 830, drag: 0.001, damage: 44, pen: 46, wall: 0.6, modes: ['auto'], mags: 9, weight: 10, zero: 80, tracer: 2,
+      info: '500 rounds, 1800 a minute, carried by hand. Aiming is a suggestion.',
+      fireInterval: 0.033, reloadTime: 4.5, reloadEmpty: 4.5, adsTime: 0.4, adsFov: 62, magSize: 500, handling: 1.2, flash: 1.6, loud: 1.1,
+      spread: { base: 0.03, ads: 0.013, perShot: 0.0002, max: 0.01, recover: 0.02, move: 0.012, air: 0.05 },
+      recoil: { pitch: 0.0045, yaw: 0.005, escalation: 0, permanent: 0.5, recover: 8, shake: 0.24, fovKick: 1 }, pattern: RIFLE,
+      viewKick: { back: 0.02, up: 0.006, rise: 0.05, roll: 0.03, side: 0.008 }
+    },
+    flamer: {
+      sound: 'flame', name: 'M2 FLAMETHROWER', kind: 'WAR CRIME', caliber: 'NAPALM', velocity: 26, drag: 0, damage: 11, pen: 0, wall: 0, modes: ['auto'], mags: 9, weight: 8, zero: 0, flame: { range: 17, angle: 0.17 }, reach: 15,
+      info: 'Turns trenches into ovens. The ground keeps burning – also under you.',
+      fireInterval: 0.06, reloadTime: 3, reloadEmpty: 3, adsTime: 0.25, adsFov: 68, magSize: 150, handling: 1, flash: 0.01, loud: 0.3,
+      spread: { base: 0.02, ads: 0.01, perShot: 0, max: 0.01, recover: 0.05, move: 0.005, air: 0.02 },
+      recoil: { pitch: 0.0006, yaw: 0.0006, escalation: 0, permanent: 0.2, recover: 9, shake: 0.05, fovKick: 0.2 }, pattern: [[1, 0.2], [1, -0.2]],
+      viewKick: { back: 0.004, up: 0.002, rise: 0.01, roll: 0.01, side: 0.004 }
+    },
+    chicken: {
+      sound: 'cluck', reach: 60, name: 'EGGSTERMINATOR', kind: 'POULTRY', caliber: '1 CHICKEN', velocity: 24, drag: 0, pen: 0, wall: 0, projectile: 'chicken', modes: ['semi'], mags: 20, weight: 4, zero: 0, damage: 110,
+      info: 'Fires angry chickens. They run to the nearest enemy and explode. No, really.',
+      fireInterval: 0.5, reloadTime: 2.2, reloadEmpty: 2.2, adsTime: 0.2, adsFov: 64, magSize: 4, handling: 0.8, flash: 0.01, loud: 0.4,
+      spread: { base: 0.02, ads: 0.01, perShot: 0, max: 0.01, recover: 0.05, move: 0.01, air: 0.04 },
+      recoil: { pitch: 0.03, yaw: 0.01, escalation: 0, permanent: 0.2, recover: 6, shake: 0.3, fovKick: 2 }, pattern: [[1, 0.2]]
+    },
+    mgl: {
+      sound: 'thump', near: 12, reach: 110, name: 'M32 MGL', kind: 'GRENADE LAUNCHER', caliber: '6 × 40 MM', velocity: 76, drag: 0, pen: 0, wall: 0, projectile: 'grenade40', modes: ['semi'], mags: 12, weight: 5.3, zero: 0, damage: 95,
+      info: 'Six grenades in three seconds. Diplomacy.',
+      fireInterval: 0.42, reloadTime: 3.6, reloadEmpty: 3.6, adsTime: 0.25, adsFov: 62, magSize: 6, handling: 0.9, flash: 1.2, loud: 0.8,
+      spread: { base: 0.03, ads: 0.006, perShot: 0.004, max: 0.02, recover: 0.05, move: 0.01, air: 0.05 },
+      recoil: { pitch: 0.035, yaw: 0.01, escalation: 0, permanent: 0.3, recover: 6, shake: 0.4, fovKick: 3 }, pattern: [[1, 0.2], [1, -0.3]]
+    },
+    davy: {
+      sound: 'thump', near: 45, reach: 130, name: 'DAVY CROCKETT', kind: 'TACTICAL NUKE', caliber: '20 TONS TNT', velocity: 44, drag: 0, pen: 0, wall: 0, projectile: 'davy', modes: ['semi'], mags: 20, weight: 12, zero: 0, damage: 320,
+      info: 'A real thing from 1961. Fire it far away. Further. No, further than that.',
+      fireInterval: 1, reloadTime: 6, reloadEmpty: 6, adsTime: 0.45, adsFov: 58, magSize: 1, handling: 1.4, flash: 3, loud: 1.6,
+      spread: { base: 0.02, ads: 0.004, perShot: 0, max: 0.01, recover: 0.05, move: 0.01, air: 0.05 },
+      recoil: { pitch: 0.12, yaw: 0.02, escalation: 0, permanent: 0.2, recover: 3, shake: 1, fovKick: 9, roll: 0.04 }, pattern: [[1, 0.2]]
+    }
+  };
+  for (const [id, gun] of Object.entries(FUN)) GUNS[id] = { ...gun, crazy: true };
+
+  // Geschosse mit Flugbahn, die nur diese Waffen verschießen (walk: läuft auf Gegner zu, trip: zündet, wenn ein Gegner so nah kommt)
+  Object.assign(FPS.CONFIG.projectiles, {
+    grenade40: { speed: 76, gravity: 13, radius: 5.5, damage: 95, vehicle: 120, life: 8, launchSpeed: 16, launchLift: 9, shockwaveTime: 0.35, debris: 40, cover: true },
+    claymore: { speed: 0, gravity: 14, radius: 6, damage: 170, vehicle: 150, fuse: 900, trip: 2.6, launchSpeed: 18, launchLift: 9, shockwaveTime: 0.35, debris: 40, cover: true, soft: true },
+    chicken: { speed: 24, gravity: 14, radius: 5, damage: 110, vehicle: 150, fuse: 14, walk: 8.5, launchSpeed: 20, launchLift: 13, shockwaveTime: 0.35, debris: 40, soft: true },
+    davy: { speed: 44, gravity: 9, radius: 26, damage: 320, vehicle: 900, life: 12, atom: 1, launchSpeed: 40, launchLift: 26, shockwaveTime: 1.2, debris: 160 },
+    // Rufe des Modus MAYHEM
+    piano: { speed: 0, gravity: 16, radius: 7, damage: 260, vehicle: 500, life: 12, launchSpeed: 24, launchLift: 16, shockwaveTime: 0.5, debris: 90 },
+    napalm: { speed: 0, gravity: 14, radius: 4.5, damage: 60, vehicle: 60, life: 12, launchSpeed: 6, launchLift: 4, shockwaveTime: 0.4, debris: 20, burn: true },
+    fatman: { speed: 0, gravity: 1.2, radius: 48, damage: 899, vehicle: 900, life: 20, atom: 2.4, launchSpeed: 50, launchLift: 34, shockwaveTime: 1.4, debris: 160, cover: true },
+    drone: { speed: 0, gravity: 0, radius: 6, damage: 170, vehicle: 380, life: 9, launchSpeed: 18, launchLift: 10, shockwaveTime: 0.4, debris: 60, cover: true }
+  });
+
+  const PRIMARIES = ['ar15', 'ak', 'famas', 'scar', 'smg', 'p90', 'dmr', 'kar', 'sniper', 'lmg', 'pump', 'm79', 'rocket'];
+  const SIDEARMS = ['pistol', 'revolver', 'deagle', 'g18'];
+  const CRAZY = Object.keys(FUN);
   // Fest eingebaute MGs auf der Map
   const HMG = { id: 'mg', name: 'M2 .50 CAL', kind: 'EMPLACEMENT', caliber: '.50 BMG', velocity: 890, drag: 0.0005, damage: 120, pen: 100, wall: 1.3, tracer: 3, loud: 1.6, zero: 100, spread: { ads: 0.0022 } };
 
@@ -158,12 +268,14 @@
   /** Werte einer Waffe, passend zum laufenden Modus. */
   FPS.gun = (id) => (FPS.sim && Object.hasOwn(ready, id) ? ready[id] : base[id]);
 
+  FPS.fun = false;     // Modus MAYHEM, schaltet ebenfalls match.js
+
   const byColor = new Map();
   for (const [name, { resist, colors }] of Object.entries(CONFIG.materials)) for (const color of colors) byColor.set(color, { name, resist });
   /** Material eines Bauteils; null = Erde und Fels, da kommt nichts durch. */
   const materialOf = (mesh) => (mesh.material && mesh.material.color && !mesh.material.vertexColors ? byColor.get(mesh.material.color.getHex()) || null : null);
 
-  FPS.milsim = { GUNS: ready, PRIMARIES, SIDEARMS, HMG, materialOf, merge };
+  FPS.milsim = { GUNS: ready, PRIMARIES, SIDEARMS, CRAZY, HMG, materialOf, merge };
 
   // Selbsttest: alte Waffen unverändert, neue vollständig, FPS.gun schaltet mit dem Modus um.
   {

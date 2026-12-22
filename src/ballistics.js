@@ -68,6 +68,8 @@
     return aside > 0.22 ? 3 : 2;
   }
 
+  const POP = { radius: 3, launchSpeed: 12, launchLift: 8, shockwaveTime: 0.22, debris: 8 };
+
   class Ballistics {
     /** ctx: { world, net, match, player, camera, bots(), vehicles, tracers, impact(hit, groß), sound, rig, playing() } */
     constructor(ctx) {
@@ -170,6 +172,9 @@
         }
       }
       const reach = best ? best.distance : length;
+      if (b.by && match.fun) {   // Hühner lassen sich abschießen. shortcut: nur die eigene Kopie; bei fremden Hühnern knallt es erst, wenn der Besitzer es meldet
+        for (const p of this.ctx.projectiles().list) if (p.cfg.walk && p.by && passes(b.at, dir, reach, { x: p.at.x, y: p.at.y - 0.8, z: p.at.z }, 0.4)) p.fuse = 0;
+      }
       if (b.by === 'me') {
         for (const [id, remote] of net.remotes) {
           const at = remote.group.position;
@@ -194,12 +199,26 @@
       return best;
     }
 
+    /** MAYHEM-Ereignis EXPLOSIVE BULLETS: jeder Einschlag knallt. */
+    pop(b, at) {
+      const { match, explosions, sound, camera } = this.ctx;
+      if (!match.party || match.party.id !== 'ammo') return false;
+      if (this.popped && b.age < 0.2 && performance.now() - this.popped < 50) return true;   // Minigun: nicht jede Kugel einzeln
+      this.popped = performance.now();
+      explosions.spawn(at, new THREE.Vector3(0, 1, 0), POP);
+      sound.explosion(at.distanceTo(camera.position) + 45);
+      if (b.by === 'me') match.blast(at, POP, 32, b.gun.id);
+      else if (b.by) this.ctx.bots().blast(b.by, at, POP, 32, b.gun.id);
+      return true;
+    }
+
     /** Körpertreffer. Schwere Kugeln gehen durch und fliegen mit halber Kraft weiter. */
     wound(b, hit, dir) {
       const { match, blood } = this.ctx;
       const { gun } = b;
       const damage = gun.damage * b.v.length() / gun.velocity;
       blood(hit.point, dir);
+      this.pop(b, hit.point);
       if (b.by === 'me') match.shoot(hit.foe, gun, hit.zone === 1, dir, damage, hit.zone);
       else this.ctx.bots().strike(b.by, hit.foe, damage, hit.zone === 1, undefined, gun.id, hit.zone);
       if (gun.pen < 40) return null;
@@ -220,6 +239,7 @@
         if (b.by) vehicles.hit(vehicle, gun.damage * vehicle.cfg.bullet, b.by === 'me' ? vehicles.me : b.by.id, gun.id);
         return null;
       }
+      if (this.pop(b, hit.point)) return null;
       const material = FPS.milsim.materialOf(hit.object);
       if (material && b.wall > 0) {
         // Dicke: vom weitesten Punkt, den die Kugel schaffen könnte, zurück auf dasselbe Bauteil schauen

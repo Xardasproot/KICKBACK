@@ -63,6 +63,19 @@
       this.noise({ duration: 0.7, gain: 0.8 * g, type: 'bandpass', from: 900, to: 2600, wet: 0.3 });
       this.tone({ from: 160, to: 45, duration: 0.25, gain: 0.8 * g });
     }
+    // ---------- Modus MAYHEM ----------
+    flame(distance) { const g = Math.max(0, 1 - distance / 60); if (g > 0.05) this.noise({ duration: 0.22, gain: 0.3 * g, type: 'bandpass', from: 700, to: 260, attack: 0.03 }); }
+    thump(distance) { const g = Math.max(0, 1 - distance / 120); if (g > 0.05) { this.tone({ from: 190, to: 50, duration: 0.18, gain: 1.1 * g }); this.noise({ duration: 0.12, gain: 0.6 * g, from: 900, to: 200 }); } }
+    cluck(distance = 0) {
+      const g = Math.max(0, 1 - distance / 60);
+      if (g < 0.05) return;
+      for (let i = 0; i < 3; i++) this.tone({ wave: 'sawtooth', from: 620 + i * 60, to: i === 2 ? 1150 : 430, duration: i === 2 ? 0.2 : 0.07, gain: 0.2 * g, delay: i * 0.1 });
+    }
+    moo(distance) { const g = Math.max(0, 1 - distance / 130); if (g > 0.05) { this.tone({ wave: 'sawtooth', from: 150, to: 105, duration: 1.1, gain: 0.3 * g, wet: 0.4 }); this.tone({ wave: 'square', from: 76, to: 54, duration: 1.1, gain: 0.12 * g }); } }
+    siren() { for (const [from, to, delay] of [[280, 620, 0], [620, 280, 1.5]]) this.tone({ wave: 'sawtooth', from, to, duration: 1.6, gain: 0.22, delay, wet: 0.5 }); }
+    doom(distance) { const g = 1 / (1 + distance / 160); this.noise({ duration: 5, gain: 1.3 * g, from: 300, to: 30, delay: 0.2, long: 1 }); this.tone({ from: 52, to: 18, duration: 4, gain: 1.4 * g, delay: 0.1 }); }
+    pianoCrash(distance) { const g = Math.max(0, 1 - distance / 130); if (g > 0.04) for (let i = 0; i < 14; i++) this.tone({ wave: 'triangle', from: 80 * 2 ** (Math.random() * 4.5), duration: 1.2 + Math.random(), gain: 0.16 * g, delay: Math.random() * 0.12, wet: 0.5 }); }
+    beat(n) { this.tone({ from: 130, to: 42, duration: 0.18, gain: 0.8 }); this.noise({ duration: 0.05, gain: 0.25, type: 'highpass', from: 6000, delay: 0.24 }); this.tone({ wave: 'square', from: [220, 262, 330, 392, 330, 262, 294, 247][n % 8], duration: 0.16, gain: 0.14, delay: 0.24 }); }
     clink(distance) { const g = Math.max(0, 1 - distance / 40); if (g > 0.05) this.click(1900 + Math.random() * 500, 0, 0.4 * g); }
     fizz(distance) { const g = Math.max(0, 1 - distance / 70); if (g > 0.03) this.noise({ duration: 2.2, gain: 0.35 * g, type: 'bandpass', from: 3200, to: 1500, attack: 0.1 }); }
     boing(distance) { const g = Math.max(0, 1 - distance / 90); if (g > 0.03) { this.tone({ wave: 'triangle', from: 180, to: 760, duration: 0.28, gain: 0.8 * g }); this.tone({ wave: 'square', from: 90, to: 380, duration: 0.3, gain: 0.25 * g, delay: 0.03 }); } }

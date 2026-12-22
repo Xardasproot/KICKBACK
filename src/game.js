@@ -222,6 +222,7 @@
     const start = origin.clone().add(new THREE.Vector3(0.16 * (1 - weapons.ads), -0.13 * (1 - weapons.ads) - 0.05, -0.9).applyQuaternion(aim));
     const spread = weapons.spread(player);
     soldier.shot(weapon, origin, start, () => scatter(spread));
+    if (match.fun && cfg.launch) player.launch(new THREE.Vector3(0, 0, -1).applyQuaternion(aim), cfg.launch);
     const big = cfg.flash > 1.5 || cfg.scope;
     worldFlash.color.set(0xffb347);
     viewFlash.color.copy(worldFlash.color);
@@ -235,7 +236,7 @@
   }
 
   weapons.onShot = (weapon, scale, heat) => {
-    if (FPS.sim && !weapon.cfg.projectile) return simShot(weapon);
+    if (FPS.sim && weapon.cfg.velocity && !weapon.cfg.projectile) return simShot(weapon);
     const cfg = weapon.cfg;   // Werte samt Aufsätzen
     const sniper = cfg.id === 'sniper';
     const spread = weapons.spread(player);
@@ -276,7 +277,7 @@
     // Mitspieler sehen die Leuchtspur (Super-Waffen zeigen dort nur den Strahl).
     if (!cfg.projectile) net.event({ e: 'shot', a: [...start.toArray(), ...end.toArray()].map((v) => Math.round(v * 100) / 100), w: cfg.id, p: Math.round(weapon.power * 100) / 100 || 1, n: cfg.quiet ? 1 : undefined });
 
-    if (match.real) { /* REALISTIC: der Rückstoß bleibt in der Kamera */ }
+    if (match.real && !match.fun) { /* REALISTIC: der Rückstoß bleibt in der Kamera */ }
     else if (cfg.launch) player.launch(direction, cfg.launch);
     else player.applyKnockback(direction, cfg.recoil.knockback);
 
@@ -434,6 +435,8 @@
     ragdolls.clear();
     projectiles.clear();
     ballistics.clear();
+    fire.clear();
+    mayhem.clear();
     vehicles.clear();
     tactics.reset();
     const map = FPS.MAPS[id];
@@ -442,7 +445,7 @@
     world.load(id);
     targets.load(map.targets);
     player.spawn();
-    net.map = id;
+    net.map = FPS.mayhemMap = id;
     turrets.reset();
     artillery.load();
     vehicles.load();
@@ -514,10 +517,10 @@
     const start = vec(a[0], a[1], a[2]);
     const end = vec(a[3], a[4], a[5]);
     if (start.distanceTo(end) > 300) return;
-    if (match.sim) {   // fliegt hier als Kugel zum Ansehen mit, der Knall kommt nach der Entfernung
-      const known = Object.hasOwn(FPS.milsim.GUNS, msg.w) ? msg.w : 'ar15';
+    const known = Object.hasOwn(FPS.milsim.GUNS, msg.w) ? msg.w : 'ar15';
+    if (match.sim && FPS.milsim.GUNS[known].velocity) {   // fliegt hier als Kugel zum Ansehen mit, der Knall kommt nach der Entfernung
       if (known === 'mg') turrets.fired(id);
-      return soldier.remoteShot(start, end.sub(start).normalize(), known, msg.n === 1);
+      return soldier.remoteShot(start, end.sub(start).normalize(), known, msg.n === 1, id);
     }
     const gun = gunshipGun(msg.w);
     if (gun) {   // Gunship-Einschlag eines Mitspielers
@@ -583,6 +586,12 @@
     if (world.breakables.brokenIds.length) loadMap(net.map);   // Häuser und Bäume der letzten Runde wieder aufbauen
     projectiles.clear();
     ballistics.clear();
+    fire.clear();
+    mayhem.clear();
+    if (match.fun && !vehicles.list.length && FPS.MAPS[net.map].madVehicles) {   // MAYHEM stellt auch auf Maps ohne Fahrzeuge welche hin
+      for (const spec of FPS.MAPS[net.map].madVehicles) vehicles.add(spec);
+      borrowed = true;
+    }
     vehicles.reset();
     tactics.reset();
     turrets.reset();
@@ -603,12 +612,15 @@
     if (match.sim) soldier.reset();
   };
   match.onSim = () => {   // Kriegssimulation an oder aus: Waffenwerte, Anzeige und Auswahl umstellen
-    if (match.sim === simShown) return;
-    simShown = match.sim;
+    if (borrowed && !match.fun) { borrowed = false; loadMap(net.map); }   // geliehene Fahrzeuge verschwinden vor jedem anderen Modus
+    const shown = match.fun ? 2 : match.sim ? 1 : 0;
+    if (shown === simShown) return;
+    simShown = shown;
+    hud.root.classList.toggle('fun', match.fun);
     weapons.refit();
     ballistics.clear();
     soldier.show(match.sim);
-    menu.setSim(match.sim);
+    menu.setSim(match.sim, match.fun);
     if (!match.allowed(primary)) primary = 'ar15';
     if (weapons.current) {
       weapons.select(primary);
@@ -634,7 +646,8 @@
 
   /** Zwischen Hauptwaffe (1) und Zweitwaffe (2) wechseln, Mausrad schaltet um. Gun Game gibt die Waffe vor. */
   let primary = 'ar15';
-  let simShown = false;
+  let simShown = 0;         // 0 normal, 1 REALISTIC, 2 MAYHEM
+  let borrowed = false;
   const secondary = () => (match.sim ? menu.side : 'deagle');   // in REALISTIC wählbar
   function swapWeapon() {
     if (match.forced) return;
@@ -716,8 +729,15 @@
     }
   });
   bots.ctx.ballistics = ballistics;
+  Object.assign(ballistics.ctx, { explosions, projectiles: () => projectiles });
+  // Modus MAYHEM: Feuer und Kriegsereignisse
+  const fire = bots.ctx.fire = projectiles.ctx.fire = new FPS.Fire({ world, net, match, player, bots: () => bots, smoke, sound, camera });
+  const mayhem = match.mayhem = new FPS.Mayhem({
+    scene, world, net, match, player, bots: () => bots, artillery, projectiles, fire, smoke, explosions, sound, hud, rig, camera, weapons,
+    give: (id) => { weapons.select(id); if (playing) hud.setWeapon(weapons.current.cfg); }
+  });
   const soldier = match.soldier = weapons.soldier = new FPS.Soldier({
-    net, match, player, weapons, rig, sound, hud, camera, world, tactics, ballistics, main: () => primary, side: secondary
+    net, match, player, weapons, rig, sound, hud, camera, world, tactics, ballistics, fire, main: () => primary, side: secondary
   });
 
   const menu = new FPS.Menu({
@@ -984,6 +1004,8 @@
       vehicles.place();
       match.update(dt);
       soldier.update(dt);
+      fire.update(dt);
+      mayhem.update(dt);
       tactics.update(dt);
       medic.update(dt);
     }
@@ -1029,6 +1051,7 @@
       }
       vehicles.control(input);
       if (vehicles.list.length) vehicles.pushOut(player);
+      if (match.fun) mayhem.control(dt, input);
       if (match.sim) soldier.control(dt, input);
       tactics.control(dt, input);
       if (!cheats.frame(dt, input)) player.update(dt, input, weapons.ads > 0.5, (current.cfg.moveSpeedFactor || 1) * slow * match.speedFactor * (match.sim ? soldier.pace : 1));

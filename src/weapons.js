@@ -294,12 +294,12 @@
       }
       const flashSize = cfg.flash || { ar15: 1.1, lmg: 1.5, rocket: 3.2, deagle: 2, shotgun: 3, sniper: 2.1, rail: 4, nova: 8, ragnarok: 9 }[cfg.id];
       this.fx.flash.trigger(flashSize * (cfg.quiet ? 0.3 : 1), { rail: 0x6fe6ff, nova: 0xc9a8ff, ragnarok: 0xff4a2a }[cfg.id]);
-      if (cfg.caliber) this.sound.gunshot(cfg, 0, cfg.quiet); else this.sound.shot(cfg.id, cfg.quiet);
+      if (cfg.sound) this.sound[cfg.sound](0); else if (cfg.caliber) this.sound.gunshot(cfg, 0, cfg.quiet); else this.sound.shot(cfg.id, cfg.quiet);
 
       if (cfg.id === 'ar15' || cfg.id === 'lmg') this.eject(w, 0xf2b134, 0.018);
-      if (FPS.sim && ['ak', 'famas', 'smg', 'dmr', 'pistol'].includes(cfg.id)) this.eject(w, 0xf2b134, cfg.id === 'smg' || cfg.id === 'pistol' ? 0.013 : 0.02);
+      if (FPS.sim && ['ak', 'famas', 'smg', 'dmr', 'pistol', 'scar', 'p90', 'g18', 'minigun'].includes(cfg.id)) this.eject(w, 0xf2b134, ['smg', 'pistol', 'p90', 'g18'].includes(cfg.id) ? 0.013 : 0.02);
       if (cfg.id === 'deagle') this.eject(w, 0xf2b134, 0.026);
-      if (cfg.id === 'sniper') w.cycling = { step: 0 };
+      if (cfg.id === 'sniper' || cfg.id === 'kar') w.cycling = { step: 0 };
     }
 
     eject(w, color, size) {
@@ -326,6 +326,7 @@
         if (!w.cfg.mags) w.ammo = w.cfg.magSize;
         else if (FPS.magazines.load(w)) w.reloading = 1e-4;   // nächste Schrotpatrone
         else this.soldier.magTime = 1.8;
+        if (FPS.fun) FPS.magazines.stock(w, false);           // MAYHEM: Munition geht nie aus
       }
     }
 

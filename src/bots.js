@@ -118,7 +118,7 @@
       this.tactics.reset();
       this.list.forEach((bot, i) => {
         bot.score = bot.zoneTime = bot.kills = bot.deaths = bot.best = bot.run = 0;
-        const kit = FPS.BotTactics.GUNS;
+        const kit = match.fun ? FPS.BotTactics.FUN : FPS.BotTactics.GUNS;
         bot.weapon = match.sim ? kit[Math.floor(i / 2) % kit.length] : match.mode === 'gg' ? FPS.LADDER[0] : (this.ctx.conquest.active ? GUNS_CONQUEST : match.real ? GUNS_REAL : GUNS)[Math.floor(i / (match.teams ? 2 : 1)) % 5];
         this.spawn(bot);
         bot.wait = rand(0, 1.5);
@@ -433,6 +433,7 @@
       const forward = this.aimDir(bot, 0);
       const right = new THREE.Vector3(Math.cos(bot.player.yaw), 0, -Math.sin(bot.player.yaw));
       const start = origin.clone().addScaledVector(forward, 0.8).addScaledVector(right, 0.12).setY(origin.y - 0.12 + forward.y * 0.8);
+      if (gun.flame) return this.ctx.fire.jet(start, forward, gun, bot);
       for (let i = 0; i < (gun.pellets || 1); i++) ballistics.fire({ gun, origin, dir: this.aimDir(bot, gun.spread.ads), by: bot, start, skip, zero: range });
       ballistics.report(gun, start, forward, false);
       if (bot.turret) turrets.fired(bot.id);
@@ -449,7 +450,7 @@
         sound.launch(origin.distanceTo(camera.position));
         return;
       }
-      if (match.sim) return this.volley(bot, FPS.gun(cause), origin, bot.turret || vehicle, range);
+      if (match.sim && FPS.gun(cause).velocity) return this.volley(bot, FPS.gun(cause), origin, bot.turret || vehicle, range);
       this.ray.set(origin, forward);
       const solids = bot.turret ? world.solids.filter((o) => o.userData.turret !== bot.turret) : vehicle ? world.solids.filter((o) => o.userData.vehicle !== vehicle) : world.solids;
       const wall = this.ray.intersectObjects(solids, false)[0];

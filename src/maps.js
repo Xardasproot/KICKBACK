@@ -438,6 +438,8 @@
       zone: [0, 0, 0.4, 4],
       flags: [{ name: 'A', title: 'WEST VILLAGE', x: -90, z: -2, r: 13 }, { name: 'B', title: 'SOUTH TRENCH', x: 0, z: 46, r: 16 }, { name: 'C', title: 'NO MAN\'S LAND', x: 0, z: 0, r: 25 }, { name: 'D', title: 'NORTH TRENCH', x: 0, z: -46, r: 16 }, { name: 'E', title: 'EAST VILLAGE', x: 90, z: 2, r: 13 }],
       packs: [[0, 63], [0, -63], [64, 0], [-64, 0], [92, 12, 1.6], [-92, -12, 1.6], [-61, 92], [61, -92]],
+      flood: 1.35,   // MAYHEM: so hoch steht das Wasser in den Gräben
+      madVehicles: [['heli', 74, 108, 0, 0], ['heli', -74, -108, Math.PI, 1], ['jeep', -84, 108, 0, 0], ['jeep', 84, -108, Math.PI, 1]],
       build: (w) => FPS.frontline.build(w),
       targets: {}
     },

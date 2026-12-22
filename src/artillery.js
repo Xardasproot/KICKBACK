@@ -213,6 +213,7 @@
       rig.addShake(1.3 * Math.max(0, 1 - distance / 45));
       // Wer hinter einer Wand oder im Nachbargraben steht, ist sicher
       if (by === 'me') match.blast(point, CFG, CFG.damage, 'arty', (body) => this.covered(point, body));
+      else if (by === 'wild') match.mayhem.zap(point, CFG, CFG.damage, 'arty');   // MAYHEM: gehört niemandem
       else if (by) this.ctx.bots().blast(by, point, CFG, CFG.damage, 'arty', true);
     }
 

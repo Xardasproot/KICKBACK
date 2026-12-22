@@ -43,6 +43,8 @@
     return magazine;
   }
 
+  FPS.milsimKit = { irons, ring, curvedMag };
+
   // ---------- AKM ----------
   FPS.viewmodels.ak = () => {
     const group = new THREE.Group();

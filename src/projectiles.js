@@ -12,6 +12,15 @@
     rocket: () => [[new THREE.CylinderGeometry(0.05, 0.05, 0.55, 7).rotateX(Math.PI / 2), 0x55613f, 0], [new THREE.ConeGeometry(0.09, 0.26, 7).rotateX(-Math.PI / 2).translate(0, 0, -0.38), 0x3a404b, 0], [new THREE.BoxGeometry(0.3, 0.02, 0.12).translate(0, 0, 0.26), 0x3a404b, 0], [new THREE.BoxGeometry(0.02, 0.3, 0.12).translate(0, 0, 0.26), 0x3a404b, 0]],
     frag: () => [[new THREE.IcosahedronGeometry(0.11, 0), 0x3f4a30, 0], [new THREE.BoxGeometry(0.05, 0.08, 0.05).translate(0, 0.12, 0), 0xb9a678, 0]],
     smoke: () => [[new THREE.CylinderGeometry(0.07, 0.07, 0.24, 8), 0x9aa7b8, 0], [new THREE.CylinderGeometry(0.075, 0.075, 0.05, 8), 0xffffff, 0]],
+    // nur REALISTIC und MAYHEM
+    grenade40: () => [[new THREE.CylinderGeometry(0.045, 0.045, 0.12, 8).rotateX(Math.PI / 2), 0xe0b04a, 0], [new THREE.SphereGeometry(0.045, 8, 6).translate(0, 0, -0.06), 0x4c5a35, 0]],
+    claymore: () => [[new THREE.BoxGeometry(0.3, 0.17, 0.06).translate(0, 0.14, 0), 0x4c5a35, 0], [new THREE.BoxGeometry(0.02, 0.12, 0.02).translate(-0.1, 0.05, 0), 0x3a404b, 0], [new THREE.BoxGeometry(0.02, 0.12, 0.02).translate(0.1, 0.05, 0), 0x3a404b, 0], [new THREE.BoxGeometry(0.03, 0.03, 0.03).translate(0, 0.24, 0), 0xff3b2f, 1]],
+    chicken: () => [[new THREE.IcosahedronGeometry(0.24, 1), 0xf4f0e6, 0], [new THREE.IcosahedronGeometry(0.13, 1).translate(0, 0.26, -0.14), 0xf4f0e6, 0], [new THREE.ConeGeometry(0.05, 0.12, 5).rotateX(-Math.PI / 2).translate(0, 0.25, -0.32), 0xffa62b, 0], [new THREE.BoxGeometry(0.03, 0.1, 0.12).translate(0, 0.42, -0.13), 0xd93636, 0], [new THREE.BoxGeometry(0.06, 0.18, 0.22).translate(0, 0.14, 0.24), 0xd9d2c0, 0], [new THREE.BoxGeometry(0.03, 0.2, 0.03).translate(-0.08, -0.28, 0), 0xffa62b, 0], [new THREE.BoxGeometry(0.03, 0.2, 0.03).translate(0.08, -0.28, 0), 0xffa62b, 0]],
+    davy: () => [[new THREE.SphereGeometry(0.28, 12, 9).scale(1, 1, 1.5), 0xd9b72c, 0], [new THREE.BoxGeometry(0.03, 0.6, 0.3).translate(0, 0, 0.45), 0x17191e, 0], [new THREE.BoxGeometry(0.6, 0.03, 0.3).translate(0, 0, 0.45), 0x17191e, 0]],
+    piano: () => [[new THREE.BoxGeometry(2.6, 0.7, 1.6), 0x1b1613, 0], [new THREE.BoxGeometry(2.3, 0.1, 0.5).translate(0, 0.05, -1), 0xf4f0e6, 0], [new THREE.BoxGeometry(2.4, 0.08, 1.5).rotateX(-0.6).translate(0, 0.75, 0.25), 0x2a221d, 0], ...[[-1.1, -0.6], [1.1, -0.6], [0, 0.6]].map(([x, z]) => [new THREE.BoxGeometry(0.16, 0.9, 0.16).translate(x, -0.75, z), 0x1b1613, 0])],
+    napalm: () => [[new THREE.CylinderGeometry(0.2, 0.2, 1.4, 8).rotateX(Math.PI / 2), 0xb9bfa8, 0], [new THREE.ConeGeometry(0.2, 0.4, 8).rotateX(-Math.PI / 2).translate(0, 0, -0.9), 0xd93636, 0]],
+    fatman: () => [[new THREE.SphereGeometry(1.1, 14, 10).scale(1, 1, 1.4), 0x4c5a35, 0], [new THREE.CylinderGeometry(0.75, 0.75, 1, 8, 1, true).rotateX(Math.PI / 2).translate(0, 0, 1.9), 0x3a404b, 0], [new THREE.SphereGeometry(0.4, 8, 6).translate(0, 0, -1.4), 0xd9b72c, 0]],
+    drone: () => [[new THREE.BoxGeometry(0.24, 0.08, 0.3), 0x262a31, 0], [new THREE.BoxGeometry(0.7, 0.03, 0.05).rotateY(0.78), 0x3a404b, 0], [new THREE.BoxGeometry(0.7, 0.03, 0.05).rotateY(-0.78), 0x3a404b, 0], [new THREE.CylinderGeometry(0.05, 0.05, 0.3, 7).rotateX(Math.PI / 2).translate(0, -0.08, -0.05), 0x4c5a35, 0], [new THREE.SphereGeometry(0.03, 6, 4).translate(0, 0.06, 0.15), 0xff3b2f, 1]],
     boing: () => [[new THREE.IcosahedronGeometry(0.14, 1), 0xff4fd8, 1], [new THREE.TorusGeometry(0.17, 0.03, 4, 10), 0xffffff, 0]]
   };
 
@@ -69,7 +78,7 @@
         const at = new THREE.Vector3(...msg.a);
         const own = this.list.filter((p) => p.id === id && p.kind === msg.w).sort((a, b) => a.at.distanceTo(at) - b.at.distanceTo(at))[0];
         if (own) this.remove(own);
-        this.show(msg.w, at);
+        this.show(msg.w, at, id);
       }
     }
 
@@ -80,7 +89,8 @@
     }
 
     /** Was man vom Einschlag sieht und hört. */
-    show(kind, at) {
+    /** by: ID des Schützen (nur für Brandstellen). */
+    show(kind, at, by = null) {
       const { explosions, sound, camera, rig, smoke } = this.ctx;
       const cfg = KINDS[kind];
       const distance = at.distanceTo(camera.position);
@@ -94,6 +104,10 @@
         sound.boing(distance);
         return;
       }
+      if (cfg.atom) this.ctx.match.mayhem.atom(at, cfg.atom);
+      if (cfg.burn) for (let i = 0; i < 3; i++) this.ctx.fire.add(at.clone().add(new THREE.Vector3(rand(-3, 3), 0, rand(-3, 3))), by, rand(9, 13));
+      if (kind === 'chicken') sound.cluck(distance);
+      if (kind === 'piano') sound.pianoCrash(distance);
       explosions.spawn(at, new THREE.Vector3(0, 1, 0), cfg);
       sound.explosion(distance);
       rig.addShake((cfg.radius / 6) * Math.max(0, 1 - distance / 40));
@@ -106,8 +120,9 @@
       this.remove(p);
       if (!by) return;
       if (by === 'me') net.event({ e: 'bang', w: kind, a: at.toArray().map(round) });
-      this.show(kind, at);
+      this.show(kind, at, by === 'me' ? net.peer?.id : by.id);
       if (kind === 'smoke') return;
+      if (by === 'wild') return match.mayhem.zap(at.setY(at.y + 0.4), cfg, cfg.damage, kind);   // gehört niemandem
       const covered = cfg.cover ? (body) => this.ctx.covered(at, body) : null;
       if (by === 'me') match.blast(at, cfg, cfg.damage, kind, covered, vehicle);
       else this.ctx.bots().blast(by, at, cfg, cfg.damage, kind, !!cfg.cover, vehicle);
@@ -171,6 +186,8 @@
         if ((p.hidden -= dt) <= 0) this.remove(p);
         return;
       }
+      if (cfg.walk) this.hunt(p, dt);
+      if (cfg.trip && p.by && p.age > 1.5 && this.prey(p, cfg.trip)) return this.explode(p);
       p.v.y -= cfg.gravity * dt;
       const step = p.v.clone().multiplyScalar(dt);
       const length = step.length();
@@ -186,13 +203,15 @@
       if (hit) {   // Handgranate prallt ab
         p.at.addScaledVector(dir, Math.max(0, hit.distance - 0.02));
         const n = hit.normal;
+        p.landed = n;   // für laufende Hühner und Minen
         if (n) p.v.addScaledVector(n, -1.4 * Math.min(0, p.v.dot(n))).multiplyScalar(0.55);
         else p.v.multiplyScalar(-0.2);
         if (n) p.at.addScaledVector(n, 0.03);
         if (length / dt > 3) this.ctx.sound.clink(p.at.distanceTo(this.ctx.camera.position));
       } else p.at.add(step);
       p.mesh.position.copy(p.at);
-      if (cfg.fuse) { p.mesh.rotation.x += dt * Math.min(12, p.v.length()); p.mesh.rotation.z += dt * 3; }
+      if (cfg.walk || cfg.trip) { p.mesh.rotation.set(0, p.yaw || 0, cfg.walk ? Math.sin(p.age * 16) * 0.2 : 0); }
+      else if (cfg.fuse) { p.mesh.rotation.x += dt * Math.min(12, p.v.length()); p.mesh.rotation.z += dt * 3; }
       else if (length > 1e-4) p.mesh.lookAt(p.at.clone().sub(dir));
       if (cfg.trail && (p.trail -= dt) <= 0) {
         p.trail = 0.018;
@@ -204,6 +223,35 @@
       }
     }
 
+    /** Nächster Gegner im Umkreis r: Punkt am Boden oder null. */
+    prey(p, r) {
+      const { net, match, player } = this.ctx;
+      let best = null, least = r;
+      const check = (at) => { const d = at.distanceTo(p.at); if (d < least) { least = d; best = at; } };
+      if (p.by && typeof p.by === 'object') { for (const foe of this.ctx.bots().enemies(p.by)) check(foe.at); return best; }
+      const owner = p.by === 'me' ? net.peer?.id : p.id;   // p.id: Huhn eines Mitspielers, wild: gegen alle
+      const foe = (id) => id !== owner && !(owner && match.teams && match.teamOf(id) === match.teamOf(owner));
+      for (const [id, remote] of net.remotes) if (remote.group.position.y > -50 && foe(id)) check(remote.group.position);
+      if (net.peer && !(match.dead > 0) && foe(net.peer.id)) check(player.position);
+      return best;
+    }
+
+    /** Huhn: hüpft auf den nächsten Gegner zu und geht bei ihm hoch. */
+    hunt(p, dt) {
+      const n = p.landed;
+      p.landed = null;
+      if ((p.look = (p.look || 0) - dt) <= 0) { p.look = 0.3; p.to = this.prey(p, 70); if (Math.random() < 0.12) this.ctx.sound.cluck(p.at.distanceTo(this.ctx.camera.position)); }
+      if (!n) return;
+      const wall = n.y < 0.5;
+      const to = p.to ? p.to.clone().sub(p.at) : new THREE.Vector3(Math.sin(p.age), 0, Math.cos(p.age * 1.3));
+      if (p.to && p.by && to.length() < 1.7) { p.fuse = 0; return; }
+      to.setY(0).normalize();
+      p.yaw = Math.atan2(-to.x, -to.z);
+      const speed = p.cfg.walk * (p.to ? 1 : 0.4);
+      p.v.set(to.x * speed, wall ? 7.5 : 2.6, to.z * speed);
+      if (wall) p.v.addScaledVector(n, 1.5);
+    }
+
     /** Was liegt auf dem nächsten Stück der Bahn? */
     hit(p, dir, length) {
       const { world, net } = this.ctx;
@@ -212,7 +260,7 @@
       const solids = p.skip ? world.solids.filter((o) => o.userData.vehicle !== p.skip) : world.solids;
       const found = this.ray.intersectObjects(p.by === 'me' ? solids.concat(net.hittables()) : solids, false)[0];
       let best = found ? { distance: found.distance, normal: found.face.normal.clone().transformDirection(found.object.matrixWorld), vehicle: found.object.userData.vehicle || null } : null;
-      if (p.by && p.by !== 'me') {
+      if (p.by && typeof p.by === 'object') {
         for (const foe of this.ctx.bots().enemies(p.by)) {
           const body = this.ctx.bots().bodyHit(p.at, dir, foe);
           if (body && body.t < length && (!best || body.t < best.distance)) best = { distance: body.t, normal: null, vehicle: null };

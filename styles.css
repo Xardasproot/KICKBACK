@@ -377,7 +377,7 @@ h1 span { color: #ff7a3d; }
 /* ---------- Artillerie und Modus REALISTIC ---------- */
 #arty { position: absolute; left: 50%; bottom: 110px; transform: translateX(-50%); font-size: 16px; font-weight: 700; letter-spacing: 3px; white-space: nowrap; }
 #hud.spotting #crosshair { display: none; }
-#hud.real :is(#crosshair, #help, #move, #speedlines, #wallrun) { display: none; }
+#hud.real:not(.fun) #crosshair, #hud.real :is(#help, #move, #speedlines, #wallrun) { display: none; }
 .home-box .rules select { padding: 4px 8px; font: inherit; color: #fff; background: #1b2638; border: 2px solid #33445f; }
 .rules input[type="range"] { width: 160px; }
 
@@ -468,11 +468,16 @@ h1 span { color: #ff7a3d; }
 #sim-task { position: absolute; left: 50%; bottom: 25%; transform: translateX(-50%); text-align: center; font-size: 14px; }
 #sim-task .bar { width: 220px; height: 6px; margin-top: 8px; background: rgba(0, 0, 0, .55); }
 #sim-task b { display: block; height: 100%; width: 0; background: #d9d2c0; }
-#hud.sim :is(#ammo, #reload, #hitmarker, #popups, #hit-dir, #score > :not(#streak), #match .bar), #hud.sim #tacmap:not(.full) { display: none; }
-#hud.sim:not(.board) #match-board { display: none; }
+#hud.sim:not(.fun) :is(#ammo, #reload, #hitmarker, #popups, #hit-dir, #score > :not(#streak), #match .bar), #hud.sim:not(.fun) #tacmap:not(.full) { display: none; }
+#hud.sim:not(.board):not(.fun) #match-board { display: none; }
 #hud.sim #match { top: 44px; opacity: .85; }
 #hud.sim #match-feed { color: #d9d2c0; }
 .card.sim svg { fill: #b9bfa8; }
+.card.sim.crazy svg { fill: #ffb52e; }
+.card.sim.crazy.selected { border-color: #ffb52e; }
+#hud.disco::before { content: ''; position: absolute; inset: 0; background: linear-gradient(120deg, #ff2ad4, #2ad4ff, #d4ff2a); opacity: .28; animation: disco 1.92s linear infinite; }
+@keyframes disco { to { filter: hue-rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #hud.disco::before { animation: none; } }
 .card.sim small { font-size: 11px; letter-spacing: 2px; opacity: .7; }
 .card.sim.selected { border-color: #b9bfa8; background: rgba(48, 54, 40, .94); }
 .card.sim.selected svg { fill: #e8ecd8; }

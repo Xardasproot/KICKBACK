@@ -40,7 +40,7 @@
     /** Sekunden, bis man mit der Leertaste neu einsteigen darf. */
     get left() {
       const { match } = this.ctx;
-      const { deathTime, skip } = match.sim ? FPS.CONFIG.milsim : { deathTime: FPS.CONFIG.realism.deathTime, skip: CFG.skip };
+      const { deathTime, skip } = match.fun ? FPS.CONFIG.milsim.fun : match.sim ? FPS.CONFIG.milsim : { deathTime: FPS.CONFIG.realism.deathTime, skip: CFG.skip };
       return match.dead - (deathTime - skip);
     }
 

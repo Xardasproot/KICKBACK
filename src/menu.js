@@ -234,17 +234,18 @@
         for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
         return node;
       };
-      for (const id of FPS.milsim.PRIMARIES) {
+      for (const id of [...FPS.milsim.PRIMARIES, ...FPS.milsim.CRAZY]) {
         const gun = FPS.milsim.GUNS[id];
         const card = document.createElement('button');
         card.type = 'button';
-        card.className = 'card sim';
+        card.className = `card sim${gun.crazy ? ' crazy hidden' : ''}`;
         card.dataset.weapon = id;
         const picture = svg('svg', { viewBox: '-0.85 -0.27 1.4 0.49', 'aria-hidden': 'true' });
         for (const [, h, l, , y, z] of FPS.FIGURE_GUNS[id]) picture.append(svg('rect', { x: z - l / 2, y: -y - h / 2, width: l, height: h }));
         const list = document.createElement('ul');
         const mags = gun.shells ? `${gun.magSize} + ${gun.mags}` : `${gun.mags} × ${gun.magSize}`;
-        list.append(el('li', gun.caliber), el('li', mags), el('li', gun.modes.join(' / ').toUpperCase()), el('li', `${gun.weight} kg`));
+        if (gun.caliber) list.append(el('li', gun.caliber));
+        list.append( el('li', mags), el('li', gun.modes.join(' / ').toUpperCase()), el('li', `${gun.weight} kg`));
         card.append(picture, el('h2', gun.name), el('small', gun.kind), el('p', gun.info), list);
         this.simCards.append(card);
       }
@@ -255,8 +256,9 @@
       this.keysText.after(this.simKeys);
     }
 
-    /** Waffenauswahl für den Modus REALISTIC zeigen (oder wieder die normale). */
-    setSim(on) {
+    /** Waffenauswahl für den Modus REALISTIC zeigen (oder wieder die normale); fun: MAYHEM mit allen Waffen. */
+    setSim(on, fun = false) {
+      for (const card of this.simCards.querySelectorAll('.crazy')) card.classList.toggle('hidden', !fun);
       this.sim = on;
       this.root.querySelector('.cards').classList.toggle('hidden', on);
       this.simCards.classList.toggle('hidden', !on);

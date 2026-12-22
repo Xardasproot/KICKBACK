@@ -6,7 +6,11 @@
   const CALLS = [
     { id: 'recon', key: 'Digit3', name: 'RECON', cost: CFG.recon },
     { id: 'barrage', key: 'Digit4', name: 'BARRAGE', cost: CFG.barrage, radius: 15 },
-    { id: 'strike', key: 'Digit5', name: 'AIRSTRIKE', cost: CFG.strike, radius: 9, line: 64 }
+    { id: 'strike', key: 'Digit5', name: 'AIRSTRIKE', cost: CFG.strike, radius: 9, line: 64 },
+    // nur MAYHEM
+    { id: 'piano', key: 'Digit8', name: 'PIANO', cost: 1, radius: 6, fun: true },
+    { id: 'napalm', key: 'Digit9', name: 'NAPALM', cost: 3, radius: 7, line: 70, fun: true },
+    { id: 'fatman', key: 'Digit0', name: 'FAT MAN', cost: 7, radius: 46, fun: true }
   ];
 
   class Tactics {
@@ -47,6 +51,9 @@
       this.frags = CFG.frags;
       this.smokes = CFG.smokes;
     }
+
+    /** Rufe, die es in diesem Modus gibt. */
+    get calls() { return CALLS.filter((c) => !c.fun || this.ctx.match.fun); }
 
     earn(n) { this.points = Math.min(CFG.max, this.points + n); }
 
@@ -111,6 +118,16 @@
         artillery.drop(p, time, 'me');
         net.event({ e: 'shell', a: p.toArray().map(round), d: round(time) });
       };
+      if (kind.fun) {   // fällt als Geschoss vom Himmel, so sehen es alle
+        const { projectiles } = this.ctx;
+        const fall = (x, z, up) => { const p = artillery.surface(clamp(x, -FPS.CONFIG.arena.half, FPS.CONFIG.arena.half), clamp(z, -FPS.CONFIG.arena.half, FPS.CONFIG.arena.half)); projectiles.fire(kind.id, p.setY(p.y + up), new THREE.Vector3(0, kind.id === 'fatman' ? -7 : -4, 0), 'me'); };
+        match.announce({ piano: 'HEADS UP', napalm: 'NAPALM INBOUND', fatman: 'FAT MAN IS COMING' }[kind.id]);
+        if (kind.id !== 'napalm') { if (kind.id === 'fatman') sound.siren(); fall(at.x, at.z, kind.id === 'piano' ? 55 : 80); return; }
+        this.plane(at.x, at.z, yaw);
+        net.event({ e: 'plane', a: [at.x, at.z, Math.sin(yaw), Math.cos(yaw)].map((v) => Math.round(v * 100) / 100) });
+        for (let i = 0; i < 9; i++) fall(at.x - Math.sin(yaw) * (i - 4) * 8, at.z - Math.cos(yaw) * (i - 4) * 8, 62 + i * 5);
+        return;
+      }
       if (kind.id === 'barrage') {
         match.announce('BARRAGE INBOUND');
         for (let i = 0; i < CFG.shells; i++) {
@@ -159,7 +176,7 @@
       if (input.pressed.has('KeyQ') && this.spotCooldown <= 0) { this.spotCooldown = 0.4; this.spot(); }
       if ((input.pressed.has('KeyG') || input.pressed.has('KeyH')) && this.cooldown <= 0) { if (this.frags > 0) { this.frags--; throwIt('frag'); } else sound.empty(); }
       if (input.pressed.has('KeyX') && this.cooldown <= 0) { if (this.smokes > 0) { this.smokes--; throwIt('smoke'); } else sound.empty(); }
-      for (const kind of CALLS) {
+      for (const kind of this.calls) {
         if (!input.pressed.has(kind.key)) continue;
         if (this.placing === kind) this.placing = null;
         else if (this.points < kind.cost) sound.empty();
@@ -185,7 +202,7 @@
     get text() {
       const name = FPS.keys.name;
       const line = (kind) => `${kind.name.padEnd(10)} ${this.placing === kind ? 'LMB CONFIRM' : this.points >= kind.cost ? `READY – ${kind.key.slice(5)}` : `${this.points} / ${kind.cost}`}`;
-      return `${CALLS.map(line).join('\n')}\nGRENADE    ${this.frags} – ${name('KeyG')}\nSMOKE      ${this.smokes} – ${name('KeyX')}${this.uav > 0 ? `\nRECON ON   ${Math.ceil(this.uav)}s` : ''}`;
+      return `${this.calls.map(line).join('\n')}\nGRENADE    ${this.frags} – ${name('KeyG')}\nSMOKE      ${this.smokes} – ${name('KeyX')}${this.uav > 0 ? `\nRECON ON   ${Math.ceil(this.uav)}s` : ''}`;
     }
 
     update(dt) {

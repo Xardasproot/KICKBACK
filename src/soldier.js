@@ -275,6 +275,13 @@
     shot(w, origin, start, aimed) {
       const { ballistics, net, rig } = this.ctx;
       const { cfg } = w;
+      if (cfg.flame) {
+        const at = aimed();
+        this.ctx.fire.jet(start, at, cfg, 'me');
+        net.event({ e: 'shot', a: [...start.toArray(), ...start.clone().addScaledVector(at, 100).toArray()].map((v) => Math.round(v * 100) / 100), w: cfg.id });
+        rig.addShot(cfg.recoil, 1, 0, this.recoil(w));
+        return;
+      }
       let dir = null;
       for (let i = 0; i < (cfg.pellets || 1); i++) {
         dir = aimed();
@@ -286,9 +293,10 @@
     }
 
     /** Schuss eines echten Mitspielers: Kugel nur zum Ansehen, Knall nach Entfernung. */
-    remoteShot(start, dir, id, quiet) {
+    remoteShot(start, dir, id, quiet, from) {
       const { ballistics } = this.ctx;
       const gun = FPS.milsim.GUNS[id];
+      if (gun.flame) return this.ctx.fire.jet(start, dir, gun, from);
       for (let i = 0; i < Math.min(5, gun.pellets || 1); i++) {
         const d = gun.pellets ? dir.clone().add(new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).multiplyScalar(gun.spread.ads)) : dir;
         ballistics.fire({ gun, origin: start, dir: d, by: null, tracer: quiet ? false : null });

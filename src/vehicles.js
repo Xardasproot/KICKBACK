@@ -323,13 +323,12 @@
     }
 
     exitSpot(v, body) {
-      const { space } = this.ctx.world;
       const c = Math.cos(v.yaw), s = Math.sin(v.yaw);
       if (this.airborne(v)) return body.position.set(v.position.x + c * 3.4, v.position.y, v.position.z - s * 3.4);   // Absprung
       const w = v.cfg.width / 2 + 0.7, l = v.cfg.length / 2 + 0.7;
       for (const [x, z] of [[-w, 0], [w, 0], [0, l], [0, -l], [-w, l], [w, l]]) {
         const px = v.position.x + x * c + z * s, pz = v.position.z - x * s + z * c;
-        const y = space.floor(px, pz);
+        const y = this.floor(px, pz);
         if (Math.abs(y - v.position.y) < 1.6 && body.fits(px, y + 0.02, pz)) return body.position.set(px, y, pz);
       }
       return body.position.copy(v.position).setY(v.position.y + v.cfg.height);
@@ -465,7 +464,7 @@
         const before = v.position.clone();
         v.position.addScaledVector(f, v.speed * dt / steps);
         // zu steil
-        const rise = world.space.floor(v.position.x + f.x * cfg.length / 2 * Math.sign(v.speed), v.position.z + f.z * cfg.length / 2 * Math.sign(v.speed)) - world.space.floor(before.x, before.z);
+        const rise = this.floor(v.position.x + f.x * cfg.length / 2 * Math.sign(v.speed), v.position.z + f.z * cfg.length / 2 * Math.sign(v.speed)) - this.floor(before.x, before.z);
         if (rise / (cfg.length / 2) > cfg.climb) { v.position.copy(before); v.speed *= 0.4; break; }
         touched = this.collide(v);
         if (touched) v.speed *= 0.6;
@@ -480,7 +479,7 @@
     }
 
     airborne(v) {
-      return v.kind === 'heli' && v.position.y > this.ctx.world.space.floor(v.position.x, v.position.z) + 1;
+      return v.kind === 'heli' && v.position.y > this.floor(v.position.x, v.position.z) + 1;
     }
 
     /** Helikopter: ein Schritt Flug. ahead, side, up von -1 bis 1, yaw = gewünschte Richtung. */
@@ -489,7 +488,7 @@
       const { space } = this.ctx.world;
       v.yaw = wrap(v.yaw + clamp(wrap(yaw - v.yaw), -cfg.turn * dt, cfg.turn * dt));
       const f = v.forward;
-      const ground = space.floor(v.position.x, v.position.z);
+      const ground = this.floor(v.position.x, v.position.z);
       const landed = v.position.y - ground < 0.15;
       if (landed && up <= 0) { ahead = side = 0; }
       const want = new THREE.Vector3(f.x * ahead * cfg.speed - f.z * side * cfg.speed * 0.6, up * cfg.lift, f.z * ahead * cfg.speed + f.x * side * cfg.speed * 0.6);
@@ -521,7 +520,7 @@
 
     /** Boden unter dem Helikopter: hart aufsetzen macht Schaden. */
     touchdown(v) {
-      const ground = this.ctx.world.space.floor(v.position.x, v.position.z);
+      const ground = this.floor(v.position.x, v.position.z);
       if (v.position.y > ground) return false;
       v.position.y = ground;
       if (v.vel.y < -11) this.crash(v, -v.vel.y * 45);
@@ -593,18 +592,23 @@
       return touched;
     }
 
+    /** Boden unter einem Fahrzeug. Ohne Geländemodell (FRONTLINE im Modus MAYHEM) zählt die Oberkante der Erdquader, nicht die Grabensohle. */
+    floor(x, z) {
+      const { space, terrain } = this.ctx.world;
+      return terrain ? space.floor(x, z) : space.ground(x, 1.6, z);
+    }
+
     /** Auf den Boden stellen und an den Hang legen. */
     settle(v, dt) {
       if (v.kind === 'heli') {
-        if (dt >= 1) { v.position.y = this.ctx.world.space.floor(v.position.x, v.position.z); v.pitch = v.roll = 0; }
+        if (dt >= 1) { v.position.y = this.floor(v.position.x, v.position.z); v.pitch = v.roll = 0; }
         this.tilt(v, dt);
         return;
       }
-      const { space } = this.ctx.world;
       const { x, z } = v.position;
       const f = v.forward;
       const l = v.cfg.length * 0.38, w = v.cfg.width * 0.42;
-      const at = (a, b) => space.floor(x + f.x * a - f.z * b, z + f.z * a + f.x * b);
+      const at = (a, b) => this.floor(x + f.x * a - f.z * b, z + f.z * a + f.x * b);
       const front = (at(l, -w) + at(l, w)) / 2, rear = (at(-l, -w) + at(-l, w)) / 2;
       const right = (at(l, w) + at(-l, w)) / 2, left = (at(l, -w) + at(-l, -w)) / 2;
       const y = Math.max((front + rear) / 2, at(0, 0) - 0.15);
@@ -732,7 +736,7 @@
           const wall = this.ray.intersectObjects(this.ctx.world.solids.filter((o) => o.userData.vehicle !== v), false)[0];
           if (wall) back = Math.max(1.5, wall.distance - 0.4);
           camera.position.copy(pivot).addScaledVector(look, -back);
-          camera.position.y = Math.max(camera.position.y, this.ctx.world.space.floor(camera.position.x, camera.position.z) + 0.5);
+          camera.position.y = Math.max(camera.position.y, this.floor(camera.position.x, camera.position.z) + 0.5);
         }
         const shake = rig.trauma * rig.trauma * FPS.CONFIG.camera.shake * 0.04;
         camera.rotation.set(player.pitch + rand(-shake, shake), player.yaw + rand(-shake, shake), 0, 'YXZ');

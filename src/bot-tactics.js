@@ -5,7 +5,8 @@
   const CFG = FPS.CONFIG.milsim;
   const SIGHT = 170;
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-  const GUNS = ['ar15', 'lmg', 'ak', 'dmr', 'smg', 'famas', 'pump', 'ak', 'sniper', 'ar15'];
+  const GUNS = ['ar15', 'lmg', 'ak', 'dmr', 'smg', 'famas', 'pump', 'scar', 'sniper', 'kar', 'p90', 'ak', 'ar15'];
+  const FUN = ['minigun', 'ak', 'shotgun', 'mgl', 'flamer', 'rail', 'chicken', 'scar', 'pump', 'rocket', 'lmg', 'davy', 'p90'];   // MAYHEM
 
   /** Sekunden, bis ein Gegner auffällt. */
   function noticeTime(distance, react, { height, moving, fired, aside }) {
@@ -306,11 +307,12 @@
       bot.errY = (rand(-1, 1) + rand(-1, 1)) * size * 0.6;
     }
 
-    aimAt(bot, x, y, z, dt) {
+    /** arc: Geschoss mit Flugbahn (Granate, Huhn), sonst zeigt der Lauf gerade hin. */
+    aimAt(bot, x, y, z, dt, arc = null) {
       const eye = bot.eye;
       const dx = x - eye.x, dy = y - eye.y, dz = z - eye.z;
       const d = Math.hypot(dx, dz);
-      return { d, off: this.bots.turn(bot, Math.atan2(-dx, -dz) + bot.errX, Math.atan2(dy, d) + bot.errY, dt, this.bots.level.turn * 0.8) };
+      return { d, off: this.bots.turn(bot, Math.atan2(-dx, -dz) + bot.errX, (arc && arc.speed ? FPS.lob(d, dy - 0.8, arc.speed, arc.gravity) : Math.atan2(dy, d)) + bot.errY, dt, this.bots.level.turn * 0.8) };
     }
 
     engage(bot, dt, gun, dir) {
@@ -322,9 +324,9 @@
       const mover = foe.me ? this.ctx.player : foe.bot.player;
       const flight = foe.at.distanceTo(p.position) / (gun.velocity || 400);
       const aimY = foe.at.y + (foe.height < 0.9 ? 0.3 : bot.headOnly ? foe.eye : foe.height * 0.62);
-      const { d, off } = this.aimAt(bot, foe.at.x + mover.velocity.x * flight, aimY, foe.at.z + mover.velocity.z * flight, dt);
+      const { d, off } = this.aimAt(bot, foe.at.x + mover.velocity.x * flight, aimY, foe.at.z + mover.velocity.z * flight, dt, FPS.CONFIG.projectiles[gun.projectile]);
       this.bots.lobFrag(bot, foe, dt);
-      if (gun.pellets && d > 38) return;
+      if ((gun.pellets && d > 38) || d > gun.reach || d < gun.near) return;
       const steady = this.bots.level.react * (gun.scope ? 2 : 1);
       if (bot.seen < steady || off > clamp(0.5 / d, 0.008, 0.07) || (dir && d > 25 && !bot.flank)) { bot.trigger = 0; return; }
       this.pull(bot, dt, gun, d);
@@ -337,6 +339,7 @@
       const { d, off } = this.aimAt(bot, threat.x, threat.y + 1.1, threat.z, dt);
       const mate = this.ctx.net.peer.id;
       const near = !this.ctx.match.dead && this.bots.friends(bot.id, mate) && this.ctx.player.position.distanceTo(threat) < 6;
+      if (gun.projectile || gun.reach || gun.explosion) return;   // Granaten und Flammen nur auf Sicht
       if (off < 0.06 && !near && !this.bots.nav.blocked(bot.eye, { x: threat.x, y: threat.y + 1.7, z: threat.z })) this.pull(bot, dt, gun, d);
     }
 
@@ -362,5 +365,6 @@
   }
 
   BotTactics.GUNS = GUNS;
+  BotTactics.FUN = FUN;
   FPS.BotTactics = BotTactics;
 })();
