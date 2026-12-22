@@ -43,7 +43,7 @@
     hollow: { slot: 'mag', war: true, name: 'HOLLOW POINT', info: 'Terrible wounds, but any plank stops them.', for: LONG.concat('smg', 'mp40', 'thompson', 'p90', 'ppsh', 'pistol', 'deagle', 'luger', 'revolver', 'g18'), mods: { wall: 0.35, damage: 1.2 } },
     grip: { slot: 'under', war: true, name: 'FOREGRIP', info: 'Keeps the muzzle from wandering, a bit slower to aim.', for: RIFLES, mods: { 'recoil.yaw': 0.55, 'recoil.pitch': 0.85, adsTime: 1.12 } },
     bipod: { slot: 'under', war: true, name: 'BIPOD', info: 'Hardly any kick when lying down or resting on cover, awkward standing up.', plus: 'ROCK STEADY WHEN RESTED', minus: 'KICKS HARD STANDING', for: LONG.filter((id) => !GUNS[id].bipod), set: { bipod: true }, mods: { moveSpeedFactor: 0.96 } },
-    launcher: { slot: 'under', war: true, name: 'M203 LAUNCHER', info: 'Three 40 mm grenades under the barrel. Switch to it with the fire mode key (B). Heavy.', plus: '3 GRENADES – FIRE MODE KEY (B)', for: ['ar15', 'ak', 'scar', 'famas', 'stg'], set: { launcher: 3 }, mods: { adsTime: 1.3, moveSpeedFactor: 0.94, 'spread.base': 1.15 } },
+    launcher: { slot: 'under', war: true, name: 'M203 LAUNCHER', info: 'Three 40 mm grenades under the barrel. Switch to it with the fire mode key. Heavy.', plus: '3 GRENADES – FIRE MODE KEY', for: ['ar15', 'ak', 'scar', 'famas', 'stg'], set: { launcher: 3 }, mods: { adsTime: 1.3, moveSpeedFactor: 0.94, 'spread.base': 1.15 } },
     torch: { slot: 'under', war: true, name: 'TACTICAL LIGHT', info: 'Switch it with L. Lights up tunnels, but everybody sees where you are.', plus: 'LIGHTS THE DARK', minus: 'GIVES YOU AWAY', for: RIFLES.concat('pump', 'lmg'), set: { torch: true }, mods: {} }
   };
 
