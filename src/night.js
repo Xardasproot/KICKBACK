@@ -9,7 +9,7 @@
   console.assert(glow(0) === 0 && glow(START + 5) === 1 && glow(CYCLE + START + 5) === 1 && glow(START + BURN + 1) === 0, 'night: glow');
 
   // Maps mit dusk (COLD SUMMIT): erst Tag, dann Dämmerung, Nacht und Morgen, immer im Kreis
-  const DUSK = { round: 600, falls: 210, night: 290, dawn: 450, day: 530, dark: 0.74 };
+  const DUSK = { round: 600, falls: 210, night: 290, dawn: 450, day: 530, dark: 0.86 };
   const duskAt = (t) => { const p = ((t % DUSK.round) + DUSK.round) % DUSK.round; return DUSK.dark * segment(p, DUSK.falls, DUSK.night) * (1 - segment(p, DUSK.dawn, DUSK.day)); };
   console.assert(duskAt(100) === 0 && duskAt(350) === DUSK.dark && duskAt(560) === 0 && duskAt(DUSK.round + 350) === DUSK.dark, 'night: dusk');
 
@@ -24,6 +24,7 @@
       this.flare.visible = false;
       this.torch = new THREE.SpotLight(0xfff0d0, 0, 60, 0.36, 0.6, 1.3);
       ctx.scene.add(this.flare, this.torch);
+      this.sky = new FPS.NightSky(ctx.scene, ctx.camera);
     }
 
     load(map) {
@@ -87,6 +88,7 @@
       this.shine();
       this.mist();
       const { level } = this;
+      this.sky.update(match.since || 0, this.map.dusk ? level : 0, match.mountain.storm);
       if (playing && this.map.dusk && level > this.was && !this.was) match.announce('NIGHT IS FALLING');
       this.was = level;
       if (!level) { this.dim = 0; this.flare.visible = false; if (this.goggles) this.wear(false); return; }
