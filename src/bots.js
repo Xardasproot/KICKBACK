@@ -41,9 +41,10 @@
       Object.assign(this, {
         hp: 100, dead: 0, safe: SAFE, target: null, seen: 0, lost: null, alert: null, look: rand(0, 0.2), path: null, goal: null, wait: 0,
         stuck: 0, stuckTime: 0, stuckAt: null, side: 1, strafe: 0, errX: 0, errY: 0, errTime: 0,
-        ammo: FPS.CONFIG.weapons[this.weapon].magSize, cooldown: 0, reload: 0, burst: 0, turret: null, headOnly: false, ride: null,
+        ...FPS.BotTactics.fresh(), ammo: FPS.gun(this.weapon).magSize, cooldown: 0, reload: 0, burst: 0, turret: null, headOnly: false, ride: null,
         frags: FPS.CONFIG.support.frags, smokes: FPS.CONFIG.support.smokes, nade: rand(0.4, 2.5)
       });
+      this.body = new FPS.Body();   // zählt nur im Modus REALISTIC
     }
 
     get eye() {
@@ -57,6 +58,7 @@
     constructor(ctx) {
       this.drivers = new FPS.BotDrivers(this);
       this.ctx = ctx;
+      this.tactics = new FPS.BotTactics(this);
       this.list = [];
       this.nav = null;
       this.level = LEVELS.normal;
@@ -113,9 +115,11 @@
         this.nav.root = world.root;
       }
       this.drivers.prepare();
+      this.tactics.reset();
       this.list.forEach((bot, i) => {
         bot.score = bot.zoneTime = bot.kills = bot.deaths = bot.best = bot.run = 0;
-        bot.weapon = match.mode === 'gg' ? FPS.LADDER[0] : (this.ctx.conquest.active ? GUNS_CONQUEST : match.real ? GUNS_REAL : GUNS)[Math.floor(i / (match.teams ? 2 : 1)) % 5];
+        const kit = FPS.BotTactics.GUNS;
+        bot.weapon = match.sim ? kit[Math.floor(i / 2) % kit.length] : match.mode === 'gg' ? FPS.LADDER[0] : (this.ctx.conquest.active ? GUNS_CONQUEST : match.real ? GUNS_REAL : GUNS)[Math.floor(i / (match.teams ? 2 : 1)) % 5];
         this.spawn(bot);
         bot.wait = rand(0, 1.5);
       });
@@ -163,7 +167,7 @@
     /** Positionspaket, genau wie von einem echten Mitspieler. */
     state(bot) {
       const p = bot.player;
-      const pose = p.sliding ? 2 : p.crouchBlend > 0.5 ? 1 : !p.onGround && !bot.turret ? 3 : 0;
+      const pose = p.prone ? 4 : p.sliding ? 2 : p.crouchBlend > 0.5 ? 1 : !p.onGround && !bot.turret ? 3 : 0;
       this.ctx.net.receive(bot.id, {
         name: bot.name, p: [p.position.x, bot.dead > 0 ? -60 : p.position.y, p.position.z, p.yaw],
         s: Math.max(0, bot.score), w: bot.weapon, c: pose, u: round(p.pitch), h: bot.hat, o: bot.color
@@ -184,8 +188,9 @@
     enemies(bot) {
       const { match, player, net } = this.ctx;
       const list = [];
+      const at = match.sim ? match.soldier.at : player.position;
       const { vehicles } = this.ctx;   // wer im Panzer sitzt, ist kein Ziel – der Panzer schon
-      if (!(match.dead > 0) && !this.friends(bot.id, net.peer.id) && !vehicles.armored(net.peer.id)) list.push({ id: net.peer.id, at: player.position, height: player.height, eye: player.eye, me: true });
+      if (!(match.dead > 0) && !this.friends(bot.id, net.peer.id) && !vehicles.armored(net.peer.id)) list.push({ id: net.peer.id, at, height: player.height, eye: player.eye, me: true });
       for (const other of this.list) {
         if (other === bot || other.dead > 0 || this.friends(bot.id, other.id) || (other.ride && vehicles.armored(other.id))) continue;
         list.push({ id: other.id, at: other.player.position, height: other.player.height, eye: other.player.eye, bot: other });
@@ -240,8 +245,9 @@
         const bot = this.byId(msg.to);
         if (!bot) return;
         if (msg.k && !(bot.dead > 0)) this.ctx.match.knock(msg.k, bot.player);
-        if (msg.d > 0) this.hurt(bot, me, msg.d, msg.w, msg.n === 1);
+        if (msg.d > 0) this.hurt(bot, me, msg.d, msg.w, msg.n === 1, msg.n);
       }
+      if (msg.e === 'shot' && this.ctx.match.sim) this.tactics.hear(me, this.ctx.player.position, msg.n === 1 ? 0.25 : Object.hasOwn(FPS.milsim.GUNS, msg.w) ? FPS.milsim.GUNS[msg.w].loud : 1);
       if (msg.e === 'died' && msg.by) this.credit(this.byId(msg.by));
       if (msg.e === 'aid') this.aided(this.byId(msg.to), me, msg.n);
       if (msg.e === 'end') for (const bot of this.list) this.tell(bot, { e: 'stats', a: [bot.kills, bot.deaths, 0, 0, bot.best] });
@@ -262,17 +268,23 @@
 
     arm(bot, weapon) {
       bot.weapon = weapon;
-      bot.ammo = FPS.CONFIG.weapons[weapon].magSize;
+      bot.ammo = FPS.gun(weapon).magSize;
       bot.reload = 0;
       bot.cooldown = 0.6;
     }
 
     /** Schaden an einem Bot, vom Spieler oder von einem anderen Bot (from = ID). */
-    hurt(bot, from, damage, cause, head = false) {
+    hurt(bot, from, damage, cause, head = false, zone = undefined) {
       const { match } = this.ctx;
       if (bot.dead > 0 || bot.safe > 0 || !match.mode || match.ending > 0) return;
       if (damage < 900 && bot.ride && this.ctx.vehicles.armored(bot.id)) return;
-      bot.hp -= damage * match.harm(bot.id);
+      if (match.sim) {
+        bot.body.hp = bot.hp;
+        bot.body.hit(zone || cause === 'kick' || cause === 'fall' ? damage : damage * match.harm(bot.id), zone, cause, from);
+        bot.hp = bot.body.hp;
+        const shooter = from === this.ctx.net.peer.id ? this.ctx.player.position : this.byId(from)?.player.position;
+        if (shooter) this.tactics.suppress(bot, 0.4, shooter);
+      } else bot.hp -= damage * match.harm(bot.id);
       bot.alert = { id: from, time: 4 };
       bot.look = Math.min(bot.look, 0.1);
       if (bot.hp <= 0) this.die(bot, from, cause, head);
@@ -301,7 +313,7 @@
       if (n !== 1) { bot.dead = Math.max(bot.dead, REVIVE.time + 0.6); return; }
       const { frags, smokes, player } = bot;
       bot.reset();
-      Object.assign(bot, { hp: REVIVE.hp, frags, smokes });
+      Object.assign(bot, { hp: this.ctx.match.sim ? FPS.CONFIG.milsim.reviveHp : REVIVE.hp, frags, smokes });
       player.position.copy(fallen.at);
       player.velocity.set(0, 0, 0);
       player.knock.set(0, 0, 0);
@@ -324,15 +336,15 @@
     }
 
     /** Treffer eines Bots auf einen Gegner. */
-    strike(bot, foe, damage, head, k, cause) {
+    strike(bot, foe, damage, head, k, cause, zone) {
       const { match, net } = this.ctx;
       if (match.mode === 'bomb') return;
       damage = match.party.damage(damage, cause, bot.id);
       if (damage <= 0 && !k) return;
-      if (foe.me) this.tell(bot, { e: 'hit', to: net.peer.id, d: damage * this.level.damage, w: cause, k, n: head ? 1 : undefined });
+      if (foe.me) this.tell(bot, { e: 'hit', to: net.peer.id, d: damage * (match.sim ? 1 : this.level.damage), w: cause, k, n: zone || (head ? 1 : undefined) });
       else {
         if (k) match.knock(k, foe.bot.player);
-        this.hurt(foe.bot, bot.id, damage, cause, head);
+        this.hurt(foe.bot, bot.id, damage, cause, head, zone);
       }
     }
 
@@ -415,8 +427,20 @@
       this.ctx.projectiles.fire(kind, eye, new THREE.Vector3(-Math.sin(yaw) * Math.cos(up), Math.sin(up), -Math.cos(yaw) * Math.cos(up)).multiplyScalar(speed), bot);
     }
 
+    /** Modus REALISTIC: Kugeln fliegen lassen (ballistics.js). range = Entfernung, auf die er das Visier stellt. */
+    volley(bot, gun, origin, skip, range) {
+      const { ballistics, turrets } = this.ctx;
+      const forward = this.aimDir(bot, 0);
+      const right = new THREE.Vector3(Math.cos(bot.player.yaw), 0, -Math.sin(bot.player.yaw));
+      const start = origin.clone().addScaledVector(forward, 0.8).addScaledVector(right, 0.12).setY(origin.y - 0.12 + forward.y * 0.8);
+      for (let i = 0; i < (gun.pellets || 1); i++) ballistics.fire({ gun, origin, dir: this.aimDir(bot, gun.spread.ads), by: bot, start, skip, zero: range });
+      ballistics.report(gun, start, forward, false);
+      if (bot.turret) turrets.fired(bot.id);
+      this.tactics.hear(bot.id, bot.player.position, gun.loud);
+    }
+
     /** Ein Schuss (oder eine Schrotladung) in Blickrichtung. */
-    shoot(bot, cfg, cause, origin = bot.eye, vehicle = null) {
+    shoot(bot, cfg, cause, origin = bot.eye, vehicle = null, range = 80) {
       const { world, match, projectiles, sound, camera, vehicles } = this.ctx;
       const forward = this.aimDir(bot, 0);
       if (cfg.projectile) {
@@ -425,6 +449,7 @@
         sound.launch(origin.distanceTo(camera.position));
         return;
       }
+      if (match.sim) return this.volley(bot, FPS.gun(cause), origin, bot.turret || vehicle, range);
       this.ray.set(origin, forward);
       const solids = bot.turret ? world.solids.filter((o) => o.userData.turret !== bot.turret) : vehicle ? world.solids.filter((o) => o.userData.vehicle !== vehicle) : world.solids;
       const wall = this.ray.intersectObjects(solids, false)[0];
@@ -493,7 +518,7 @@
         if (bot.burst < -0.7) bot.burst = rand(0.6, 1.5);
         if (bot.burst > 0 && bot.seen > level.react && off < 0.06 && bot.cooldown <= 0) {
           bot.cooldown = cfg.fireInterval;
-          this.shoot(bot, cfg, 'mg');
+          this.shoot(bot, cfg, 'mg', eye, null, Math.hypot(dx, dz));
         }
         return;
       }
@@ -560,7 +585,7 @@
         aid.helper = bot.id;
         return { at: node(aid.at), aid };
       }
-      if (bot.hp < 55) {   // verletzt: nächstes Medipack
+      if (bot.hp < 55 && !match.sim) {   // verletzt: nächstes Medipack
         const packs = match.packs.filter((k) => !k.power && k.mesh.visible).map((k) => k.mesh.position).sort((a, b) => a.distanceTo(p) - b.distanceTo(p));
         if (packs[0] && packs[0].distanceTo(p) < 60) return { at: node(packs[0]) };
       }
@@ -664,8 +689,8 @@
       bot.cooldown -= dt;
       bot.strafe -= dt;
       if (bot.alert && (bot.alert.time -= dt) <= 0) bot.alert = null;
-      if (bot.reload > 0 && (bot.reload -= dt) <= 0) bot.ammo = FPS.CONFIG.weapons[bot.weapon].magSize;
-      if ((bot.look -= dt) <= 0) { bot.look = rand(0.15, 0.25); this.observe(bot); }
+      if (bot.reload > 0 && (bot.reload -= dt) <= 0) bot.ammo = FPS.gun(bot.weapon).magSize;
+      if ((bot.look -= dt) <= 0) { bot.look = rand(0.15, 0.25); if (match.sim && !bot.ride) this.tactics.look(bot, 0.2); else this.observe(bot); }
       if (bot.target && ((bot.target.me && match.dead > 0) || (bot.target.bot && bot.target.bot.dead > 0))) bot.target = bot.lost = null;
       if (bot.target && bot.target.vehicle && bot.target.vehicle.dead > 0) bot.target = null;
       if (bot.target && !bot.target.vehicle) {   // Körperhaltung des Ziels kann sich seit dem letzten Blick geändert haben
@@ -696,6 +721,8 @@
         this.arrive(bot, dt);
         return;
       }
+
+      if (match.sim) return this.tactics.live(bot, dt);
 
       if (real && !bot.target && bot.goal && !bot.goal.aid && !bot.climbing && this.ctx.medic.near(bot.id, p.position, REVIVE.help, true)) bot.goal = null;   // Kamerad gefallen: hin da
       // Neues Ziel suchen. Pro Frame rechnet höchstens ein Bot einen Weg aus.
@@ -829,7 +856,7 @@
     touch(bot, dt) {
       const { match, net, player } = this.ctx;
       const p = bot.player.position;
-      if (bot.hp < 100) {
+      if (bot.hp < 100 && !match.sim) {
         for (const pack of match.packs) {
           const m = pack.mesh.position;
           if (pack.power || pack.timer > 0 || Math.hypot(p.x - m.x, p.z - m.z) > 1.3 || Math.abs(p.y + 0.8 - m.y) > 1.5) continue;

@@ -74,9 +74,10 @@
         best = id;
       }
       if (!best) return sound.empty();
-      this.mark(best);
       net.event({ e: 'spot', to: best });
       sound.spotted();
+      if (match.sim) return match.soldier.contact(net.remotes.get(best).group.position, 'YOU');
+      this.mark(best);
       hud.registerHit({ points: 10, killed: false, head: false, kills: 0, label: ' ENEMY SPOTTED' });
     }
 
@@ -86,7 +87,9 @@
 
     receive(id, msg) {
       const { match, net } = this.ctx;
-      if (msg.e === 'spot' && this.friend(id) && net.remotes.has(msg.to) && !this.friend(msg.to)) this.mark(msg.to);
+      if (msg.e === 'spot' && this.friend(id) && net.remotes.has(msg.to) && !this.friend(msg.to)) {
+        if (match.sim) match.soldier.contact(net.remotes.get(msg.to).group.position, match.nameOf(id)); else this.mark(msg.to);
+      }
       if (msg.e === 'uav' && this.friend(id)) { this.uav = CFG.reconTime; match.log(`${match.nameOf(id)} called RECON`); }
       if (msg.e === 'plane' && Array.isArray(msg.a) && msg.a.length === 4 && msg.a.every(Number.isFinite)) this.plane(msg.a[0], msg.a[1], Math.atan2(msg.a[2], msg.a[3]));
     }

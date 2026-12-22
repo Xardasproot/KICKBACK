@@ -13,9 +13,15 @@
     /** Gewählte Aufsätze übernehmen: neue Werte, sichtbare Teile, volles Magazin. */
     fit() {
       const ids = FPS.attachments.list(this.base.id);
-      this.cfg = FPS.attachments.apply(this.base, ids);
+      this.cfg = FPS.attachments.apply(FPS.gun(this.base.id), ids);
       FPS.attachments.dress(this.model, this.base.id, ids);
       this.ammo = this.cfg.magSize;
+      if (this.cfg.mags) FPS.magazines.stock(this);
+    }
+
+    /** Nachladezeit; mit leerer Waffe dauert es im Modus REALISTIC länger. */
+    get duration() {
+      return this.dry && this.cfg.reloadEmpty ? this.cfg.reloadEmpty : this.cfg.reloadTime;
     }
 
     reset() {
@@ -28,6 +34,12 @@
       this.power = 1;         // Stärke des letzten Schusses (0..1)
       this.bloom = 0;
       this.heat = 0;
+      // nur REALISTIC
+      this.dry = false;       // mit leerer Waffe nachgeladen
+      this.mode ??= 0;        // Feuermodus aus cfg.modes
+      this.burst = 0;         // noch ausstehende Schüsse eines Feuerstoßes
+      this.string = 0;        // Schüsse ohne Pause: Stelle im Rückstoßmuster
+      this.pumping = false;
     }
   }
 
@@ -90,17 +102,33 @@
       for (const w of Object.values(this.weapons)) {
         w.reset();
         w.ammo = w.cfg.magSize;
+        if (w.cfg.mags) FPS.magazines.stock(w);
+      }
+    }
+
+    /** Modus REALISTIC beginnt oder endet: alle Waffen mit den passenden Werten neu aufbauen. */
+    refit() {
+      this.cancelCharge();
+      for (const w of Object.values(this.weapons)) {
+        w.fit();
+        w.reset();
+        w.mode = 0;
       }
     }
 
     get reloadProgress() {
       const w = this.current;
-      return w.reloading > 0 ? w.reloading / w.cfg.reloadTime : 0;
+      return w.reloading > 0 ? w.reloading / w.duration : 0;
     }
 
     startReload() {
       const w = this.current;
       if (w.reloading > 0 || w.ammo >= w.cfg.magSize || w.cycling || w.charging) return;
+      if (FPS.sim) {
+        if (FPS.magazines.spare(w) <= 0) return this.soldier.say('NO AMMO LEFT');
+        w.dry = w.ammo === 0;
+        w.burst = 0;
+      }
       w.reloading = 1e-4;
       w.heat = 0;
     }
@@ -108,6 +136,7 @@
     /** Aktuelle Streuung in Radiant. */
     spread(player) {
       const w = this.current;
+      if (FPS.sim) return this.soldier.spread(w);
       const s = w.cfg.spread;
       let value = s.base + (s.ads - s.base) * this.ads;
       value += w.bloom * (1 - this.ads * 0.5);
@@ -126,7 +155,7 @@
       if (w.sinceShot > 0.2) w.heat = Math.max(0, w.heat - dt * 28);
 
       if (input.pressed.has('KeyR')) this.startReload();
-      if (cfg.autoReloadDelay && w.ammo === 0 && w.sinceShot > cfg.autoReloadDelay) this.startReload();
+      if (cfg.autoReloadDelay && !FPS.sim && w.ammo === 0 && w.sinceShot > cfg.autoReloadDelay) this.startReload();
 
       if (w.reloading > 0) this.updateReload(dt, w);
       if (w.cycling) this.updateBolt(dt, w);
@@ -137,17 +166,36 @@
         return;
       }
 
-      const trigger = cfg.auto ? input.fire || input.firePressed : input.firePressed;
-      if (trigger && w.reloading === 0 && w.cooldown <= 0 && !w.cycling && this.equip >= 1) {
+      const trigger = FPS.sim ? this.simTrigger(input, w) : cfg.auto ? input.fire || input.firePressed : input.firePressed;
+      if (trigger && w.reloading === 0 && w.cooldown <= 0 && !w.cycling && this.equip >= 1 && (!FPS.sim || this.soldier.ready >= 1)) {
         if (w.ammo > 0) {
           this.fire(w, player);
         } else if (input.firePressed) {
           this.sound.empty();
-          this.startReload();
+          if (!FPS.sim) this.startReload();
         }
       }
 
       this.animate(dt, input, player);
+    }
+
+    /** Abzug im Modus REALISTIC: Einzelschuss, Feuerstoß oder Dauerfeuer, Pumpen, Schrotladen unterbrechen. */
+    simTrigger(input, w) {
+      const { cfg } = w;
+      if (w.sinceShot > 0.35) w.string = 0;
+      if (w.pumping && w.sinceShot > 0.3) {
+        w.pumping = false;
+        this.sound.boltOpen();
+        this.eject(w, 0xb8322c, 0.03);
+      }
+      if (cfg.shells && w.reloading > 0 && w.ammo > 0 && input.firePressed) w.reloading = 0;
+      const mode = cfg.modes[w.mode];
+      if (mode === 'auto') return input.fire || input.firePressed;
+      if (mode !== 'burst') return input.firePressed;
+      if (w.ammo === 0) w.burst = 0;
+      if (w.burst > 0) return true;
+      if (input.firePressed && w.cooldown <= 0 && w.ammo > 0) w.burst = 3;
+      return input.firePressed;
     }
 
     /** Aufladewaffe (Supernova): Halten lädt auf, Loslassen feuert, zu kurzes Halten bricht ab. */
@@ -225,11 +273,17 @@
       this.kickRoll.kick(rand(-kick.roll, kick.roll) * calm * grow, kick.roll * 2);
       this.kickSide.kick(rand(-kick.side, kick.side) * calm * grow, kick.side * 3);
 
-      const flashSize = { ar15: 1.1, lmg: 1.5, rocket: 3.2, deagle: 2, shotgun: 3, sniper: 2.1, rail: 4, nova: 8, ragnarok: 9 }[cfg.id];
+      if (FPS.sim) {
+        w.string++;
+        w.pumping = cfg.modes[0] === 'pump';
+        if (w.burst > 0 && --w.burst === 0) w.cooldown += cfg.burstPause;
+      }
+      const flashSize = cfg.flash || { ar15: 1.1, lmg: 1.5, rocket: 3.2, deagle: 2, shotgun: 3, sniper: 2.1, rail: 4, nova: 8, ragnarok: 9 }[cfg.id];
       this.fx.flash.trigger(flashSize * (cfg.quiet ? 0.3 : 1), { rail: 0x6fe6ff, nova: 0xc9a8ff, ragnarok: 0xff4a2a }[cfg.id]);
-      this.sound.shot(cfg.id, cfg.quiet);
+      if (cfg.caliber) this.sound.gunshot(cfg, 0, cfg.quiet); else this.sound.shot(cfg.id, cfg.quiet);
 
       if (cfg.id === 'ar15' || cfg.id === 'lmg') this.eject(w, 0xf2b134, 0.018);
+      if (FPS.sim && ['ak', 'famas', 'smg', 'dmr', 'pistol'].includes(cfg.id)) this.eject(w, 0xf2b134, cfg.id === 'smg' || cfg.id === 'pistol' ? 0.013 : 0.02);
       if (cfg.id === 'deagle') this.eject(w, 0xf2b134, 0.026);
       if (cfg.id === 'sniper') w.cycling = { step: 0 };
     }
@@ -242,9 +296,9 @@
     }
 
     updateReload(dt, w) {
-      const before = w.reloading / w.cfg.reloadTime;
+      const before = w.reloading / w.duration;
       w.reloading += dt;
-      const after = w.reloading / w.cfg.reloadTime;
+      const after = w.reloading / w.duration;
       // Jede Waffe kann eigene Geräuschmarken mitbringen.
       const cues = w.model.reloadCues || [[0.18, 'magOut'], [0.66, 'magIn'], [0.84, 'charge']];
       for (const [mark, name] of cues) {
@@ -255,7 +309,9 @@
       }
       if (after >= 1) {
         w.reloading = 0;
-        w.ammo = w.cfg.magSize;
+        if (!w.cfg.mags) w.ammo = w.cfg.magSize;
+        else if (FPS.magazines.load(w)) w.reloading = 1e-4;   // nächste Schrotpatrone
+        else this.soldier.magTime = 1.8;
       }
     }
 
@@ -276,9 +332,10 @@
       this.equip = Math.min(1, this.equip + dt * 2.8);
 
       // Zielen; die Sniper verlässt zum Repetieren kurz das Zielfernrohr.
-      const blocked = w.reloading > 0 || (w.cycling && w.sinceShot > w.cfg.boltUnscopeDelay);
+      const lowered = FPS.sim ? 1 - this.soldier.ready : 0;   // Waffe unten beim Rennen, Verbinden, Magazinprüfen
+      const blocked = w.reloading > 0 || (w.cycling && w.sinceShot > w.cfg.boltUnscopeDelay) || lowered > 0.6;
       const target = input.aim && !blocked ? 1 : 0;
-      const rate = dt / w.cfg.adsTime;
+      const rate = dt / w.cfg.adsTime * (FPS.sim ? this.soldier.handling : 1);
       const before = this.ads;
       this.ads += clamp(target - this.ads, -rate, rate);
       if (target && before === 0) this.sound.adsIn(!!model.optic);
@@ -310,7 +367,7 @@
       let magDrop = 0;
       let chargePull = 0;
       if (w.reloading > 0) {
-        const p = w.reloading / w.cfg.reloadTime;
+        const p = w.reloading / w.duration;
         tilt = segment(p, 0, 0.18) * (1 - segment(p, 0.82, 1));
         magDrop = segment(p, 0.18, 0.34) * (1 - segment(p, 0.5, 0.66));
         chargePull = segment(p, 0.82, 0.87) * (1 - segment(p, 0.9, 0.95));
@@ -327,7 +384,7 @@
 
       // Waffen mit eigener Mechanik (Rail-Cannon) animieren ihre Teile selbst.
       if (model.animate) {
-        const reload = w.reloading > 0 ? w.reloading / w.cfg.reloadTime : 0;
+        const reload = w.reloading > 0 ? w.reloading / w.duration : 0;
         model.animate({ reload, ammo: w.ammo, sinceShot: w.sinceShot, time: this.time, charge: this.chargeFraction, ads: this.ads });
         // Aufladen: die ganze Kanone vibriert.
         const charging = segment(reload, 0.76, 0.96) * (reload < 0.97 ? 1 : 0);
@@ -379,6 +436,12 @@
         this.kickRoll.x * (soft ? shift : 1) + this.sway.x * free + lean * 0.9 * free + tilt * 0.6 - boltTilt * 0.28 - Math.sin(player.bobPhase) * 0.012 * stride * free
       );
 
+      if (lowered > 0) {
+        group.position.y -= lowered * 0.09;
+        group.rotation.x -= lowered * 0.35;
+        group.rotation.y += lowered * 0.55;
+      }
+
       // Anlegen: Waffe taucht kurz ab, kippt nach innen und dreht sich dann in die Visierlinie.
       group.position.x += arc * 0.012;
       group.position.y -= arc * 0.03;
@@ -414,7 +477,7 @@
     }
 
     get scoped() {
-      return this.current.cfg.id === 'sniper' && this.ads > 0.92;
+      return (this.current.cfg.id === 'sniper' || !!this.current.cfg.scope) && this.ads > 0.92;
     }
   }
 

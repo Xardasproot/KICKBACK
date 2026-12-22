@@ -136,13 +136,16 @@
 
       this.startButton = document.getElementById('start');
       this.hint = document.getElementById('menu-hint');
+      this.buildSimCards();
       this.cards = [...this.root.querySelectorAll('.card')];
       this.selected = null;
+      this.side = 'pistol';   // Zweitwaffe im Modus REALISTIC
+      try { if (FPS.milsim.SIDEARMS.includes(localStorage.getItem('kickback.sidearm'))) this.side = localStorage.getItem('kickback.sidearm'); } catch (err) { /* kein Speicher verfügbar */ }
 
       for (const card of this.cards) {
         card.addEventListener('click', () => {
           this.selected = card.dataset.weapon;
-          this.cards.forEach((c) => c.classList.toggle('selected', c === card));
+          this.cards.forEach((c) => c.classList.toggle('selected', c.dataset.weapon === card.dataset.weapon));
           this.startButton.disabled = false;
           this.startButton.textContent = 'CLICK & OPEN FIRE';
           this.hint.textContent = '';
@@ -181,10 +184,15 @@
         b.addEventListener('click', click);
         return b;
       };
-      const base = FPS.CONFIG.weapons[weapon];
+      const base = FPS.gun(weapon);
       const tabs = el('div', 'parts-tabs');
-      for (const id of new Set([this.selected || 'deagle', 'deagle'])) {
-        tabs.append(button(`${id === 'deagle' ? '2 · ' : '1 · '}${FPS.CONFIG.weapons[id].name}`, id === weapon, () => this.showParts(id)));
+      const seconds = this.sim ? FPS.milsim.SIDEARMS : ['deagle'];
+      for (const id of new Set([this.selected || seconds[0], ...seconds])) {
+        const second = seconds.includes(id);
+        tabs.append(button(`${second ? '2 · ' : '1 · '}${FPS.gun(id).name}${this.sim && id === this.side ? ' ✓' : ''}`, id === weapon, () => {
+          if (this.sim && second) this.pickSide(id);
+          this.showParts(id);
+        }, this.sim ? FPS.gun(id).info : ''));
       }
 
       const slots = el('div', 'parts-slots');
@@ -214,6 +222,55 @@
         table.append(row);
       });
       this.parts.replaceChildren(tabs, slots, table);
+    }
+
+    /** Waffenkarten des Modus REALISTIC: Umriss aus den Teilen der Figurenwaffe, dazu Kaliber und Magazine. */
+    buildSimCards() {
+      this.simCards = document.createElement('div');
+      this.simCards.className = 'cards hidden';
+      const el = (tag, text) => { const node = document.createElement(tag); node.textContent = text; return node; };
+      const svg = (tag, attributes) => {
+        const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+        for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+        return node;
+      };
+      for (const id of FPS.milsim.PRIMARIES) {
+        const gun = FPS.milsim.GUNS[id];
+        const card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'card sim';
+        card.dataset.weapon = id;
+        const picture = svg('svg', { viewBox: '-0.85 -0.27 1.4 0.49', 'aria-hidden': 'true' });
+        for (const [, h, l, , y, z] of FPS.FIGURE_GUNS[id]) picture.append(svg('rect', { x: z - l / 2, y: -y - h / 2, width: l, height: h }));
+        const list = document.createElement('ul');
+        const mags = gun.shells ? `${gun.magSize} + ${gun.mags}` : `${gun.mags} × ${gun.magSize}`;
+        list.append(el('li', gun.caliber), el('li', mags), el('li', gun.modes.join(' / ').toUpperCase()), el('li', `${gun.weight} kg`));
+        card.append(picture, el('h2', gun.name), el('small', gun.kind), el('p', gun.info), list);
+        this.simCards.append(card);
+      }
+      this.root.querySelector('.cards').after(this.simCards);
+    }
+
+    /** Waffenauswahl für den Modus REALISTIC zeigen (oder wieder die normale). */
+    setSim(on) {
+      this.sim = on;
+      this.root.querySelector('.cards').classList.toggle('hidden', on);
+      this.simCards.classList.toggle('hidden', !on);
+      const shown = this.selected && this.cards.some((c) => c.dataset.weapon === this.selected && c.classList.contains('sim') === on);
+      if (this.selected && !shown) this.deselect();
+      this.showParts(this.selected || (on ? this.side : 'deagle'));
+    }
+
+    pickSide(id) {
+      this.side = id;
+      try { localStorage.setItem('kickback.sidearm', id); } catch (err) { /* kein Speicher verfügbar */ }
+    }
+
+    deselect() {
+      this.selected = null;
+      this.cards.forEach((c) => c.classList.remove('selected'));
+      this.startButton.disabled = true;
+      this.startButton.textContent = 'Pick a weapon first';
     }
 
     /** Hut und Farbe: im Browser gemerkt, gehen mit jedem Positionspaket an die anderen. */
@@ -341,12 +398,7 @@
       this.running = running;
       this.info();
       for (const card of this.cards) card.disabled = !allowed(card.dataset.weapon);
-      if (this.selected && !allowed(this.selected)) {
-        this.selected = null;
-        this.cards.forEach((c) => c.classList.remove('selected'));
-        this.startButton.disabled = true;
-        this.startButton.textContent = 'Pick a weapon first';
-      }
+      if (this.selected && !allowed(this.selected)) this.deselect();
       if (running && !this.lobby.classList.contains('hidden')) this.screen('loadout');
     }
 

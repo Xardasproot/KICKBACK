@@ -29,6 +29,12 @@
     deagle: [[0.055, 0.07, 0.32, 0, 0.02, -0.02, 0xc3cad4], [0.05, 0.14, 0.07, 0, -0.08, 0.08, 0x15181f], [0.045, 0.05, 0.03, 0, 0.09, 0.06, 0x15181f]],
     shotgun: [[0.08, 0.1, 0.18, 0, 0, 0, 0xe0b04a], [0.11, 0.11, 0.46, 0, 0.01, -0.3, 0x5b6472], [0.1, 0.05, 0.2, 0, -0.06, -0.24, 0x8a4b2a], [0.06, 0.1, 0.24, 0, -0.04, 0.2, 0x8a4b2a]],
     sniper: [[0.06, 0.09, 0.4, 0, 0, 0, 0x56683f], [0.035, 0.035, 0.66, 0, 0.02, -0.5, 0x3a404b], [0.06, 0.05, 0.1, 0, 0.02, -0.86, 0x15181f], [0.065, 0.065, 0.3, 0, 0.11, -0.04, 0x1d222b], [0.055, 0.12, 0.2, 0, -0.03, 0.26, 0x56683f]],
+    ak: [[0.06, 0.085, 0.36, 0, 0, 0, 0x3a404b], [0.06, 0.06, 0.2, 0, 0.01, -0.27, 0x8a4b2a], [0.025, 0.025, 0.28, 0, 0.01, -0.5, 0x22262e], [0.045, 0.2, 0.08, 0, -0.13, -0.09, 0x4a3a30], [0.05, 0.1, 0.24, 0, -0.03, 0.27, 0x8a4b2a]],
+    famas: [[0.06, 0.12, 0.42, 0, 0, 0.08, 0x262a31], [0.05, 0.07, 0.24, 0, 0, -0.22, 0x17191e], [0.025, 0.025, 0.16, 0, 0.01, -0.42, 0x22262e], [0.03, 0.03, 0.4, 0, 0.1, -0.06, 0x262a31], [0.04, 0.14, 0.07, 0, -0.12, 0.14, 0x3a404b]],
+    smg: [[0.055, 0.08, 0.34, 0, 0.01, 0, 0x262a31], [0.055, 0.06, 0.14, 0, 0.01, -0.23, 0x17191e], [0.02, 0.02, 0.08, 0, 0.02, -0.34, 0x22262e], [0.035, 0.2, 0.05, 0, -0.12, -0.08, 0x3a404b], [0.04, 0.08, 0.16, 0, 0, 0.22, 0x17191e]],
+    dmr: [[0.06, 0.09, 0.42, 0, 0, 0, 0x9c8a68], [0.06, 0.06, 0.22, 0, 0.01, -0.32, 0x9c8a68], [0.028, 0.028, 0.36, 0, 0.02, -0.58, 0x22262e], [0.045, 0.13, 0.09, 0, -0.1, -0.06, 0x3a404b], [0.06, 0.06, 0.24, 0, 0.11, -0.03, 0x1d222b], [0.055, 0.12, 0.18, 0, -0.03, 0.27, 0x9c8a68]],
+    pump: [[0.055, 0.085, 0.24, 0, 0, 0, 0x262a31], [0.035, 0.035, 0.56, 0, 0.03, -0.38, 0x3a404b], [0.055, 0.05, 0.18, 0, -0.01, -0.3, 0x17191e], [0.05, 0.11, 0.26, 0, -0.05, 0.24, 0x17191e]],
+    pistol: [[0.04, 0.05, 0.24, 0, 0.02, -0.03, 0x9c8a68], [0.04, 0.13, 0.06, 0, -0.07, 0.06, 0x9c8a68]],
     lmg: [[0.08, 0.1, 0.4, 0, 0, 0, 0x5d6647], [0.06, 0.06, 0.26, 0, 0.01, -0.32, 0x3a404b], [0.035, 0.035, 0.36, 0, 0.01, -0.6, 0x1b1e24], [0.12, 0.15, 0.15, -0.04, -0.12, -0.06, 0x5d6647], [0.06, 0.11, 0.2, 0, -0.03, 0.28, 0x5d6647]],
     rocket: [[0.12, 0.12, 0.95, 0, 0.08, -0.05, 0x5d6647], [0.15, 0.15, 0.16, 0, 0.08, -0.56, 0x4c5a35], [0.17, 0.17, 0.1, 0, 0.08, 0.44, 0x3a404b], [0.05, 0.12, 0.06, 0, -0.05, -0.05, 0x1b1e24]],
     rail: [[0.16, 0.17, 0.42, 0, 0, 0, 0x424a5c], [0.12, 0.12, 0.5, 0, 0, -0.42, 0x171a21], [0.18, 0.18, 0.05, 0, 0, -0.32, 0x35e8ff, 1], [0.18, 0.18, 0.05, 0, 0, -0.48, 0x35e8ff, 1], [0.19, 0.19, 0.08, 0, 0, -0.68, 0xd9662b]],
@@ -61,12 +67,13 @@
       this.tint = [];    // Teile in Spielerfarbe
       this.glow = [];    // leuchtende Teile (Visier, Düsen)
       this.phase = 0;
-      this.pose = { slide: 0, crouch: 0, air: 0, run: 0, kick: 0 };
+      this.pose = { slide: 0, crouch: 0, air: 0, run: 0, kick: 0, prone: 0, lean: 0 };
       const main = flat(color);
       const dark = flat(DARK);
       const darker = flat(DARKER);
       const plate = flat(dummy ? 0xf5f6fa : PLATE);
       const light = flat(0x0f2a33, { emissive: dummy ? 0xff9a3d : 0x35e8ff, emissiveIntensity: 1.3 });
+      this.paint = { light, plate };
       const tinted = (mesh) => { this.tint.push(mesh); return mesh; };
 
       // Beine: Hüfte und Knie sind Gelenke
@@ -125,6 +132,7 @@
       this.glow.push(skull[2]);
       for (const x of [-0.21, 0.21]) skull.push(add(this.head, cyl(0.07, 0.07, 0.05, 7), dark, x, 0.17, 0.02, 0, 0, Math.PI / 2));
       for (const mesh of skull) mesh.userData.head = true;
+      const belly = this.torso.children[0];
       this.hatSlot = joint(this.head, 0, 0.385, 0.02);
       this.hat = null;
 
@@ -147,6 +155,24 @@
 
       this.meshes = [];
       this.root.traverse((o) => { if (o.isMesh) this.meshes.push(o); });
+      // Trefferzonen für REALISTIC: 1 Kopf, 2 Brust, 3 Arm, 4 Bein, 5 Bauch (Waffe und Hut haben keine)
+      const zones = [[this.hips, 5], [this.torso, 2], [this.head, 1], ...this.legs.map((l) => [l, 4]), ...this.arms.map((a) => [a, 3])];
+      for (const [group, zone] of zones) group.traverse((o) => { if (o.isMesh) o.userData.zone = zone; });
+      belly.userData.zone = 5;
+      if (this.gun) this.gun.traverse((o) => { delete o.userData.zone; });
+    }
+
+    /** Feldanzug (REALISTIC): kein Leuchten, keine weißen Platten, kein Hut. */
+    setField(on) {
+      if (on === !!this.field) return;
+      this.field = on;
+      const { light, plate } = this.paint;
+      if (on) this.paint.old = [light.color.getHex(), light.emissiveIntensity, plate.color.getHex()];
+      const [color, glow, armor] = on ? [0x1c211c, 0, 0x5a5f4a] : this.paint.old;
+      light.color.set(color);
+      light.emissiveIntensity = glow;
+      plate.color.set(armor);
+      this.hatSlot.visible = !on;
     }
 
     setMain(material) {
@@ -197,7 +223,7 @@
      * Bewegung: speed in m/s (vorwärts), air/slide/crouch als Wahrheitswerte, pitch = Blick hoch/runter,
      * kick 1 → 0 zieht das rechte Bein hoch.
      */
-    animate(dt, { speed = 0, air = false, slide = false, crouch = false, pitch = 0, kick = 0 }) {
+    animate(dt, { speed = 0, air = false, slide = false, crouch = false, pitch = 0, kick = 0, prone = false, lean = 0 }) {
       const p = this.pose;
       p.slide = damp(p.slide, slide ? 1 : 0, 12, dt);
       p.crouch = damp(p.crouch, crouch && !slide ? 1 : 0, 12, dt);
@@ -230,6 +256,24 @@
       this.aim.rotation.y = -this.torso.rotation.y;
       this.head.rotation.x = clamp(look, -0.7, 0.7) - this.torso.rotation.x;
       this.head.rotation.y = -this.torso.rotation.y;
+      // Liegen und Lehnen (nur REALISTIC): Körper flach nach vorn, Waffe und Kopf bleiben auf dem Ziel
+      p.prone = damp(p.prone, prone ? 1 : 0, 8, dt);
+      p.lean = damp(p.lean, lean, 10, dt);
+      this.hips.rotation.x = -p.prone * 1.5;
+      this.hips.position.x = p.lean * 0.12;
+      this.torso.rotation.z = -p.lean * 0.5;
+      if (p.prone > 0.01) {
+        this.hips.position.y += (0.16 - this.hips.position.y) * p.prone;
+        this.hips.position.z = p.prone * 0.45;
+        this.torso.rotation.x *= 1 - p.prone;
+        this.aim.rotation.x += p.prone * 1.5;
+        this.head.rotation.x += p.prone * 1.4;
+        this.legs.forEach((leg, i) => { leg.rotation.x *= 1 - p.prone * 0.9; leg.rotation.z = (i ? 1 : -1) * 0.22 * p.prone; });
+        this.knees.forEach((knee) => { knee.rotation.x *= 1 - p.prone * 0.8; });
+      } else if (this.hips.position.z) {
+        this.hips.position.z = 0;
+        for (const leg of this.legs) leg.rotation.z = 0;
+      }
       if (this.hatSpin) this.hat.rotation.y += dt * this.hatSpin * (1 + p.run * 5);
       if (this.crown) {
         this.crown.rotation.y += dt * 1.5;
@@ -244,5 +288,6 @@
   FPS.HATS = HATS;
   FPS.HAT_IDS = HAT_IDS;
   FPS.GUN_IDS = Object.keys(GUNS);
+  FPS.FIGURE_GUNS = GUNS;
   FPS.PLAYER_COLORS = COLORS;
 })();

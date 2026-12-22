@@ -32,6 +32,22 @@
     <div id="conquest" class="hidden"></div>
     <div id="deploy" class="hidden"></div>
     <canvas id="tacmap" class="hidden" width="220" height="220" aria-label="Map"></canvas>
+    <div id="sim" class="hidden">
+      <div id="sim-view"></div>
+      <div id="sim-compass"><div id="sim-tape"></div></div>
+      <div id="sim-left">
+        <svg viewBox="0 0 60 120" role="img" aria-label="Wounds">
+          <circle data-zone="1" cx="30" cy="13" r="10"/>
+          <path data-zone="2" d="M18 26h24v24H18z"/>
+          <path data-zone="5" d="M19 52h22v14H19z"/>
+          <path data-zone="3" d="M8 27h8v36H8zM44 27h8v36h-8z"/>
+          <path data-zone="4" d="M19 68h10v46H19zM31 68h10v46H31z"/>
+        </svg>
+        <div id="sim-state"></div>
+      </div>
+      <div id="sim-gun"><div id="sim-mag"></div><div id="sim-name"></div></div>
+      <div id="sim-task" class="hidden"><span></span><div class="bar"><b></b></div></div>
+    </div>
     <div id="scope"><div class="scope-blur"></div></div>
     <div id="crosshair">
       <i class="ch top"></i><i class="ch bottom"></i><i class="ch left"></i><i class="ch right"></i><i class="ch-dot"></i>
@@ -212,8 +228,8 @@
     // Klassische Skripte statt ES-Module, damit ein Doppelklick auf index.html genügt.
     const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
     const FILES = [
-      'config', 'util', 'audio', 'input', 'glass', 'figure', 'ragdoll', 'space', 'terrain', 'breakables', 'world', 'frontline', 'valley', 'maps', 'effects', 'viewmodels', 'scope-optic', 'shotgun', 'deagle', 'heavy-weapons', 'rail-cannon', 'supernova', 'ragnarok', 'attachments', 'explosion', 'singularity', 'orbital', 'gunship', 'missile', 'turret', 'projectiles', 'vehicles', 'conquest', 'tactics', 'medic', 'tacmap',
-      'camera-rig', 'player', 'weapons', 'targets', 'hud', 'net', 'party', 'career', 'weather', 'match', 'gadgets', 'artillery', 'nav', 'bot-drivers', 'bots', 'chat', 'cheats', 'menu', 'game'
+      'config', 'milsim-config', 'body', 'util', 'audio', 'input', 'glass', 'figure', 'ragdoll', 'space', 'terrain', 'breakables', 'world', 'frontline', 'valley', 'maps', 'effects', 'viewmodels', 'scope-optic', 'shotgun', 'deagle', 'heavy-weapons', 'milsim-guns', 'rail-cannon', 'supernova', 'ragnarok', 'attachments', 'explosion', 'singularity', 'orbital', 'gunship', 'missile', 'turret', 'projectiles', 'vehicles', 'conquest', 'tactics', 'medic', 'tacmap',
+      'camera-rig', 'player', 'weapons', 'targets', 'hud', 'net', 'party', 'career', 'weather', 'ballistics', 'soldier', 'match', 'gadgets', 'artillery', 'nav', 'bot-drivers', 'bot-tactics', 'bots', 'chat', 'cheats', 'menu', 'game'
     ];
     if (new URLSearchParams(location.search).has('debug')) FILES.splice(1, 0, 'selftest');
 

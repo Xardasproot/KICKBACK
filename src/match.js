@@ -11,7 +11,7 @@
     conq: { name: 'CONQUEST', info: 'Red vs Blue on IRON VALLEY: capture flags, drive tanks and jeeps, call in air strikes. Every death costs a ticket, holding fewer flags bleeds them. Realistic movement and damage.', limit: 0, unit: ' pts', map: 'valley', real: true, teams: true },
     brk: { name: 'BREAKTHROUGH', info: 'Red attacks, Blue defends. Take most flags of a sector to open the next one – taken flags stay taken. Red wins with the last flag, Blue wins when Red runs out of tickets. Great on FRONTLINE and IRON VALLEY.', limit: 0, unit: ' pts', map: 'frontline', real: true, teams: true },
     inf: { name: 'INFECTED', info: 'One player is infected and hunts with claws and hook. Whoever dies joins the hunt. Survive 2:00 to win.', limit: 0, unit: ' kills', teams: true },
-    real: { name: 'REALISTIC', info: 'Red vs Blue. Slow movement: no hook, dash, slide, double jump or wallrun. Few hits kill, no crosshair, no killstreaks. First team to 20 kills wins. Best on FRONTLINE.', limit: 20, unit: ' kills', map: 'frontline', real: true, teams: true }
+    real: { name: 'REALISTIC', info: 'Red vs Blue. War simulation: bullets fly, drop and go through walls. Armor, bleeding, stamina, counted magazines – and no crosshair or hit markers. First team to 20 kills wins. Best on FRONTLINE.', limit: 20, unit: ' kills', map: 'frontline', real: true, sim: true, teams: true }
   };
   const REAL_WEAPONS = ['ar15', 'lmg', 'shotgun', 'sniper', 'rocket', 'deagle'];
   // Party-Regeln, die der Host in der Lobby einschaltet (als Buchstaben-String übers Netz)
@@ -46,7 +46,7 @@
   const BOMB_PAUSE = 3;
 
   // Womit jemand getroffen wurde, für Killfeed und Todesbildschirm
-  const CAUSES = { kick: 'KICK', hook: 'HOOK', slam: 'SLAM', gunship: 'GUNSHIP', missile: 'MISSILE', mg: 'HEAVY MG', arty: 'ARTILLERY', bomb: 'BOMB', shell: 'TANK SHELL', frag: 'GRENADE', boing: 'BOING', tank: 'TANK', jeep: 'JEEP', heli: 'HELICOPTER', veh: 'WRECK', fall: 'GRAVITY', infect: 'CLAWS', hot: 'HOT FEET' };
+  const CAUSES = { kick: 'KICK', hook: 'HOOK', slam: 'SLAM', gunship: 'GUNSHIP', missile: 'MISSILE', mg: 'HEAVY MG', arty: 'ARTILLERY', bomb: 'BOMB', shell: 'TANK SHELL', frag: 'GRENADE', boing: 'BOING', tank: 'TANK', jeep: 'JEEP', heli: 'HELICOPTER', veh: 'WRECK', fall: 'GRAVITY', infect: 'CLAWS', hot: 'HOT FEET', bleed: 'BLED OUT' };
   // Schwung des Ragdolls je nach Todesursache (m/s)
   const PUNCH = { ar15: 4.5, lmg: 5, deagle: 7, sniper: 12, mg: 8, shotgun: 6, kick: 3, hook: 3 };
   for (const [id, cfg] of Object.entries(FPS.CONFIG.weapons)) CAUSES[id] = cfg.name;
@@ -54,6 +54,7 @@
 
   const TEAMS = [{ name: 'RED', color: 0xff4757 }, { name: 'BLUE', color: 0x1e90ff }];
   const TEAM_MATS = TEAMS.map((t) => FPS.util.flat(t.color));
+  const FIELD_MATS = [0x8a5f45, 0x4f6272].map((color) => FPS.util.flat(color));   // REALISTIC: gedeckte Uniformen
   const INFECTED_MAT = FPS.util.flat(0x6fe03a, { emissive: 0x2c7a10 });
 
   // Wallhack-Killstreak: rote Silhouette ohne Tiefentest, liegt also über jeder Wand
@@ -79,18 +80,31 @@
     console.assert(t.b.c === 2, 'match: swap back');
   }
   let normalMovement = null;
-  /** Langsame Bewegung des Modus REALISTIC an- oder abschalten. */
-  function setRealistic(on) {
-    if (on === FPS.realistic) return;
+  /** Langsame Bewegung der ernsten Modi an- oder abschalten; sim: dazu die Kriegssimulation (nur Modus REALISTIC). */
+  function setRealistic(on, sim = false) {
+    if (on === FPS.realistic && sim === FPS.sim) return;
+    if (FPS.realistic) swap(FPS.CONFIG.player, normalMovement);
     FPS.realistic = on;
-    if (on) normalMovement = swap(FPS.CONFIG.player, FPS.CONFIG.realistic);
-    else swap(FPS.CONFIG.player, normalMovement);
+    FPS.sim = sim;
+    if (on) normalMovement = swap(FPS.CONFIG.player, sim ? FPS.milsim.merge(FPS.CONFIG.realistic, FPS.CONFIG.milsim.move) : FPS.CONFIG.realistic);
   }
   FPS.realistic = false;
   FPS.suppression = 0;   // 0..1: wie stark man gerade unter Beschuss steht (nur REALISTIC)
 
+  /** Versorgungskiste des Modus REALISTIC. */
+  function supplyCrate() {
+    const crate = new THREE.Group();
+    const part = (w, h, d, color, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), FPS.util.flat(color)); m.position.set(x, y - 0.8, z); m.castShadow = true; crate.add(m); };
+    part(1.1, 0.5, 0.65, 0x4d5a3c, 0, 0.25, 0);
+    part(1.14, 0.08, 0.69, 0x3f4a30, 0, 0.5, 0);
+    for (const x of [-0.4, 0.4]) part(0.08, 0.56, 0.72, 0x33363a, x, 0.28, 0);
+    part(0.3, 0.08, 0.02, 0xd9d2c0, 0, 0.3, 0.34);
+    part(0.08, 0.3, 0.02, 0xd9d2c0, 0, 0.3, 0.341);
+    return crate;
+  }
+
   class Match {
-    /** Danach von game.js gesetzt: vehicles, conquest, tactics, medic. */
+    /** Danach von game.js gesetzt: vehicles, conquest, tactics, medic, soldier. */
     constructor({ net, player, hud, sound, scene }) {
       Object.assign(this, { net, player, hud, sound, scene });
       this.packs = [];        // { mesh, timer, power?, turn } – Medipacks und Power-ups der Map, nur während eines Matches
@@ -117,6 +131,7 @@
       this.bomb = null;       // Hot Potato: { to, time, held }
       this.onDeath = null;    // ({ at, velocity, head }) => Ragdoll des eigenen Körpers
       this.onRespawn = null;  // () => {} neues Leben
+      this.onSim = null;      // () => {} Kriegssimulation wurde an- oder abgeschaltet
       this.onBoom = null;     // (Punkt) => {} Explosion der Bombe zeigen
       this.stats = { kills: 0, deaths: 0, kicks: 0, far: 0, best: 0 };
       this.allStats = new Map();
@@ -164,6 +179,11 @@
       return !!this.mode && !!MODES[this.mode].real;
     }
 
+    /** Kriegssimulation (Modus REALISTIC)? CONQUEST und BREAKTHROUGH sind nur real. */
+    get sim() {
+      return !!this.mode && !!MODES[this.mode].sim;
+    }
+
     /** Zwei Teams (Rot gegen Blau)? */
     get teams() {
       return !!this.mode && !!MODES[this.mode].teams;
@@ -171,7 +191,7 @@
 
     /** Körperfarbe im Teammodus, sonst null (eigene Farbe). */
     bodyMaterial(id) {
-      return this.party.infected(id) ? INFECTED_MAT : this.teams ? TEAM_MATS[this.teamOf(id)] : null;
+      return this.party.infected(id) ? INFECTED_MAT : this.teams ? (this.sim ? FIELD_MATS : TEAM_MATS)[this.teamOf(id)] : null;
     }
 
     /** Schadensfaktor beim Getroffenen (id). */
@@ -199,11 +219,13 @@
 
     /** Sekunden bis zum Wiedereinstieg. Verteidiger in BREAKTHROUGH warten länger, sonst steht der Graben sofort wieder voll. */
     deathTime(id) {
+      if (this.sim) return FPS.CONFIG.milsim.deathTime;
       return this.real ? FPS.CONFIG.realism.deathTime + (this.conquest.push && this.teamOf(id) === 1 ? this.conquest.rate.hold : 0) : DEATH_TIME;
     }
 
     allowed(weapon) {
-      return !this.real || REAL_WEAPONS.includes(weapon);
+      if (this.sim) return FPS.milsim.PRIMARIES.includes(weapon) || FPS.milsim.SIDEARMS.includes(weapon);
+      return !FPS.CONFIG.weapons[weapon].sim && (!this.real || REAL_WEAPONS.includes(weapon));
     }
 
     /** Wegschleudern: im Modus REALISTIC kaum. */
@@ -238,7 +260,7 @@
       if (msg.e === 'hit' && msg.to === me) {
         // Wegschleudern geht auch ohne Match – Freunde durch die Gegend schießen macht auch im Free Roam Spaß.
         if (Array.isArray(msg.k) && msg.k.length === 3 && msg.k.every(Number.isFinite)) this.knock(msg.k);
-        if (this.mode && !this.ending && Number.isFinite(msg.d) && msg.d > 0) this.hurt(id, Math.min(msg.d, MAX_DAMAGE), msg.w, msg.n === 1);
+        if (this.mode && !this.ending && Number.isFinite(msg.d) && msg.d > 0) this.hurt(id, Math.min(msg.d, MAX_DAMAGE), msg.w, msg.n === 1, Number.isInteger(msg.n) && msg.n >= 1 && msg.n <= 5 ? msg.n : undefined);
         return;
       }
       if (msg.e === 'pack' && Number.isInteger(msg.n) && this.packs[msg.n]) this.usePack(this.packs[msg.n]);
@@ -257,6 +279,11 @@
       this.party.turn(id);
       this.count(msg.by, id);
       if (this.party.id === 'boom' && this.onBoom) this.onBoom(this.net.remotes.get(id).group.position.clone().setY(this.net.remotes.get(id).group.position.y + 1));
+      if (this.sim) {   // Nebel des Krieges: gemeldet werden nur eigene Verluste, Abschüsse bestätigt niemand
+        if (this.teamOf(id) === this.teamOf(me)) this.log(`${this.nameOf(id)} IS DOWN`);
+        if (msg.by === me) this.scored(id, msg.w);
+        return;
+      }
       if (!msg.by) return this.log(`${this.nameOf(id)} ${msg.w === 'bomb' ? 'blew up' : `died · ${causeName(msg.w)}`}`);
       this.log(`${msg.by === me ? 'You' : this.nameOf(msg.by)} [${causeName(msg.w)}] ${this.nameOf(id)}`);
       this.firstBlood();
@@ -266,10 +293,10 @@
     /** Eigener Kill: Punkte, Gun-Game-Stufe, Multi-Kill-Ansage. */
     scored(victim, cause) {
       if (this.mode !== 'koth') this.net.score++;
-      this.hud.registerHit({ points: 100, killed: true, head: false, kills: 0, label: ` ${victim === this.nemesis ? 'REVENGE ON' : cause === 'kick' ? 'KICKED' : !this.player.onGround ? 'AIR KILL' : 'KILLED'} ${this.nameOf(victim)}` });
+      if (!this.sim) this.hud.registerHit({ points: 100, killed: true, head: false, kills: 0, label: ` ${victim === this.nemesis ? 'REVENGE ON' : cause === 'kick' ? 'KICKED' : !this.player.onGround ? 'AIR KILL' : 'KILLED'} ${this.nameOf(victim)}` });
       if (victim === this.nemesis) this.nemesis = null;
       if (this.party.id === 'vamp') this.hp = Math.min(MAX_HP * 2, this.hp + 60);
-      this.sound.kill(false);
+      if (!this.sim) this.sound.kill(false);
       const shot = this.net.remotes.get(victim);
       this.stats.kills++;
       if (cause === 'kick') this.stats.kicks++;
@@ -283,7 +310,7 @@
       this.lastKill = this.since;
       const text = this.streak === 10 ? 'UNSTOPPABLE' : this.streak === 5 ? 'RAMPAGE'
         : this.multi >= 4 ? 'MULTI KILL' : this.multi === 3 ? 'TRIPLE KILL' : this.multi === 2 ? 'DOUBLE KILL' : '';
-      if (text) this.announce(text);
+      if (text && !this.sim) this.announce(text);
       // Killstreak WALLHACK: alle 3 Kills ohne Tod sieht man die Gegner kurz rot durch Wände
       if (!this.real && this.streak % XRAY_KILLS === 0) {
         this.xray = XRAY_TIME;
@@ -339,7 +366,8 @@
       // trust boundary: Liste roter IDs vom Host, nur Strings
       this.red = new Set(Array.isArray(red) ? red.filter((id) => typeof id === 'string').slice(0, 32) : []);
       this.mode = mode;
-      setRealistic(this.real);
+      setRealistic(this.real, this.sim);
+      if (this.onSim) this.onSim();
       this.hud.root.classList.toggle('real', this.real);
       this.rules = this.net.rules;
       this.net.score = 0;
@@ -363,15 +391,19 @@
       this.banner.classList.add('hidden');
       const rules = [...this.rules].map((r) => RULES[r].split(' (')[0].toUpperCase());
       this.log(`${MODES[mode].name}${rules.length ? ` + ${rules.join(' + ')}` : ''} – GO!`, true);
-      if (MODES[mode].real) {   // die Tastenhilfe unten ist hier ausgeblendet
+      if (this.sim) {
+        const key = FPS.keys.name;
+        this.log(`${key('KeyZ')} PRONE · Q/E LEAN · ${key('KeyR')} RELOAD (HOLD: CHECK MAG) · ${key('KeyB')} FIRE MODE · HOLD ${key('KeyH')} BANDAGE`);
+        this.log(`SHIFT + AIM: HOLD BREATH · ${key('KeyT')} REPORT CONTACT · ${key('KeyG')} FRAG · ${key('KeyX')} SMOKE · ${key('KeyF')} MG/REVIVE · ${key('KeyM')} MAP`);
+      } else if (MODES[mode].real) {   // die Tastenhilfe unten ist hier ausgeblendet
         const key = FPS.keys.name;
         this.log(`${key('KeyQ')} SPOT · ${key('KeyG')} FRAG · ${key('KeyX')} SMOKE · ${key('KeyE')} VEHICLE · ${key('KeyF')} MG/REVIVE · ${key('KeyM')} MAP`);
       }
       this.clearPacks();
       this.packs = (FPS.MAPS[this.net.map].packs || []).map(([x, z, y = 0]) => {
-        const mesh = new THREE.Group();
-        mesh.add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), FPS.util.flat(0xffffff, { emissive: 0x335533 })));
-        for (const [w, h] of [[0.7, 0.18], [0.18, 0.7]]) mesh.add(new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.64), FPS.util.flat(0x2ed573, { emissive: 0x1a7a40 })));
+        const mesh = this.sim ? supplyCrate() : new THREE.Group();
+        if (!this.sim) mesh.add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), FPS.util.flat(0xffffff, { emissive: 0x335533 })));
+        if (!this.sim) for (const [w, h] of [[0.7, 0.18], [0.18, 0.7]]) mesh.add(new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.64), FPS.util.flat(0x2ed573, { emissive: 0x1a7a40 })));
         mesh.position.set(x, y + 0.8 + (FPS.MAPS[this.net.map].flags && this.player.space.world.terrain ? this.player.space.floor(x, z) : 0), z);
         this.scene.add(mesh);
         return { mesh, timer: 0 };
@@ -453,6 +485,7 @@
       this.mode = null;
       this.conquest.stop();
       setRealistic(false);
+      if (this.onSim) this.onSim();
       this.hud.root.classList.remove('real');
       this.power = this.bomb = null;
       this.showBomb();
@@ -480,6 +513,7 @@
       this.packs.forEach((pack, n) => {
         pack.timer -= dt;
         pack.mesh.visible = pack.timer <= 0;
+        if (this.sim) return this.supply(pack, n);
         pack.mesh.rotation.y += dt * 2;
         const m = pack.mesh.position;
         if (pack.power) pack.mesh.children.forEach((gem, i) => { gem.visible = i === pack.turn % POWERS.length; });
@@ -500,6 +534,14 @@
         this.sound.select();
         this.hud.registerHit({ points: PACK_HEAL, killed: false, head: false, kills: 0, label: ' HP' });
       });
+    }
+
+    /** Versorgungskiste (REALISTIC): füllt Magazine, Verbände und Granaten auf. */
+    supply(pack, n) {
+      const p = this.player.position, m = pack.mesh.position;
+      if (!pack.mesh.visible || this.dead > 0 || Math.hypot(p.x - m.x, p.z - m.z) > 1.6 || Math.abs(p.y + 0.8 - m.y) > 1.5 || !this.soldier.resupply()) return;
+      this.net.event({ e: 'pack', n });
+      this.usePack(pack);
     }
 
     /** Eingesammelt (von mir oder einem Mitspieler): verschwindet, beim Power-up kommt danach die nächste Sorte. */
@@ -631,14 +673,15 @@
       this.player.position.copy(at);
       this.player.velocity.set(0, 0, 0);
       this.player.knock.set(0, 0, 0);
-      this.hp = FPS.CONFIG.revive.hp;
+      this.hp = this.sim ? FPS.CONFIG.milsim.reviveHp : FPS.CONFIG.revive.hp;
+      if (this.sim) this.soldier.reset(this.hp);
       this.safe = SPAWN_SAFE;
       this.dead = 0;
       this.deathText.classList.add('hidden');
     }
 
     /** Treffer an einen Mitspieler schicken: Schaden nur im Match, Wegschleudern (k) immer. */
-    send(id, d, head, k, cause) {
+    send(id, d, head, k, cause, zone) {
       if (this.teams && this.teamOf(id) === this.teamOf(this.net.peer.id)) return;   // kein Friendly Fire
       if (this.vehicles.armored(id)) return;   // sitzt im Panzer: nur das Fahrzeug nimmt Schaden
       const live = this.mode && this.mode !== 'bomb' && !this.ending;   // Hot Potato: niemand verliert HP
@@ -647,14 +690,15 @@
       if (live) d = Math.min(MAX_DAMAGE, this.party.damage(d, cause, this.net.peer.id));
       if (live && d <= 0 && !k) return;
       if (k) k = this.soften(k);
-      this.net.event({ e: 'hit', to: id, d: live ? Math.round(d * 10) / 10 : 0, k, w: cause, n: head ? 1 : undefined });
-      if (!live) return;
+      this.net.event({ e: 'hit', to: id, d: live ? Math.round(d * 10) / 10 : 0, k, w: cause, n: zone || (head ? 1 : undefined) });
+      if (!live || this.sim) return;   // REALISTIC: keine Trefferbestätigung
       this.hud.registerHit({ points: Math.round(Math.min(d, MAX_HP)), killed: false, head, kills: 0 });
       this.sound.hit(head);
     }
 
-    /** Eigener Kugeltreffer auf einen Mitspieler. */
-    shoot(id, cfg, head, dir) {
+    /** Eigener Kugeltreffer auf einen Mitspieler. damage und zone kommen nur aus der Kriegssimulation. */
+    shoot(id, cfg, head, dir, damage, zone) {
+      if (zone) return this.send(id, damage, head, undefined, cfg.id, zone);
       const push = this.mode === 'bomb' || this.party.id === 'bounce' ? [dir.x * 9, 3, dir.z * 9].map(round) : undefined;
       this.send(id, cfg.damage * (head ? cfg.headMultiplier || 1 : 1), head, push, cfg.id);
     }
@@ -701,23 +745,29 @@
       p.wall = null;
     }
 
-    hurt(from, d, cause, head = false) {
+    hurt(from, d, cause, head = false, zone = undefined) {
       if (this.safe > 0 || this.dead > 0 || (this.cheats && this.cheats.has('god')) || (d < 900 && this.vehicles.armored(this.net.peer.id))) return;
-      this.hp -= d * this.harm(this.net.peer.id);
+      this.hp -= this.sim ? this.soldier.wound(d, zone, cause, from) : d * this.harm(this.net.peer.id);
       this.damage.style.opacity = 0.7;
       // Richtungsanzeige: Winkel zum Schützen relativ zur Blickrichtung (0 = vorne, im Uhrzeigersinn)
       const shooter = this.net.remotes.get(from);
-      if (shooter) {
+      if (shooter && !this.sim) {
         const p = this.player.position;
         const vx = shooter.group.position.x - p.x;
         const vz = shooter.group.position.z - p.z;
         this.hitDir.style.transform = `translate(-50%, -50%) rotate(${screenAngle(vx, vz, this.player.yaw)}rad)`;
         this.hitDir.style.opacity = 1;
       }
-      this.sound.hit(false);
-      if (this.hp > 0) return;
-      this.log(from ? `${this.nameOf(from)} [${causeName(cause)}] You` : `You died · ${causeName(cause)}`);
-      this.firstBlood();
+      if (!this.sim) this.sound.hit(false);
+      if (this.hp <= 0) this.fall(from, cause, head);
+    }
+
+    /** Keine Lebenspunkte mehr. */
+    fall(from, cause, head = false) {
+      if (!this.sim) {
+        this.log(from ? `${this.nameOf(from)} [${causeName(cause)}] You` : `You died · ${causeName(cause)}`);
+        this.firstBlood();
+      }
       this.nemesis = from;
       this.die(from, cause, head);
     }
@@ -743,13 +793,14 @@
       this.player.position.y = -60;
       this.player.velocity.set(0, 0, 0);
       this.deathText.textContent = from ? `KILLED BY ${this.nameOf(from)}${Object.hasOwn(CAUSES, cause) ? ` · ${CAUSES[cause]}` : ''}` : cause === 'bomb' ? 'BOOM!' : causeName(cause);
+      if (this.sim) this.deathText.textContent = `KILLED IN ACTION${Object.hasOwn(CAUSES, cause) ? ` · ${from ? FPS.gun(cause)?.name || CAUSES[cause] : CAUSES[cause]}` : ''}`;
       this.deathText.classList.remove('hidden');
       this.party.burst(this.deathAt, (point, cfg, damage, why) => { if (this.onBoom) this.onBoom(point.clone()); this.blast(point, cfg, damage, why); });
     }
 
     /** Kamera während des Todesbildschirms: hinter dem eigenen Ragdoll, in Richtung Killer. */
     deathView(camera) {
-      const killer = this.net.remotes.get(this.killer);
+      const killer = this.sim ? null : this.net.remotes.get(this.killer);   // REALISTIC verrät nicht, woher der Schuss kam
       const body = this.corpse ? this.corpse.body.points.hipL : this.deathAt;
       const at = new THREE.Vector3(body.x, body.y, body.z);
       const to = killer && killer.group.position.y > -50 ? killer.group.position.clone().sub(at).setY(0) : new THREE.Vector3();
@@ -792,6 +843,7 @@
         const want = this.bodyMaterial(id) || remote.mainMat;
         if (want !== remote.wantMat) remote.figure.setMain(remote.wantMat = want);   // nur bei Wechsel: das Wärmebild tauscht Materialien auch
         remote.figure.head.scale.setScalar(head);
+        remote.figure.setField(this.sim);
         remote.figure.gun.visible = !this.party.infected(id);
       }
       this.hud.root.classList.toggle('unarmed', this.unarmed);
@@ -801,6 +853,7 @@
       this.beat -= dt;
       if (weak > 0 && this.beat <= 0) { this.beat = 1.05 - weak * 0.45; this.sound.heartbeat(); }
       this.lowHp.style.opacity = weak * (0.55 + 0.45 * Math.max(0, this.beat)) + FPS.suppression * 0.35;
+      if (this.sim) this.lowHp.style.opacity = 0;   // den Rand malt soldier.js
       if (!this.mode) return;
       if (!this.net.session) return this.stop();   // Raum verlassen
       if (this.ending > 0) {

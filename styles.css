@@ -446,3 +446,32 @@ h1 span { color: #ff7a3d; }
   :is(#match, #match-banner, #announce, #death, #bomb-alert, #power, #mg, #arty, #vehicle, #medic, #conquest, #deploy, #tacmap, #charge, #uplink, #wallrun, #move, #reload, #score, #ammo, #help), .panel, #chat { zoom: 1.4; }
   #tacmap.full { zoom: 1; }   /* rechnet schon in Fensterhöhe */
 }
+
+/* ---------- Kriegssimulation (nur Modus REALISTIC, #hud.sim) ---------- */
+#sim { position: absolute; inset: 0; font-weight: 700; letter-spacing: 1.5px; text-shadow: 0 1px 2px #000; }
+#sim-view { position: absolute; inset: 0; opacity: 0; --open: 52%; background: radial-gradient(ellipse at center, transparent var(--open), rgba(8, 6, 5, .97) 100%); }
+#sim-compass { position: absolute; left: 50%; top: 10px; width: 360px; height: 30px; transform: translateX(-50%); overflow: hidden; opacity: .8;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent); mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent); }
+#sim-tape { position: absolute; left: 50%; top: 0; height: 100%; }
+#sim-tape i { position: absolute; top: 9px; transform: translateX(-50%); font-style: normal; font-size: 11px; opacity: .65; }
+#sim-tape i.main { font-size: 15px; top: 6px; opacity: 1; }
+#sim-tape b { position: absolute; top: -3px; transform: translateX(-50%); font-size: 11px; color: #ff8a5a; }
+#sim-left { position: absolute; left: 24px; bottom: 24px; display: flex; align-items: flex-end; gap: 12px; font-size: 13px; }
+#sim-left svg { width: 38px; height: 76px; fill: rgba(225, 230, 220, .4); }
+#sim-left .hit { fill: #d9a23d; }
+#sim-left .bad { fill: #d8412f; }
+#sim-state { white-space: pre-line; line-height: 1.5; opacity: .85; }
+#sim.bleeding #sim-state { color: #ff8a78; opacity: 1; }
+#sim-gun { position: absolute; right: 26px; bottom: 24px; text-align: right; font-size: 14px; }
+#sim-mag { font-size: 16px; margin-bottom: 4px; }
+#sim-name { opacity: .7; }
+#sim-task { position: absolute; left: 50%; bottom: 25%; transform: translateX(-50%); text-align: center; font-size: 14px; }
+#sim-task .bar { width: 220px; height: 6px; margin-top: 8px; background: rgba(0, 0, 0, .55); }
+#sim-task b { display: block; height: 100%; width: 0; background: #d9d2c0; }
+#hud.sim :is(#ammo, #reload, #hitmarker, #popups, #hit-dir, #score > :not(#streak), #match .bar), #hud.sim #tacmap:not(.full) { display: none; }
+#hud.sim #match { top: 44px; opacity: .85; }
+#hud.sim #match-feed { color: #d9d2c0; }
+.card.sim svg { fill: #b9bfa8; }
+.card.sim small { font-size: 11px; letter-spacing: 2px; opacity: .7; }
+.card.sim.selected { border-color: #b9bfa8; background: rgba(48, 54, 40, .94); }
+.card.sim.selected svg { fill: #e8ecd8; }

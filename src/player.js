@@ -14,6 +14,7 @@
       this.velocity = new THREE.Vector3();
       this.knock = new THREE.Vector3();
       this.onEvent = null;       // (name, data) => {} für Effekte im Spiel
+      this.side = new THREE.Vector3();   // Versatz des Oberkörpers beim Lehnen (nur REALISTIC, soldier.js)
       this.spawn();
     }
 
@@ -60,6 +61,10 @@
       this.hook = null;          // Greifhaken: { point, time }
       this.speedBlend = 0;       // 0..1, Tempo-Sichtfeld und Speedlines
       this.seatEye = null;       // Augenhöhe am aufgestellten MG (sonst null)
+      this.prone = false;        // liegt (nur REALISTIC)
+      this.proneBlend = 0;
+      this.lean = 0;             // -1 links … 1 rechts (nur REALISTIC)
+      this.side.set(0, 0, 0);
     }
 
     /** Bewegung sofort beenden und aufrecht hinstellen (MG besetzen). */
@@ -67,7 +72,9 @@
       this.velocity.set(0, 0, 0);
       this.knock.set(0, 0, 0);
       this.wall = this.mantle = this.hook = null;
-      this.crouched = this.sliding = this.slamming = this.launched = false;
+      this.crouched = this.sliding = this.slamming = this.launched = this.prone = false;
+      this.proneBlend = this.lean = 0;
+      this.side.set(0, 0, 0);
       this.slideBlend = this.crouchBlend = this.wallBlend = this.speedBlend = this.wallTilt = this.slideTilt = this.tumble = this.speed = 0;
       this.onGround = true;
     }
@@ -89,24 +96,25 @@
 
     get height() {
       const { height, move } = FPS.CONFIG.player;
-      return this.crouched || this.sliding ? move.crouchHeight : height;
+      return this.prone ? FPS.CONFIG.milsim.proneHeight : this.crouched || this.sliding ? move.crouchHeight : height;
     }
 
     /** Augenhöhe über den Füßen (geduckt und im Slide tiefer). */
     get eye() {
       if (this.seatEye !== null) return this.seatEye;
       const { eyeHeight, move } = FPS.CONFIG.player;
-      return eyeHeight + (move.crouchEye - eyeHeight) * this.crouchBlend;
+      const eye = eyeHeight + (move.crouchEye - eyeHeight) * this.crouchBlend;
+      return eye + (FPS.CONFIG.milsim.proneEye - eye) * this.proneBlend;
     }
 
     /** Gesamtes Kamerarollen aus Wallrun, Slide und Flug. */
     get roll() {
-      return this.wallTilt + this.slideTilt;
+      return this.wallTilt + this.slideTilt - this.lean * FPS.CONFIG.milsim.lean.tilt;
     }
 
     /** Ist über dem Spieler Platz zum Aufstehen? */
-    canStand() {
-      const { radius, height } = FPS.CONFIG.player;
+    canStand(height = FPS.CONFIG.player.height) {
+      const { radius } = FPS.CONFIG.player;
       const p = this.position;
       return !this.near(p.x, p.z, radius).some((box) =>
         p.x + radius > box.min.x && p.x - radius < box.max.x &&

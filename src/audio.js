@@ -128,6 +128,7 @@
       this.master = ctx.createGain();
       this.master.gain.value = 0.55 * this.volume;
       this.master.connect(compressor);
+      this.out = compressor;
 
       this.noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
       const data = this.noiseBuffer.getChannelData(0);
@@ -609,6 +610,67 @@
         this.noise({ duration: 0.16, gain: 0.9, from: 5200, to: 420, wet: 0.25 });
         this.tone({ wave: 'triangle', from: 190, to: 45, duration: 0.11, gain: 0.9 });
       }
+    }
+
+    // ---------- Modus REALISTIC ----------
+    /** Schuss einer MilSim-Waffe. Aus der Ferne kommt der Knall später und dumpfer, nah am Ohr scharf. */
+    gunshot({ loud, caliber, pellets }, distance, quiet) {
+      const reach = (quiet ? 45 : 320) * loud;
+      const near = Math.max(0, 1 - distance / reach);
+      if (near < 0.03) return;
+      const g = near * near * loud, delay = distance / FPS.CONFIG.milsim.soundSpeed;
+      if (quiet) {
+        this.noise({ duration: 0.12, gain: 0.5 * g, type: 'bandpass', from: 1500, to: 500, delay });
+        this.tone({ from: 150, to: 60, duration: 0.09, gain: 0.45 * g, delay });
+        return;
+      }
+      const heavy = pellets || /7\.62|LAPUA|BMG|50 AE/.test(caliber) ? 1 : 0;
+      if (distance < 70) this.noise({ duration: 0.05, gain: 0.8 * g, type: 'highpass', from: heavy ? 1900 : 2700, delay });
+      this.noise({ duration: 0.16 + heavy * 0.14 + distance / 700, gain: g, from: 500 + 4200 * near ** 3, to: heavy ? 130 : 240, delay, wet: 0.3 + 0.6 * (1 - near) });
+      this.tone({ wave: 'triangle', from: heavy ? 130 : 185, to: heavy ? 32 : 45, duration: 0.12 + heavy * 0.12, gain: 0.95 * g, delay });
+    }
+    /** Fremde Kugel am Kopf vorbei: Überschallknall oder dumpfes Surren. */
+    crack(gap, supersonic) {
+      const g = Math.max(0.12, 1 - gap / 5);
+      if (supersonic) this.noise({ duration: 0.03, gain: 0.9 * g, type: 'highpass', from: 3400 });
+      this.noise({ duration: 0.1, gain: 0.45 * g, type: 'bandpass', from: supersonic ? 4800 : 1900, to: 900, delay: 0.01 });
+    }
+    ricochet(distance) {
+      const g = Math.max(0, 1 - distance / 60);
+      if (g > 0.05) this.tone({ from: 2600 + Math.random() * 900, to: 700, duration: 0.4, gain: 0.12 * g, wet: 0.4 });
+    }
+    plate() { this.click(820, 0, 0.9); this.tone({ from: 190, to: 60, duration: 0.14, gain: 0.8 }); }
+    flesh() { this.noise({ duration: 0.12, gain: 0.8, from: 600, to: 120 }); this.tone({ from: 110, to: 45, duration: 0.16, gain: 0.8 }); }
+    cloth() { this.noise({ duration: 0.28, gain: 0.14, type: 'bandpass', from: 900, to: 1700, attack: 0.08 }); }
+    selector() { this.click(2700, 0, 0.35); }
+    breath(level) {
+      this.noise({ duration: 0.42, gain: 0.05 + 0.12 * level, type: 'bandpass', from: 700, to: 1300, attack: 0.18 });
+      this.noise({ duration: 0.5, gain: 0.04 + 0.1 * level, type: 'bandpass', from: 1100, to: 500, attack: 0.12, delay: 0.5 });
+    }
+    /** Taub nach einer Explosion: alles dumpf, dazu ein Pfeifen. level 0 stellt den normalen Weg wieder her. */
+    deafen(level) {
+      if (!this.ctx || (level <= 0 && !this.ringing)) return;
+      if (!this.ringing) {
+        const filter = this.ctx.createBiquadFilter(), gain = this.ctx.createGain(), osc = this.ctx.createOscillator();
+        filter.type = 'lowpass';
+        osc.frequency.value = 4100;
+        gain.gain.value = 0;
+        osc.connect(gain); gain.connect(this.out); osc.start();
+        this.master.disconnect();
+        this.master.connect(filter); filter.connect(this.out);
+        this.ringing = { filter, gain, osc };
+      }
+      const { filter, gain, osc } = this.ringing;
+      if (level <= 0) {
+        osc.stop(); gain.disconnect(); filter.disconnect();
+        this.master.disconnect();
+        this.master.connect(this.out);
+        this.ringing = null;
+        return;
+      }
+      const now = this.ctx.currentTime;
+      filter.frequency.setTargetAtTime(9000 * Math.pow(1 - Math.min(1, level), 2) + 350, now, 0.05);
+      gain.gain.setTargetAtTime(0.035 * Math.min(1, level) * this.volume, now, 0.05);
     }
 
     /** Aufgestelltes MG, eigenes oder fremdes. */

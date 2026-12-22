@@ -83,7 +83,10 @@
   let elapsed = 0;
   let smokeTimer = 0;
   let freeze = 0;          // verbleibender Hitstop in Sekunden
-  const explosions = new FPS.Explosions(scene, { debris, smoke, decals, ragdolls, onSpawn: (at, cfg) => { if (!cfg.soft) world.breakables.blast(at, cfg.radius); } });
+  const explosions = new FPS.Explosions(scene, { debris, smoke, decals, ragdolls, onSpawn: (at, cfg) => {
+    if (!cfg.soft) world.breakables.blast(at, cfg.radius);
+    if (match.sim) soldier.blast(at, cfg.radius);
+  } });
   // Zerbrochene Wände und Bäume: Trümmer und Staub in der Farbe des Teils
   world.breakables.onBreak = (item, from) => {
     const near = item.at.distanceTo(camera.position);
@@ -115,7 +118,7 @@
 
   /** Punkt, auf den das Fadenkreuz gerade zeigt (für Ziellaser und Orbitallanze). */
   const aimRay = new THREE.Raycaster();
-  const eyePosition = () => new THREE.Vector3(player.position.x, player.position.y + player.eye + rig.dip.x, player.position.z);
+  const eyePosition = () => new THREE.Vector3(player.position.x, player.position.y + player.eye + rig.dip.x, player.position.z).add(player.side);
   function aimPoint() {
     rig.aimQuaternion(player, aim);
     const origin = eyePosition();
@@ -211,7 +214,28 @@
   // ---------- Schuss ----------
   const muzzlePosition = () => weapons.current.model.muzzle.getWorldPosition(new THREE.Vector3());
 
+  /** Schuss im Modus REALISTIC: die Kugeln fliegen (ballistics.js), hier nur Feuer und Rauch an der Mündung. */
+  function simShot(weapon) {
+    const { cfg } = weapon;
+    rig.aimQuaternion(player, aim);
+    const origin = eyePosition();
+    const start = origin.clone().add(new THREE.Vector3(0.16 * (1 - weapons.ads), -0.13 * (1 - weapons.ads) - 0.05, -0.9).applyQuaternion(aim));
+    const spread = weapons.spread(player);
+    soldier.shot(weapon, origin, start, () => scatter(spread));
+    const big = cfg.flash > 1.5 || cfg.scope;
+    worldFlash.color.set(0xffb347);
+    viewFlash.color.copy(worldFlash.color);
+    worldFlash.position.copy(start);
+    worldFlash.intensity = cfg.quiet ? 6 : big ? 80 : 40;
+    viewFlash.position.copy(muzzlePosition());
+    viewFlash.intensity = cfg.quiet ? 0.6 : big ? 5 : 2.5;
+    puffMuzzle(big ? 14 : 4, big ? 1.6 : 1);
+    // Liegend wirbelt die Mündung Staub auf und verrät die Stellung
+    if (player.prone && !cfg.quiet) smoke.spawn(start.clone().setY(player.position.y + 0.1), vec(rand(-1, 1), rand(0.3, 0.9), rand(-1, 1)), { size: rand(0.25, 0.5), life: rand(0.5, 1), color: 0xa8957a, opacity: 0.4, rise: 0.3 });
+  }
+
   weapons.onShot = (weapon, scale, heat) => {
+    if (FPS.sim && !weapon.cfg.projectile) return simShot(weapon);
     const cfg = weapon.cfg;   // Werte samt Aufsätzen
     const sniper = cfg.id === 'sniper';
     const spread = weapons.spread(player);
@@ -409,6 +433,7 @@
     turrets.clear();
     ragdolls.clear();
     projectiles.clear();
+    ballistics.clear();
     vehicles.clear();
     tactics.reset();
     const map = FPS.MAPS[id];
@@ -489,6 +514,11 @@
     const start = vec(a[0], a[1], a[2]);
     const end = vec(a[3], a[4], a[5]);
     if (start.distanceTo(end) > 300) return;
+    if (match.sim) {   // fliegt hier als Kugel zum Ansehen mit, der Knall kommt nach der Entfernung
+      const known = Object.hasOwn(FPS.milsim.GUNS, msg.w) ? msg.w : 'ar15';
+      if (known === 'mg') turrets.fired(id);
+      return soldier.remoteShot(start, end.sub(start).normalize(), known, msg.n === 1);
+    }
     const gun = gunshipGun(msg.w);
     if (gun) {   // Gunship-Einschlag eines Mitspielers
       const big = gun.id === '105' || gun.id === 'm';
@@ -552,6 +582,7 @@
   match.onStart = () => {
     if (world.breakables.brokenIds.length) loadMap(net.map);   // Häuser und Bäume der letzten Runde wieder aufbauen
     projectiles.clear();
+    ballistics.clear();
     vehicles.reset();
     tactics.reset();
     turrets.reset();
@@ -569,6 +600,20 @@
   match.onRespawn = () => {
     weapons.refill();
     tactics.refill();
+    if (match.sim) soldier.reset();
+  };
+  match.onSim = () => {   // Kriegssimulation an oder aus: Waffenwerte, Anzeige und Auswahl umstellen
+    if (match.sim === simShown) return;
+    simShown = match.sim;
+    weapons.refit();
+    ballistics.clear();
+    soldier.show(match.sim);
+    menu.setSim(match.sim);
+    if (!match.allowed(primary)) primary = 'ar15';
+    if (weapons.current) {
+      weapons.select(primary);
+      hud.setWeapon(weapons.current.cfg);
+    }
   };
   match.onBoom = (at) => {   // Hot Potato: die Bombe geht hoch
     explosions.spawn(at, vec(0, 1, 0), { radius: 9, shockwaveTime: 0.7, debris: 140 });
@@ -589,15 +634,26 @@
 
   /** Zwischen Hauptwaffe (1) und Zweitwaffe (2) wechseln, Mausrad schaltet um. Gun Game gibt die Waffe vor. */
   let primary = 'ar15';
+  let simShown = false;
+  const secondary = () => (match.sim ? menu.side : 'deagle');   // in REALISTIC wählbar
   function swapWeapon() {
     if (match.forced) return;
     const held = weapons.current.cfg.id;
-    const next = input.pressed.has('Digit1') ? primary : input.pressed.has('Digit2') ? 'deagle'
-      : input.pressed.has('Wheel') ? (held === 'deagle' ? primary : 'deagle') : held;
+    const next = input.pressed.has('Digit1') ? primary : input.pressed.has('Digit2') ? secondary()
+      : input.pressed.has('Wheel') ? (held === secondary() ? primary : secondary()) : held;
     if (next === held) return;
     weapons.select(next);
     hud.setWeapon(weapons.current.cfg);
     sound.select();
+  }
+
+  /** Schweres MG (Stellung oder Fahrzeug) im Modus REALISTIC. */
+  function heavyShot(origin, start, direction, skip) {
+    ballistics.fire({ gun: FPS.milsim.HMG, origin, dir: direction, by: 'me', start, skip });
+    net.event({ e: 'shot', a: [...start.toArray(), ...start.clone().addScaledVector(direction, 100).toArray()].map((v) => Math.round(v * 100) / 100), w: 'mg' });
+    worldFlash.color.set(0xffb347);
+    worldFlash.position.copy(start);
+    worldFlash.intensity = 60;
   }
 
   // Aufgestellte MGs. Schuss: eigene Schilde halten die Kugeln nicht auf, fremde schon.
@@ -609,6 +665,7 @@
     used: () => { mgUsed = true; },
     dust: (at) => dustRing(at, 24, 5, 0.4),
     shoot: (origin, start, direction, turret) => {
+      if (match.sim) return heavyShot(origin, start, direction, turret);
       raycaster.set(origin, direction);
       const solids = world.solids.filter((o) => o.userData.turret !== turret);
       const hit = raycaster.intersectObjects(solids.concat(targets.hittables(), net.hittables()), false)[0];
@@ -627,6 +684,7 @@
   const vehicles = match.vehicles = new FPS.Vehicles({
     scene, world, net, match, player, bots: () => bots, projectiles, explosions, smoke, debris, sound, hud, rig, camera, weapons,
     shootMg: (origin, start, direction, vehicle) => {
+      if (match.sim) return heavyShot(origin, start, direction, vehicle);
       raycaster.set(origin, direction);
       const hit = raycaster.intersectObjects(world.solids.filter((o) => o.userData.vehicle !== vehicle).concat(targets.hittables(), net.hittables()), false)[0];
       const end = hit ? hit.point.clone() : origin.clone().addScaledVector(direction, 200);
@@ -648,6 +706,19 @@
   const tacmap = new FPS.TacMap({ world, net, match, player, vehicles, tactics, medic, conquest, camera });
   const weather = new FPS.Weather({ scene, world, camera, sound });
   const bots = new FPS.Bots({ world, net, match, player, turrets, artillery, projectiles, vehicles, conquest, tactics, medic, sound, camera });
+
+  // Kriegssimulation: eigene Wunden, Ausdauer und Anzeige, fliegende Kugeln (nur Modus REALISTIC)
+  const ballistics = new FPS.Ballistics({
+    world, net, match, player, camera, vehicles, tracers, sound, rig, bots: () => bots, impact, playing: () => playing,
+    blood: (at, dir) => {
+      for (let i = 0; i < 7; i++) debris.spawn(at, dir.clone().multiplyScalar(rand(0.5, 3)).add(vec(rand(-1.2, 1.2), rand(0, 1.8), rand(-1.2, 1.2))), rand(0.015, 0.035), 0x5e1512, rand(0.3, 0.7));
+      smoke.spawn(at, dir.clone().multiplyScalar(0.8), { size: 0.13, life: 0.4, color: 0x6e1f1a, opacity: 0.55 });
+    }
+  });
+  bots.ctx.ballistics = ballistics;
+  const soldier = match.soldier = weapons.soldier = new FPS.Soldier({
+    net, match, player, weapons, rig, sound, hud, camera, world, tactics, ballistics, main: () => primary, side: secondary
+  });
 
   const menu = new FPS.Menu({
     sound, input, video,
@@ -888,7 +959,7 @@
       return;
     }
     elapsed += dt;
-    FPS.suppression = Math.max(0, FPS.suppression - dt * 0.55);
+    FPS.suppression = Math.max(0, FPS.suppression - dt * (match.sim ? FPS.CONFIG.milsim.suppression.decay : 0.55));
     world.update(dt);
     world.follow(camera.position);
     // Gegen Bots hält das Menü das Spiel an
@@ -898,6 +969,7 @@
       turrets.update(dt);
       artillery.update(dt);
       projectiles.update(dt);
+      ballistics.update(dt);
       ragdolls.update(dt);
       world.breakables.update(dt, net.session && !net.session.local && net.session.mode === 'host' ? (ids) => net.event({ e: 'broke', a: ids }) : null);
     }
@@ -911,6 +983,7 @@
       vehicles.update(dt);
       vehicles.place();
       match.update(dt);
+      soldier.update(dt);
       tactics.update(dt);
       medic.update(dt);
     }
@@ -956,8 +1029,9 @@
       }
       vehicles.control(input);
       if (vehicles.list.length) vehicles.pushOut(player);
+      if (match.sim) soldier.control(dt, input);
       tactics.control(dt, input);
-      if (!cheats.frame(dt, input)) player.update(dt, input, weapons.ads > 0.5, (current.cfg.moveSpeedFactor || 1) * slow * match.speedFactor);
+      if (!cheats.frame(dt, input)) player.update(dt, input, weapons.ads > 0.5, (current.cfg.moveSpeedFactor || 1) * slow * match.speedFactor * (match.sim ? soldier.pace : 1));
       // Sprungpads
       for (const pad of world.pads) {
         const p = player.position;
@@ -971,7 +1045,7 @@
       artillery.control(input);
       weapons.update(dt, input, player);
       honk(dt);
-      rig.breathAmount = (weapons.current.cfg.breath || 0) * FPS.util.smooth(weapons.ads);
+      if (!match.sim) rig.breathAmount = (weapons.current.cfg.breath || 0) * FPS.util.smooth(weapons.ads);
       rig.update(dt, player);
 
       // Aufladen der Supernova: Bild wackelt immer stärker, das Sichtfeld zieht sich zusammen.
@@ -1126,6 +1200,7 @@
       artillery,
       projectiles, vehicles, conquest, tactics, medic, tacmap,
       bots,
+      ballistics, soldier,
       ragdolls,
       chat,
       mirror,

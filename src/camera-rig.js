@@ -12,6 +12,8 @@
       this.time = 0;
       this.breathAmount = 0;              // Atembewegung beim Zielen (Radiant)
       this.breath = { x: 0, y: 0 };
+      this.breathTime = 0;
+      this.breathRate = 1;                // schneller bei Atemnot (nur REALISTIC)
       this.reset();
     }
 
@@ -29,10 +31,11 @@
       this.dip.reset();
     }
 
-    addShot(recoil, scale, heat) {
+    /** kick = [hoch, seitlich]: festes Rückstoßmuster statt Zufall (REALISTIC). */
+    addShot(recoil, scale, heat, kick = null) {
       const side = rand(-1, 1) + Math.sin(heat * 0.8) * 0.8;  // chaotisches Schlingern
-      this.pendingPitch += recoil.pitch * scale * rand(0.85, 1.2);
-      this.pendingYaw += recoil.yaw * scale * side;
+      this.pendingPitch += kick ? kick[0] : recoil.pitch * scale * rand(0.85, 1.2);
+      this.pendingYaw += kick ? kick[1] : recoil.yaw * scale * side;
       this.permanent = recoil.permanent;
       this.recover = recoil.recover;
       this.addShake(recoil.shake);
@@ -91,8 +94,9 @@
       this.dip.update(dt);
 
       // Langsame Achterschleife wie beim Ein- und Ausatmen.
-      this.breath.x = Math.sin(this.time * 0.85) * this.breathAmount;
-      this.breath.y = Math.sin(this.time * 1.7) * this.breathAmount * 0.7;
+      this.breathTime += dt * this.breathRate;
+      this.breath.x = Math.sin(this.breathTime * 0.85) * this.breathAmount;
+      this.breath.y = Math.sin(this.breathTime * 1.7) * this.breathAmount * 0.7;
     }
 
     /** Blickrichtung der Waffe (ohne Shake). */
@@ -114,9 +118,9 @@
 
       const camera = this.camera;
       camera.position.set(
-        player.position.x + sx * 0.07,
+        player.position.x + player.side.x + sx * 0.07,
         player.position.y + player.eye + sy * 0.07 + this.dip.x,
-        player.position.z
+        player.position.z + player.side.z
       );
       camera.rotation.set(
         clamp(player.pitch + this.offPitch, -MAX_PITCH, MAX_PITCH) + this.breath.y + sy * 0.035,
