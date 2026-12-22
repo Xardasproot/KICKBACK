@@ -93,3 +93,4 @@ CONQUEST und BREAKTHROUGH sind eigene Modi und bleiben, wie sie sind. Alles Neue
 - [x] Geräusche kommen aus ihrer Richtung (Stereo), Schritte der anderen je nach Untergrund und Tempo
 - [x] MAYHEM: Glatteis, Platztausch, Erdbeben, Glasknochen, Eisstrahler, Staubsauger; wer still hockt, wird zur Kiste
 - [x] DEAD CITY, BLACK BEACH und WHITEOUT mit mehr Kulisse: Hubschrauberwrack, Plakatwände, Kräne; Kriegsschiffe, Sperrballons, Leuchtturm; Radar, Skilift, Feuerstellen
+- [x] LAST EXPRESS: Gefecht auf zwei fahrenden Panzerzügen, mit Dächern, Planken und niedrigen Brücken

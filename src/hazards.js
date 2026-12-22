@@ -62,11 +62,12 @@
         if (b.fuse > 0 && (b.fuse -= dt) <= 0) this.burst(b);
         else if (!b.live && (b.back -= dt) <= 0) this.restore(b);
       }
-      const { sea } = FPS.MAPS[this.ctx.world.mapId] || {};
+      const { sea, moving } = FPS.MAPS[this.ctx.world.mapId] || {};
       if (sea === undefined || !match.mode || (this.wet -= dt) > 0) return;
       this.wet = 0.2;
-      if (!(match.dead > 0) && player.position.y < sea - 0.6) match.hurt(null, 400, 'water');
-      if (net.session && net.session.local) for (const bot of this.ctx.bots().list) if (!(bot.dead > 0) && bot.player.position.y < sea - 0.6 && bot.player.position.y > -50) this.ctx.bots().hurt(bot, null, 400, 'water');
+      const cause = moving ? 'left' : 'water';   // vom Zug gefallen oder über Bord
+      if (!(match.dead > 0) && player.position.y < sea - 0.6) match.hurt(null, 400, cause);
+      if (net.session && net.session.local) for (const bot of this.ctx.bots().list) if (!(bot.dead > 0) && bot.player.position.y < sea - 0.6 && bot.player.position.y > -50) this.ctx.bots().hurt(bot, null, 400, cause);
     }
   }
 

@@ -22,7 +22,7 @@
     { id: 'vamp', name: 'KILLS HEAL YOU', time: 28 },
     { id: 'bounce', name: 'RUBBER BULLETS', time: 24 },
     { id: 'heads', name: 'INFLATED EGOS', time: 24 },
-    { id: 'train', name: 'GHOST TRAIN – GET OFF THE TRACKS', time: 28 },
+    { id: 'train', name: 'GHOST TRAIN – GET OFF THE TRACKS', time: 28, when: () => !(map() && map().moving) },
     { id: 'twister', name: 'COW TORNADO', time: 28 },
     { id: 'ufo', name: 'ALIENS ARE TAKING SAMPLES', time: 27 },
     { id: 'ice', name: 'BLACK ICE – GOOD LUCK STOPPING', time: 28 },

@@ -297,7 +297,7 @@
       if (flat && !p.prone) p.prone = true;
       if (!flat && p.prone && p.canStand()) p.prone = false;
       p.proneBlend = damp(p.proneBlend, p.prone ? 1 : 0, 7, dt);
-      if (!p.prone && (low || bot.duck) && !bot.climbing) bot.input.keys.add('KeyC');
+      if (!p.prone && (low || bot.duck || this.bots.ctx.match.express.duck(p)) && !bot.climbing) bot.input.keys.add('KeyC');
     }
 
     // ---------- Schießen ----------

@@ -6,6 +6,12 @@
   const cleanCode = (text) => text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
   console.assert(cleanCode(' ab-1c2 ') === 'AB1C2' && cleanName('<b>Dan</b>') === 'bDanb' && randomCode().length === 5, 'menu helpers');
 
+  /** Passt diese Map zu diesem Modus? only: eigener Modus (Schießplatz), not: dafür ist kein Platz (Zug). */
+  const fits = (mode, id) => {
+    const { sim, only, not = [] } = FPS.MAPS[id];
+    return mode === 'drill' ? only === 'drill' : (!sim || !!FPS.MODES[mode].sim) && !only && !not.includes(mode);
+  };
+
   // Einstellungen: das Menü baut daraus die Regler, Werte bleiben im Browser (localStorage 'kickback.<id>').
   // range: Schieberegler · toggle: Haken · options: Auswahlliste. apply(wert, sound) setzt den Wert im Spiel.
   const BASE_SENS = FPS.CONFIG.player.sensitivity;
@@ -101,7 +107,7 @@
         button.textContent = mode.name;
         button.addEventListener('click', () => {
           this.net.gameMode = id;
-          const war = FPS.MAPS[this.map].sim && !FPS.MAPS[this.map].only && id !== 'drill';   // der Schießplatz gehört nur zu seinem Modus
+          const war = FPS.MAPS[this.map].sim && fits(id, this.map);
           if (!this.running && !(war && mode.sim)) {
             if (mode.map) this.pickMap(mode.map, false);   // dafür ist die Map gebaut, andere bleiben wählbar
             else if (FPS.MAPS[this.map].sim) this.pickMap(this.homeMap, false);
@@ -432,7 +438,7 @@
       }
       for (const b of this.mapButtons) {
         b.disabled = !host || this.running;   // laufendes Match: Map bleibt
-        b.classList.toggle('hidden', (!!FPS.MAPS[b.dataset.map].sim && !FPS.MODES[this.net.gameMode].sim) || (this.net.gameMode === 'drill' ? b.dataset.map !== 'range' : !!FPS.MAPS[b.dataset.map].only));
+        b.classList.toggle('hidden', !fits(this.net.gameMode, b.dataset.map));
       }
       for (const box of this.ruleBoxes) {
         box.checked = this.net.rules.includes(box.dataset.rule);

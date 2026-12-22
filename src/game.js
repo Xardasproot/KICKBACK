@@ -774,6 +774,7 @@
   sound.ear = camera;
   match.senses = new FPS.Senses({ world, net, match, player, get soldier() { return soldier; }, sound, camera });
   match.crows = new FPS.Crows({ scene, world, net, match, player, bots: () => bots, sound, camera });
+  match.express = new FPS.Express({ world, match, net, player, bots: () => bots, smoke, sound, rig });
   match.hazards = new FPS.Hazards({ world, net, match, player, bots: () => bots, explosions, fire, mayhem, sound, camera });
   const soldier = match.soldier = weapons.soldier = new FPS.Soldier({
     net, match, player, weapons, rig, sound, hud, camera, world, tactics, ballistics, fire, main: () => primary, side: secondary
@@ -1050,6 +1051,7 @@
       match.charge.update(dt);
       match.convoy.update(dt);
       match.hazards.update(dt);
+      match.express.update(dt);
       match.crows.update(dt);
       match.senses.update(dt);
       match.range.update(dt);
