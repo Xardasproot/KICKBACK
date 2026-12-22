@@ -37,6 +37,7 @@
     heavy: { slot: 'stock', name: 'HEAVY STOCK', info: 'Less recoil, slower on your feet.', for: ALL, mods: { 'recoil.pitch': 0.65, 'recoil.yaw': 0.65, 'spread.perShot': 0.8, moveSpeedFactor: 0.93 } },
     laser: { slot: 'stock', name: 'LASER GRIP', info: 'Accurate from the hip and on the move, slower to aim.', plus: 'STEADY ON THE MOVE', for: LIGHT, mods: { 'spread.base': 0.4, 'spread.move': 0.6, 'spread.air': 0.6, adsTime: 1.2 } },
     finder: { slot: 'sight', war: true, name: 'RANGEFINDER', info: 'Aim to read the distance. The sight dials in the bullet drop for it.', plus: 'READS RANGE, SETS ZERO', for: LONG, set: { finder: true }, mods: { adsTime: 1.35 } },
+    thermal: { slot: 'sight', war: true, name: 'THERMAL SIGHT', info: 'Aim and bodies glow white – through blizzard, smoke and darkness. Slow to raise.', plus: 'SEES BODY HEAT', for: LONG, set: { thermal: true }, mods: { adsFov: 0.75, adsTime: 1.6, moveSpeedFactor: 0.97 } },
     bayonet: { slot: 'muzzle', war: true, name: 'BAYONET', info: 'Stabs further and harder, even without a run-up.', plus: 'LONG, DEADLY STAB', for: ['ar15', 'ak', 'kar', 'garand', 'stg', 'svd', 'pump'], set: { bayonet: true }, mods: { adsTime: 1.1 } },
     ap: { slot: 'mag', war: true, name: 'AP ROUNDS', info: 'Go through nearly twice as much wood, brick and sheet metal.', for: LONG.concat('smg', 'p90', 'ppsh'), mods: { wall: 1.8, damage: 0.88 } },
     hollow: { slot: 'mag', war: true, name: 'HOLLOW POINT', info: 'Terrible wounds, but any plank stops them.', for: LONG.concat('smg', 'mp40', 'thompson', 'p90', 'ppsh', 'pistol', 'deagle', 'luger', 'revolver', 'g18'), mods: { wall: 0.35, damage: 1.2 } },
@@ -189,6 +190,13 @@
       box(kit.body, 0x4a4f3c, 0.05, 0.045, 0.1, x, y + r + 0.026, z);
       for (const e of [-1, 1]) tube(kit.body, BLACK, 0.012, 0.012, x + e * 0.013, y + r + 0.026, z - 0.054);
       box(kit.body, BLACK, 0.026, 0.02, 0.05, x, y + r, z);
+    },
+    thermal: (kit, [x, y, z, r]) => {
+      box(kit.body, 0x3d4233, 0.07, 0.075, 0.13, x, y + r + 0.02, z);
+      tube(kit.body, BLACK, 0.03, 0.03, x, y + r + 0.022, z - 0.08);
+      box(kit.body, 0x5c1f3a, 0.036, 0.036, 0.004, x, y + r + 0.022, z - 0.0965);
+      box(kit.body, BLACK, 0.05, 0.045, 0.03, x, y + r + 0.022, z + 0.075);
+      box(kit.body, STEEL, 0.02, 0.02, 0.03, x + 0.042, y + r + 0.03, z);
     },
     bayonet: (kit) => {
       box(kit.muzzle, BLACK, 0.024, 0.04, 0.05, 0, -0.02, 0.01);

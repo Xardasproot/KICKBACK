@@ -556,6 +556,12 @@ h1 span { color: #ff7a3d; }
 .roles button { flex: 1 1 28%; font-size: 14px; }
 .roles small { display: block; margin-top: 3px; font-size: 11px; font-weight: 400; letter-spacing: 0; text-transform: none; opacity: .8; }
 #nvg { position: absolute; inset: 0; z-index: -1; background: radial-gradient(circle at center, transparent 40%, rgba(2, 10, 4, .97) 66%); }
+#thermal { position: absolute; inset: 0; z-index: -1; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .1) 0 1px, transparent 1px 4px), radial-gradient(circle at center, transparent 34vmin, #000 47vmin); }
+#thermal::before, #thermal::after, #thermal i { content: ''; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: #ff6a3d; }
+#thermal::before { width: 26vmin; height: 2px; -webkit-mask: linear-gradient(90deg, #000 44%, transparent 44% 56%, #000 56%); mask: linear-gradient(90deg, #000 44%, transparent 44% 56%, #000 56%); }
+#thermal::after { width: 2px; height: 26vmin; -webkit-mask: linear-gradient(#000 44%, transparent 44% 56%, #000 56%); mask: linear-gradient(#000 44%, transparent 44% 56%, #000 56%); }
+#thermal i { width: 4px; height: 4px; border-radius: 50%; }
+#thermal span { position: absolute; left: 50%; top: calc(50% + 30vmin); transform: translateX(-50%); font-size: 13px; letter-spacing: 3px; color: #ffb79a; }
 #fpv { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .16) 0 2px, transparent 2px 5px), radial-gradient(ellipse at center, transparent 45%, rgba(0, 0, 0, .75) 100%); }
 #fpv::after { content: '+'; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 34px; color: #b8ff9a; }
 #fpv span { position: absolute; left: 50%; bottom: 12%; transform: translateX(-50%); white-space: pre-line; text-align: center; color: #b8ff9a; font-size: 14px; letter-spacing: 1.5px; text-shadow: 0 1px 2px #000; }

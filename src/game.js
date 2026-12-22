@@ -825,6 +825,7 @@
   bots.ctx.ballistics = ballistics;
   Object.assign(ballistics.ctx, { explosions, projectiles: () => projectiles });
   const equipment = match.equipment = new FPS.Equipment({ scene, world, net, match, player, bots: () => bots, projectiles, tactics, sound, hud, camera, eye: eyePosition });
+  const thermal = new FPS.Thermal({ world, net, match, weapons, canvas: renderer.domElement });
   const night = match.night = new FPS.Night({ scene, match, sound, player, camera, canvas: renderer.domElement });
   const missions = match.missions = bots.ctx.missions = new FPS.Missions({ scene, world, net, match, player, bots: () => bots, sound });
   let ownGun = null;   // NIGHT OF THE DEAD: die eigene Waffe, solange man eine geschenkte trägt
@@ -1176,6 +1177,7 @@
     bigbang.update(dt);
     remoteBang.update(dt);
     night.update(dt, playing);
+    thermal.update(dt, playing);
     world.setDim(Math.max(singularities.dim, remoteNova.dim, night.dim, moonfall.dim, remoteMoon.dim, bigbang.dim, remoteBang.dim));
     world.setTint(Math.max(orbital.tint, remoteOrbital.tint, moonfall.tint, remoteMoon.tint));
     // Eigene Lanze: Position an die Mitspieler, damit ihre Kopie mitzieht
@@ -1354,7 +1356,7 @@
     renderer.clear();
     renderer.render(scene, camera);
     if (!playing) renderMirror();
-    if (playing && !gunship.active && !missile.active && !turrets.mounted && !vehicles.mine && !match.unarmed && !artillery.active && !equipment.mine && !(match.dead > 0)) {
+    if (playing && !thermal.on && !gunship.active && !missile.active && !turrets.mounted && !vehicles.mine && !match.unarmed && !artillery.active && !equipment.mine && !(match.dead > 0)) {
       prepareGlass();
       renderer.clearDepth();
       renderer.render(viewScene, viewCamera);

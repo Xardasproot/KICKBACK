@@ -573,7 +573,7 @@
       }
       const sky = this.scene.background.copy(this.dayColor).lerp(this.nightColor, this.dim).lerp(this.redColor, tint);
       this.scene.fog.color.copy(sky);
-      this.hemi.intensity = THREE.MathUtils.lerp(1.35, 0.3, this.dim) * (1 - tint * 0.45);
+      this.hemi.intensity = THREE.MathUtils.lerp(1.35, 0.3, this.dim) * (1 - tint * 0.45) * (this.boost || 1);   // boost: Wärmebildvisier
       this.sun.intensity = THREE.MathUtils.lerp(2.4, 0.4, this.dim) * (1 - tint * 0.2);
       this.sun.color.copy(this.sunColor).lerp(this.sunRed, tint);
     }
