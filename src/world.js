@@ -25,6 +25,7 @@
       this.slides = [];     // Lawinenhänge (avalanche.js): { path: [[x, z], …], width }
       this.rides = [];      // Seilbahnen und Aufzüge (mountain.js)
       this.doors = [];      // Panzertore (blast-doors.js)
+      this.dumps = [];      // Munitionslager im Berg (ammo-dump.js)
       this.generators = []; // Stromerzeuger der Stollen (power.js)
       this.beacons = [];    // Suchscheinwerfer [x, y, z, Gier, Neigung] (searchlights.js)
       this.ropes = [];      // Seile zum Hinunterrutschen (mountain.js)
@@ -46,7 +47,7 @@
         this.scene.remove(this.root);
         this.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
       }
-      this.caves.length = this.rides.length = this.doors.length = this.beacons.length = this.generators.length = this.ropes.length = this.lamps.length = this.slides.length = this.barrels.length = this.bushes.length = this.solids.length = this.colliders.length = this.clouds.length = this.pads.length = this.pits.length = this.gates.length = this.vents.length = this.posts.length = this.mgs.length = this.guns.length = this.vehicles.length = 0;
+      this.caves.length = this.rides.length = this.doors.length = this.beacons.length = this.generators.length = this.dumps.length = this.ropes.length = this.lamps.length = this.slides.length = this.barrels.length = this.bushes.length = this.solids.length = this.colliders.length = this.clouds.length = this.pads.length = this.pits.length = this.gates.length = this.vents.length = this.posts.length = this.mgs.length = this.guns.length = this.vehicles.length = 0;
       this.terrain = null;
       this.power = null;
       this.breakables.clear();

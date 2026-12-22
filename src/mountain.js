@@ -59,6 +59,7 @@
       this.doors = new FPS.BlastDoors(ctx);
       this.lights = new FPS.Searchlights(ctx);
       this.power = new FPS.Power(ctx);
+      this.dumps = new FPS.AmmoDumps(ctx);
       this.skis = new FPS.Skis(ctx);
       this.storm = 0;
       this.shake = 0;       // Lampen flackern so lange
@@ -75,6 +76,7 @@
       this.doors.load();
       this.lights.load();
       this.power.load();
+      this.dumps.load();
       this.move();
     }
 
@@ -126,7 +128,7 @@
       const { player, sound } = this.ctx;
       if (this.rope) return this.slide(input, dt);
       if (!this.on) this.skis.control(input, dt);
-      if (!this.on && (this.doors.control(input) || this.power.control(input))) return;
+      if (!this.on && (this.doors.control(input) || this.power.control(input) || this.dumps.control(input))) return;
       const line = !this.on && input.pressed.has('KeyF') && this.hook();
       if (line) {
         input.pressed.delete('KeyF');
@@ -173,6 +175,7 @@
       const { camera, world } = this.ctx;
       this.doors.blast(at, radius);
       this.power.blast(at, radius);
+      this.dumps.blast(at, radius);
       if (!this.rides.length || radius < 3) return;
       const cave = world.space.cave(camera.position.x, camera.position.z, camera.position.y);
       if (!cave) return;
@@ -205,6 +208,7 @@
       this.doors.update(dt);
       this.lights.update(dt);
       this.power.update(dt);
+      this.dumps.update(dt, playing);
       if (!match.real || match.dead > 0 || !playing) this.on = this.rope = null;
       for (const { group, target, speed } of this.ctx.net.remotes.values()) {   // Mitfahrer: kommen übers Netz etwas verspätet an und hingen sonst neben der Kabine
         const ride = speed > 1.5 && this.rides.find((r) => r.s > 0 && r.s < 1 && r.at.distanceTo(target) < (r.track ? 9 : 5));
@@ -219,7 +223,7 @@
       const ride = this.on ? this.on.ride : playing && !player.dead && !(match.dead > 0) && this.near();
       const key = FPS.keys.name('KeyF');
       const line = this.rope || (playing && !(match.dead > 0) && !ride && this.hook());
-      this.show(line ? (this.rope ? `${key} LET GO` : `${key} SLIDE DOWN THE ROPE`) : !ride ? (playing && !(match.dead > 0) ? this.doors.hint || this.power.hint || this.skis.hint : '') : this.on ? (ride.s === this.on.from ? `DEPARTING · ${key} GET OUT` : `${ride.name} · ${key} JUMP`) : `${key} ${ride.name} TO ${ride.ends[ride.s ? 0 : 1]}`);
+      this.show(line ? (this.rope ? `${key} LET GO` : `${key} SLIDE DOWN THE ROPE`) : !ride ? (playing && !(match.dead > 0) ? this.doors.hint || this.power.hint || this.dumps.hint || this.skis.hint : '') : this.on ? (ride.s === this.on.from ? `DEPARTING · ${key} GET OUT` : `${ride.name} · ${key} JUMP`) : `${key} ${ride.name} TO ${ride.ends[ride.s ? 0 : 1]}`);
     }
 
     /** Grubenbahn: rattert, öffnet Panzertore auf ihrem Weg und stößt weg, wer auf dem Gleis steht. */

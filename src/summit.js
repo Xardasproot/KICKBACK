@@ -225,6 +225,7 @@
       for (let q = 0; q < 3; q++) for (const z of [-6, 6]) { w.box((94 + q * 6) * s, 0, z * s, 1.1, 2.4, 3, WOOD); for (let i = 0; i < 3; i++) deco((94 + q * 6) * s, 0.5 + i * 0.75, z * s, 1.3, 0.28, 3.1, OLIVE); }
       w.barrel(108.2 * s, 0, 8.2 * s); w.crate(98 * s, 2.8 * s, 1.1, 0);
       post(100 * s, 3.5 * s, 0, yaw, 2);
+      FPS.ammoStack(w, 103 * s, -3.4 * s, s); k.collider(103 * s, 0, -3.4 * s, 2.6, 1.2, 1.3);
       w.box(185 * s, 0, -11 * s, 3.4, 1.7, 1.6, 0x3f5a49); deco(185 * s, 1.7, -11 * s, 0.3, 2.6, 0.3, DARK); lamp(w, 183.6 * s, 1.3, -10.1 * s, 0.3, 0.12, 0.06, false);
       for (const e of [-1, 0, 1]) deco((185 + e * 1.1) * s, 0.25, -10.17 * s, 0.7, 1.1, 0.06, 0x2f4638);                                  // Lüftungsklappen
       deco(185 * s, 1.42, -10.16 * s, 3.4, 0.12, 0.05, 0xd9a520); deco(185 * s, 0, -11 * s, 3.8, 0.14, 2, DARK);

@@ -556,6 +556,7 @@
     }
     if (msg.e === 'ski') return mountain.skis.receive(id, msg);
     if (msg.e === 'power') return mountain.power.receive(msg);
+    if (msg.e === 'dump') return mountain.dumps.receive(id, msg);
     if (msg.e === 'lens') return mountain.lights.receive(msg);
     if (msg.e === 'shell') return artillery.receive(msg);
     if (msg.e === 'proj' || msg.e === 'bang') return projectiles.receive(id, msg);
@@ -866,7 +867,7 @@
     projectiles.cloud(at, 1.8);
   };
   const avalanche = new FPS.Avalanche({ scene, world, player, match, artillery, mayhem, smoke, debris, sound, rig, camera });
-  const mountain = match.mountain = new FPS.Mountain({ scene, world, net, match, player, smoke, sound, rig, camera, bots: () => bots });
+  const mountain = match.mountain = new FPS.Mountain({ scene, world, net, match, player, smoke, sound, rig, camera, bots: () => bots, explosions, mayhem, artillery: () => artillery });
   const frost = new FPS.Frost({ scene, world, net, match, player, soldier: () => soldier, weapons, smoke, camera });
   match.crows = new FPS.Crows({ scene, world, net, match, player, bots: () => bots, sound, camera });
   match.express = new FPS.Express({ world, match, net, player, bots: () => bots, smoke, sound, rig });

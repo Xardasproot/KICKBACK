@@ -220,6 +220,11 @@
         pen.fillStyle = g.off > 0 ? '#ff5a4a' : '#ffd84a';
         pen.beginPath(); for (const [u, v] of [[1, -6], [-4, 1], [0, 1], [-1, 6], [4, -1], [0, -1]]) pen.lineTo(px + u * k, py + v * k); pen.fill();
       }
+      if (shaft) for (const d of this.ctx.world.dumps) {   // Munitionslager: Granate in der Farbe der Seite, grau = gesprengt
+        const [px, py] = place(d.at.x, d.at.z);
+        pen.fillStyle = d.gone > 0 ? '#777' : d.side > 0 ? '#ff6a5a' : '#5aa2ff';
+        pen.beginPath(); for (const [u, v] of [[0, -7], [3, -2], [3, 6], [-3, 6], [-3, -2]]) pen.lineTo(px + u * k, py + v * k); pen.fill();
+      }
       if (shaft && big) {
         pen.textBaseline = 'middle'; pen.textAlign = 'center'; pen.font = 'bold 13px Bahnschrift, sans-serif'; pen.lineWidth = 3; pen.strokeStyle = '#000c'; pen.fillStyle = '#fff';
         for (const [name, x, z, y] of FPS.MAPS[world.mapId].rooms || []) if (levelOf(y) === levelOf(shaft.y)) { const [px, py] = place(x, z); pen.strokeText(name, px, py); pen.fillText(name, px, py); }

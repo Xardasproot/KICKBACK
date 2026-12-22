@@ -316,7 +316,7 @@
       target.fov = camera.fov = 55;
       this.blend(camera, FPS.util.smooth(this.view));
       const wait = gun.cooldown > 0 ? 1 - gun.cooldown / cfg.reload : 1;
-      this.loadBar.style.width = `${(gun.ammo > 0 ? wait : 1 - gun.refill / cfg.refill) * 100}%`;
+      this.loadBar.style.width = `${(gun.ammo > 0 ? wait : Math.max(0, 1 - gun.refill / cfg.refill)) * 100}%`;
       this.sight.classList.toggle('ready', loaded && inRange);
       const rounds = '▮'.repeat(gun.ammo) + '▯'.repeat(cfg.shells - gun.ammo);
       if (this.rounds.textContent !== rounds) this.rounds.textContent = rounds;

@@ -643,6 +643,8 @@
           return { at: nav.near(x, this.ground(x, z, f.y + 2), z), flag: f, face: rand(-3, 3), wait: rand(5, 12) };
         }
       }
+      const raid = match.mountain.dumps.goal(bot);
+      if (raid) return raid;
       const toy = match.toys.goal(bot);
       if (toy) return toy;
       const { hot } = match;

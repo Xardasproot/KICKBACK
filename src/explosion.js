@@ -56,7 +56,7 @@
       this.light.position.copy(center).addScaledVector(normal, 1.2);
       this.light.intensity = 700;
 
-      const colors = [0xffd32a, 0xff7a1a, 0x35e8ff, 0x58606f, 0x8a93a3];
+      const colors = FPS.sim ? [0x4a443c, 0xff7a1a, 0x6b6256, 0x3a3d42, 0x7d7a74] : [0xffd32a, 0xff7a1a, 0x35e8ff, 0x58606f, 0x8a93a3];
       for (let i = 0; i < cfg.debris; i++) {
         const velocity = new THREE.Vector3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize()
           .multiplyScalar(rand(4, 17))
