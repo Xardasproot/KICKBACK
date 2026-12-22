@@ -488,3 +488,16 @@ h1 span { color: #ff7a3d; }
 .card.sim small { font-size: 11px; letter-spacing: 2px; opacity: .7; }
 .card.sim.selected { border-color: #b9bfa8; background: rgba(48, 54, 40, .94); }
 .card.sim.selected svg { fill: #e8ecd8; }
+/* fast dreißig Waffen: kleine Karten, die Beschreibung zeigt nur die gewählte (sonst als Tooltip) */
+.cards.war { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 10px; }
+.cards.war.hidden { display: none; }
+.cards.war .card { padding: 10px; }
+.cards.war .card svg { height: 44px; }
+.cards.war .card h2 { font-size: 19px; letter-spacing: 1px; }
+.cards.war .card p { display: none; min-height: 0; font-size: 13px; }
+.cards.war .card.selected p { display: block; }
+.cards.war .card ul { gap: 4px; margin-top: 6px; }
+.cards.war .card li { font-size: 11px; padding: 2px 6px; }
+/* MAYHEM zeigt beide Anzeigen: die der Simulation rückt über Minikarte und Munition */
+#hud.fun #sim-left { bottom: calc(min(200px, 26vmin) + 34px); }
+#hud.fun #sim-gun { bottom: 122px; }

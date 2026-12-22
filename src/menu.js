@@ -233,7 +233,7 @@
     /** Waffenkarten des Modus REALISTIC: Umriss aus den Teilen der Figurenwaffe, dazu Kaliber und Magazine. */
     buildSimCards() {
       this.simCards = document.createElement('div');
-      this.simCards.className = 'cards hidden';
+      this.simCards.className = 'cards war hidden';
       const el = (tag, text) => { const node = document.createElement(tag); node.textContent = text; return node; };
       const svg = (tag, attributes) => {
         const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -245,6 +245,7 @@
         const card = document.createElement('button');
         card.type = 'button';
         card.className = `card sim${gun.crazy ? ' crazy hidden' : ''}`;
+        card.title = gun.info;
         card.dataset.weapon = id;
         const picture = svg('svg', { viewBox: '-0.85 -0.27 1.4 0.49', 'aria-hidden': 'true' });
         for (const [, h, l, , y, z] of FPS.FIGURE_GUNS[id]) picture.append(svg('rect', { x: z - l / 2, y: -y - h / 2, width: l, height: h }));
