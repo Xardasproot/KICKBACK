@@ -230,7 +230,7 @@
 
     /** Wand, Boden oder Schild: durchschlagen, abprallen oder stecken bleiben. */
     strike(b, hit, dir) {
-      const { vehicles, sound, camera } = this.ctx;
+      const { vehicles, sound, camera, match, net } = this.ctx;
       const { gun } = b;
       const { vehicle } = hit.object.userData;
       const normal = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
@@ -240,6 +240,8 @@
         if (b.by) vehicles.hit(vehicle, gun.damage * (gun.vehicle || vehicle.cfg.bullet), b.by === 'me' ? vehicles.me : b.by.id, gun.id);
         return null;
       }
+      const { barrel } = hit.object.userData;
+      if (barrel) { if (b.by) match.hazards.shot(barrel, b.by === 'me' ? net.peer.id : b.by.id); return null; }
       if (this.pop(b, hit.point)) return null;
       const material = FPS.milsim.materialOf(hit.object);
       if (material && b.wall > 0) {

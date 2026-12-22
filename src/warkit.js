@@ -215,5 +215,22 @@
     }
   }
 
-  FPS.warkit = { kit, terraces, dice, STOREY };
+  /** n Paare Treibstofffässer an freien Stellen, punktgespiegelt; am Ende des Mapbaus aufrufen. */
+  function drums(w, n, seed, ground = () => 0) {
+    const roll = dice(seed), half = FPS.CONFIG.arena.half - 8;
+    const clear = (x, z) => {
+      const y = ground(x, z);
+      return [[0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]].every(([a, b]) => Math.abs(ground(x + a, z + b) - y) < 0.1)
+        && !w.colliders.some((b) => b.max.y > y + 0.1 && b.min.y < y + 2 && x > b.min.x - 1.1 && x < b.max.x + 1.1 && z > b.min.z - 1.1 && z < b.max.z + 1.1)
+        && ![...w.posts, ...w.mgs.map(([a, , c]) => [a, c])].some((p) => Math.hypot(p[0] - x, p[1] - z) < 2);
+    };
+    for (let tries = 0; n > 0 && tries < 900; tries++) {
+      const x = roll(-half, half), z = roll(3, half - 12);
+      if (!clear(x, z) || !clear(-x, -z)) continue;
+      for (const s of [1, -1]) w.barrel(x * s, ground(x * s, z * s), z * s);
+      n--;
+    }
+  }
+
+  FPS.warkit = { kit, terraces, dice, drums, STOREY };
 })();

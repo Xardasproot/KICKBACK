@@ -85,7 +85,7 @@
   let freeze = 0;          // verbleibender Hitstop in Sekunden
   const explosions = new FPS.Explosions(scene, { debris, smoke, decals, ragdolls, onSpawn: (at, cfg) => {
     if (!cfg.soft) world.breakables.blast(at, cfg.radius);
-    if (match.sim) soldier.blast(at, cfg.radius);
+    if (match.sim) { soldier.blast(at, cfg.radius); match.hazards.near(at, cfg.radius); }
   } });
   // Zerbrochene Wände und Bäume: Trümmer und Staub in der Farbe des Teils
   world.breakables.onBreak = (item, from) => {
@@ -439,6 +439,7 @@
     mayhem.clear();
     equipment.clear();
     missions.clear();
+    match.hazards.reset();
     vehicles.clear();
     tactics.reset();
     const map = FPS.MAPS[id];
@@ -500,6 +501,7 @@
     if (msg.e === 'spot' || msg.e === 'uav' || msg.e === 'plane') return tactics.receive(id, msg);
     if (msg.e === 'chaos' || msg.e === 'infect') return match.party.receive(msg);
     if (msg.e === 'round') return rounds.receive(msg);
+    if (msg.e === 'drum') return Number.isInteger(msg.n) && match.hazards.receive(id, msg);
     if (msg.e === 'charge') return charge.receive(id, msg);
     if (msg.e === 'crate' || msg.e === 'intel') return missions.receive(id, msg);
     if (msg.e === 'drone' || msg.e === 'dhit') return equipment.receive(id, msg);
@@ -598,6 +600,7 @@
     equipment.clear();
     squad.clear();
     missions.clear();
+    match.hazards.reset();
     if (match.fun && !vehicles.list.length && FPS.MAPS[net.map].madVehicles) {   // MAYHEM stellt auch auf Maps ohne Fahrzeuge welche hin
       for (const spec of FPS.MAPS[net.map].madVehicles) vehicles.add(spec);
       borrowed = true;
@@ -755,6 +758,7 @@
     scene, world, net, match, player, bots: () => bots, artillery, projectiles, fire, smoke, explosions, sound, hud, rig, camera, weapons,
     give: (id) => { weapons.select(id); if (playing) hud.setWeapon(weapons.current.cfg); }
   });
+  match.hazards = new FPS.Hazards({ world, net, match, player, bots: () => bots, explosions, fire, mayhem, sound, camera });
   const soldier = match.soldier = weapons.soldier = new FPS.Soldier({
     net, match, player, weapons, rig, sound, hud, camera, world, tactics, ballistics, fire, main: () => primary, side: secondary
   });
@@ -1028,6 +1032,7 @@
       stand.update(dt);
       rounds.update(dt);
       match.charge.update(dt);
+      match.hazards.update(dt);
       fire.update(dt);
       mayhem.update(dt);
       tactics.update(dt);

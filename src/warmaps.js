@@ -1,6 +1,6 @@
 // Drei Kriegsmaps nur für REALISTIC und MAYHEM (sim: true in FPS.MAPS): DEAD CITY, BLACK BEACH, WHITEOUT.
 (() => {
-  const { kit, terraces, dice, STOREY } = FPS.warkit;
+  const { kit, terraces, dice, drums, STOREY } = FPS.warkit;
   const border = (w, half, h, color) => {
     for (const s of [1, -1]) {
       w.box(0, 0, s * (half + 1.5), half * 2 + 6, h, 3, color);
@@ -58,6 +58,7 @@
     // Brunnen in der Mitte
     for (const [x, z, sx, sz] of [[0, 2.6, 5.6, 0.5], [0, -2.6, 5.6, 0.5], [2.6, 0, 0.5, 4.7], [-2.6, 0, 0.5, 4.7]]) w.box(x, 0, z, sx, 0.8, sz, 0x8d8a84);
     w.box(0, 0, 0, 1.4, 1, 1.4, 0x97948d);   // Sockel: hier liegt der Geheimkoffer
+    drums(w, 9, 41);
     border(w, 80, 9, 0x5f5750);
     for (const s of [1, -1]) for (let i = 0; i < 9; i++) {   // Stadtkulisse dahinter
       k.deco(-80 + i * 20, 0, s * 92, roll(9, 16), roll(10, 26), 10, PLASTER[i % 5]);
@@ -152,6 +153,7 @@
       const x = roll(-86, 86), z = roll(-88, -28);
       if (at(x, z) === TOP && !w.colliders.some((b) => b.min.y >= TOP - 0.3 && x > b.min.x - 2.4 && x < b.max.x + 2.4 && z > b.min.z - 2.4 && z < b.max.z + 2.4)) k.pine(x, z, false);
     }
+    drums(w, 8, 44, at);
     border(w, HALF, 7, 0x6d6a5a);
     w.addScenery([0x5f6a70, 0x56616a]);
   }
@@ -246,6 +248,7 @@
       for (const s of [1, -1]) k.pine(s * x, s * z, true);
       n++;
     }
+    drums(w, 7, 39, at);
     border(w, HALF, 6, 0xc3ced6);
     w.addScenery([0x8a98a6, 0x7b8896]);
   }

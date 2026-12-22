@@ -51,7 +51,7 @@
 
   // Womit jemand getroffen wurde, für Killfeed und Todesbildschirm
   const CAUSES = { kick: 'KICK', knife: 'KNIFE', bayonet: 'BAYONET', hook: 'HOOK', slam: 'SLAM', gunship: 'GUNSHIP', missile: 'MISSILE', mg: 'HEAVY MG', arty: 'ARTILLERY', bomb: 'BOMB', shell: 'TANK SHELL', frag: 'GRENADE', boing: 'BOING', tank: 'TANK', jeep: 'JEEP', heli: 'HELICOPTER', veh: 'WRECK', fall: 'GRAVITY', infect: 'CLAWS', hot: 'HOT FEET', bleed: 'BLED OUT',
-    fire: 'FIRE', cow: 'FALLING COW', train: 'GHOST TRAIN', twister: 'TORNADO', nuke: 'NUCLEAR BLAST', water: 'DROWNED', piano: 'PIANO', napalm: 'NAPALM', fatman: 'NUCLEAR BLAST', grenade40: '40 MM GRENADE', claymore: 'CLAYMORE', drone: 'KAMIKAZE DRONE' };
+    fire: 'FIRE', cow: 'FALLING COW', barrel: 'FUEL DRUM', train: 'GHOST TRAIN', twister: 'TORNADO', nuke: 'NUCLEAR BLAST', water: 'DROWNED', piano: 'PIANO', napalm: 'NAPALM', fatman: 'NUCLEAR BLAST', grenade40: '40 MM GRENADE', claymore: 'CLAYMORE', drone: 'KAMIKAZE DRONE' };
   // Schwung des Ragdolls je nach Todesursache (m/s)
   const PUNCH = { ar15: 4.5, lmg: 5, deagle: 7, sniper: 12, mg: 8, shotgun: 6, kick: 3, hook: 3 };
   for (const [id, cfg] of Object.entries(FPS.CONFIG.weapons)) CAUSES[id] = cfg.name;

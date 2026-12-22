@@ -164,7 +164,7 @@
     /** Bodenhöhe für die Wegsuche. Ohne Gelände zählen niedrige Boxen mit: FRONTLINEs Boden liegt auf 1,6 m. */
     ground(x, z) {
       const { terrain, space } = this.ctx.world;
-      return terrain ? space.floor(x, z) : space.ground(x, 2, z);
+      return terrain ? space.floor(x, z) : space.ground(x, FPS.MAPS[this.ctx.world.mapId].deck ?? 2, z);   // deck: Bohrinsel
     }
 
     /** Positionspaket, genau wie von einem echten Mitspieler. */

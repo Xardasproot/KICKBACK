@@ -76,6 +76,7 @@
       this.time = CFG.time;
       this.watching = null;
       projectiles.clear();
+      match.hazards.reset();
       this.charge.begin();
       match.respawn();
       if (this.ctx.net.session.local) for (const bot of bots().list) bots().spawn(bot);

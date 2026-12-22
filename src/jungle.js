@@ -1,7 +1,7 @@
 // GREEN HELL (nur REALISTIC, MAYHEM & Co.): Dschungel mit Fluss, Tempelinsel, Reisfeldern, Dörfern und Tunneln, 180 × 180 m.
 // Büsche verdecken wirklich: world.leafy() nimmt auch den Bots die Sicht. Kugeln fliegen hindurch.
 (() => {
-  const { kit, terraces, dice } = FPS.warkit;
+  const { kit, terraces, dice, drums } = FPS.warkit;
   const HALF = 90, CELL = 2, N = 90, UNIT = 0.4, TOP = 1.6;
   const WATER = new THREE.MeshStandardMaterial({ color: 0x3f7a78, transparent: true, opacity: 0.8, roughness: 0.2, metalness: 0.1 });
   const BAMBOO = 0x9a8550, THATCH = 0x8a7440, STONE = 0x7c8270, MOSS = 0x5f6f4a;
@@ -123,6 +123,7 @@
       for (let a = 0; a < 3; a++) for (let b = 0; b < 2; b++) for (let q = 0; q < 16; q++) prop(B(0.05, 0.6, 0.05), 0x8aa04a, s * (47 + a * 12 + (q % 4) * 2.6), 1.5, s * (43 + b * 12 + Math.floor(q / 4) * 2.6), [roll(-0.2, 0.2), 0, roll(-0.2, 0.2)]);
     }
 
+    drums(w, 7, 68, at);
     /** Platz für eine Pflanze: ebener Boden, r Meter Abstand zu allem Gebauten. */
     const clear = (x, z, r) => [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].every(([a, b]) => at(x + a, z + b) === TOP)
       && !w.colliders.some((b) => b.max.y > TOP + 0.05 && x > b.min.x - r && x < b.max.x + r && z > b.min.z - r && z < b.max.z + r)

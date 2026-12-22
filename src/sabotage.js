@@ -70,9 +70,11 @@
     /** Freier Platz am Boden in der Nähe, bei allen Spielern derselbe. */
     free(x, z) {
       const { space, terrain, colliders, mgs, guns } = this.ctx.world;
+      const { deck = 2.4 } = FPS.MAPS[this.ctx.world.mapId];
       for (let n = 0; n < 500; n++) {
         const a = n * 2.4, r = Math.sqrt(n) * 1.1, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
-        const y = terrain ? space.floor(px, pz) : space.ground(px, 2.4, pz);
+        const y = terrain ? space.floor(px, pz) : space.ground(px, deck, pz);
+        if (y < -5) continue;   // Meer
         const level = [[1.8, 0], [-1.8, 0], [0, 1.8], [0, -1.8]].every(([dx, dz]) => Math.abs((terrain ? space.floor(px + dx, pz + dz) : space.ground(px + dx, y + 0.9, pz + dz)) - y) < 0.7);
         if (!level || [...mgs, ...guns].some((g) => Math.hypot(g[0] - px, g[2] - pz) < 5)) continue;
         if (!colliders.some((b) => b.max.y > y + 0.3 && b.min.y < y + 2.2 && b.max.x > px - 2 && b.min.x < px + 2 && b.max.z > pz - 2 && b.min.z < pz + 2)) return new THREE.Vector3(px, y, pz);

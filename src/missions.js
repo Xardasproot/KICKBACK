@@ -106,7 +106,11 @@
         return this.surface(home.x + Math.cos(a) * 17, home.z + Math.sin(a) * 17);
       }
       const half = FPS.CONFIG.arena.half;
-      return this.surface((hash(n * 3 + 1) - 0.5) * half * 1.3, (hash(n * 7 + 2) - 0.5) * half * 0.7);
+      for (let f = 1; f > 0; f -= 0.15) {   // nicht ins Meer: zur Mitte rücken, bis Boden darunter ist
+        const at = this.surface((hash(n * 3 + 1) - 0.5) * half * 1.3 * f, (hash(n * 7 + 2) - 0.5) * half * 0.7 * f);
+        if (at.y > -5) return at;
+      }
+      return this.home();
     }
 
     drops(dt) {

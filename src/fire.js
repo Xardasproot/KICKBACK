@@ -84,7 +84,7 @@
       if ((this.tick -= dt) > 0 || !this.patches.length || !match.mode || match.ending > 0) return;
       this.tick = TICK;
       const me = net.peer.id;
-      const burning = (id, at) => this.patches.find((p) => Math.hypot(p.at.x - at.x, p.at.z - at.z) < REACH && Math.abs(p.at.y - at.y) < 1.6 && (p.by === id || !match.teams || match.teamOf(p.by) !== match.teamOf(id)));
+      const burning = (id, at) => this.patches.find((p) => Math.hypot(p.at.x - at.x, p.at.z - at.z) < REACH && Math.abs(p.at.y - at.y) < 1.6 && (p.by === id || p.by === 'wild' || !match.teams || match.teamOf(p.by) !== match.teamOf(id)));
       const mine = !(match.dead > 0) && burning(me, player.position);
       if (mine) match.hurt(mine.by === me ? null : mine.by, DAMAGE, 'fire');
       if (!net.session || !net.session.local) return;

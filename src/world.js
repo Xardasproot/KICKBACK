@@ -14,6 +14,7 @@
       this.vents = [];      // Aufwinde: { x, z, radius, top, rings }
       this.posts = [];      // Schützenstände für Bots: [x, z, y, Blickrichtung, Seite 0/1/2 = beide]
       this.bushes = [];     // dichtes Laub: [x, y, z, Radius], nimmt Bots die Sicht
+      this.barrels = [];    // Treibstofffässer (hazards.js)
       this.mgs = [];        // fest aufgestellte MGs: [x, y, z, Blickrichtung]
       this.guns = [];       // Geschütze: [x, y, z, Blickrichtung]
       this.vehicles = [];   // Fahrzeuge: [Art, x, z, Blickrichtung, Team 0/1/2 = beide]
@@ -35,7 +36,7 @@
         this.scene.remove(this.root);
         this.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
       }
-      this.bushes.length = this.solids.length = this.colliders.length = this.clouds.length = this.pads.length = this.pits.length = this.gates.length = this.vents.length = this.posts.length = this.mgs.length = this.guns.length = this.vehicles.length = 0;
+      this.barrels.length = this.bushes.length = this.solids.length = this.colliders.length = this.clouds.length = this.pads.length = this.pits.length = this.gates.length = this.vents.length = this.posts.length = this.mgs.length = this.guns.length = this.vehicles.length = 0;
       this.terrain = null;
       this.breakables.clear();
       this.space.dirty();
@@ -69,6 +70,21 @@
       this.bake();
       this.breakables.bake();
       return FPS.MAPS[id];
+    }
+
+    /** Treibstofffass: Deckung, bis es jemand trifft. */
+    barrel(x, y, z) {
+      const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 1.05, 10), flat(0xa8321f));
+      for (const h of [-0.18, 0.18]) { const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.385, 0.385, 0.07, 10), flat(0xe0b13a)); ring.position.y = h; mesh.add(ring); }
+      mesh.position.set(x, y + 0.525, z);
+      mesh.castShadow = true;
+      const box = new THREE.Box3(new THREE.Vector3(x - 0.33, y, z - 0.33), new THREE.Vector3(x + 0.33, y + 1.05, z + 0.33));
+      const barrel = { mesh, box, at: new THREE.Vector3(x, y + 0.6, z), live: true, fuse: 0, by: null };
+      mesh.userData.barrel = barrel;
+      this.root.add(mesh);
+      this.solids.push(mesh);
+      this.colliders.push(box);
+      this.barrels.push(barrel);
     }
 
     /** Verdeckt ein Busch die Linie von a nach b? Wer selbst im Busch hockt, schaut zwischen den Blättern hinaus. */

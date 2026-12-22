@@ -190,8 +190,9 @@
     }
 
     /** Schaden aus heiterem Himmel: jeder prüft sich selbst, der lokale Host dazu die Bots. */
-    zap(point, cfg, damage, cause) {
+    zap(point, cfg, damage, cause, by = null) {
       const { net, match, player, world } = this.ctx;
+      const from = (id) => (by && by !== id && !(match.teams && match.teamOf(by) === match.teamOf(id)) ? by : null);   // eigene Leute zählen nicht
       const each = (at, hurt, body) => {
         const to = at.clone().setY(at.y + 1).sub(point);
         const d = to.length();
@@ -201,8 +202,8 @@
         match.knock(match.soften([to.x * cfg.launchSpeed * f, cfg.launchLift * f, to.z * cfg.launchSpeed * f]), body);
         hurt(damage * f);
       };
-      if (!(match.dead > 0)) each(player.position, (d) => match.hurt(null, d, cause), player);
-      if (net.session && net.session.local) for (const bot of this.ctx.bots().list) if (!(bot.dead > 0)) each(bot.player.position, (d) => this.ctx.bots().hurt(bot, null, d, cause), bot.player);
+      if (!(match.dead > 0)) each(player.position, (d) => match.hurt(from(net.peer.id), d, cause), player);
+      if (net.session && net.session.local) for (const bot of this.ctx.bots().list) if (!(bot.dead > 0)) each(bot.player.position, (d) => this.ctx.bots().hurt(bot, from(bot.id), d, cause), bot.player);
     }
 
     /** Alle, für die dieser Rechner zuständig ist: act(Player-Objekt, Schaden(d, Ursache)). */
@@ -215,7 +216,8 @@
     /** Boden für alles, was über die Map fährt: Gelände oder die unterste Ebene, keine Dächer. */
     level(x, z) {
       const { space, terrain } = this.ctx.world;
-      return terrain ? space.floor(x, z) : space.ground(x, 2.4, z);
+      const { deck = 2.4 } = map() || {}, y = terrain ? space.floor(x, z) : space.ground(x, deck, z);
+      return y < -5 ? deck : y;   // über dem Meer schwebt es auf Deckshöhe
     }
 
     train(t, dt) {
@@ -236,9 +238,10 @@
       const near = this.props[0].position.distanceTo(camera.position);
       if (near < 45) rig.addShake(dt * 3 * (1 - near / 45));
       if ((this.hiss = (this.hiss || 0) - dt) <= 0) { this.hiss = 0.16; sound.trainRoll(near); }
+      const cars = this.props;   // ein Treffer kann das Match beenden, stop() leert dann this.props
       this.bodies((p, hurt) => {
         const { along, across } = onTrack(p.position.x, p.position.z, head, angle);
-        if (along < -0.5 || along > length || Math.abs(across) > TRAIN.wide || Math.abs(p.position.y - this.props[Math.min(TRAIN.count - 1, Math.max(0, Math.floor(along / TRAIN.wagon)))].position.y) > 4) return;
+        if (along < -0.5 || along > length || Math.abs(across) > TRAIN.wide || Math.abs(p.position.y - cars[Math.min(TRAIN.count - 1, Math.max(0, Math.floor(along / TRAIN.wagon)))].position.y) > 4) return;
         match.knock([-sin * 34 + cos * Math.sign(across || 1) * 8, 13, -cos * 34 - sin * Math.sign(across || 1) * 8], p);
         hurt(300, 'train');
       });
