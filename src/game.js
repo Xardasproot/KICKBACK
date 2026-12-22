@@ -651,6 +651,7 @@
     weapons.refill();
     tactics.refill();
     if (match.sim) soldier.reset();
+    if (playing) hud.fadeIn();
   };
   match.onSim = () => {   // Kriegssimulation an oder aus: Waffenwerte, Anzeige und Auswahl umstellen
     if (match.sim) for (const mark of decals.items) mark.visible = false;   // Brandflecken des letzten Matches
@@ -1113,7 +1114,7 @@
       player.hook = null;
       if (conquest.active) conquest.pick(input);
       medic.wait(input);
-      match.deathView(camera, input.pressed.has('Space'));   // Todesbildschirm: keine Steuerung, Blick auf den Killer
+      match.deathView(camera, input.pressed.has('Space'), realDt);   // Todesbildschirm: keine Steuerung, Blick auf den Killer
       input.dx = input.dy = 0;
     } else if (playing && equipment.frame(dt, input, camera)) {
       hud.update(realDt, { weapons, player, camera, rig });
@@ -1184,7 +1185,7 @@
       rig.apply(player, THREE.MathUtils.lerp(FPS.CONFIG.camera.fov, weapons.current.cfg.adsFov, ads) + player.wallBlend * FPS.CONFIG.player.wallrun.fov + speedFov - pullFov);
       wallEffects(dt);
       slideEffects(dt);
-      viewCamera.fov = FPS.CONFIG.camera.viewFov - ads * 8 + rig.fovKick * 0.4;
+      viewCamera.fov = FPS.CONFIG.camera.viewFov - ads * 8 + rig.fovShown * 0.4;
       viewCamera.updateProjectionMatrix();
       hud.update(realDt, { weapons, player, camera, rig });
 

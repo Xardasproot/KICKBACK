@@ -865,7 +865,7 @@
     }
 
     /** Kamera während des Todesbildschirms: hinter dem eigenen Ragdoll, in Richtung Killer. */
-    deathView(camera, skip) {
+    deathView(camera, skip, dt) {
       const mate = this.byRounds && this.dead < 1e6 - FPS.CONFIG.milsim.rounds.watch && this.rounds.watch(skip);
       if (mate) {   // ONE LIFE: einem Kameraden über die Schulter schauen
         const { x, y, z } = mate.group.position, yaw = mate.group.rotation.y;
@@ -881,8 +881,13 @@
       const to = killer && killer.group.position.y > -50 ? killer.group.position.clone().sub(at).setY(0) : new THREE.Vector3();
       const far = to.length();
       if (far < 0.1) to.set(0, 0, -1); else to.divideScalar(far);
-      camera.position.copy(at).addScaledVector(to, -3.6).setY(Math.max(at.y, this.deathAt.y) + 2.6);
+      // Vom eigenen Auge weich hinter den Körper schweben und ihm folgen, statt hart umzuschneiden.
+      const seat = at.clone().addScaledVector(to, -3.6).setY(Math.max(at.y, this.deathAt.y) + 2.6);
+      const turn = camera.quaternion.clone();
+      const ease = 1 - Math.exp(-6 * dt);
+      camera.position.lerp(seat, camera.position.distanceTo(seat) > 25 ? 1 : ease);
       camera.lookAt(at.addScaledVector(to, Math.min(far, 5)).setY(at.y + 0.6));
+      camera.quaternion.copy(turn.slerp(camera.quaternion, ease));
     }
 
     log(text, reset = false) {

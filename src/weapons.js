@@ -86,6 +86,7 @@
       this.sway = new THREE.Vector2();
       this.ads = 0;
       this.equip = 1;
+      this.stride = this.air = this.drift = 0;   // weich nachgeführt, sonst ruckt die Waffe beim Anhalten und Landen
       this.time = 0;
       this.current = null;
     }
@@ -345,7 +346,10 @@
       const w = this.current;
       const model = w.model;
       this.time += dt;
+      const drawn = this.equip;
       this.equip = Math.min(1, this.equip + dt * 2.8);
+      if (drawn < 1 && this.equip === 1) this.kickRise.kick(0.02);   // rastet am Ende des Ziehens ein
+      const away = Math.pow(1 - this.equip, 3);                      // schnell hoch, sanft in die Ruhelage
 
       // Zielen; die Sniper verlässt zum Repetieren kurz das Zielfernrohr.
       const lowered = FPS.sim ? 1 - this.soldier.ready : 0;   // Waffe unten beim Rennen, Verbinden, Magazinprüfen
@@ -370,10 +374,14 @@
       this.sway.x = damp(this.sway.x, clamp(-input.dx * 0.0016, -0.08, 0.08), 9, dt);
       this.sway.y = damp(this.sway.y, clamp(input.dy * 0.0016, -0.08, 0.08), 9, dt);
 
-      const stride = clamp(player.speed / FPS.CONFIG.player.speed, 0, 1) * (player.onGround ? 1 : 0.2) * (1 - (player.slideBlend || 0));
+      this.stride = damp(this.stride, clamp(player.speed / FPS.CONFIG.player.speed, 0, 1) * (player.onGround ? 1 : 0.2) * (1 - (player.slideBlend || 0)), 10, dt);
+      const { stride } = this;
       const bobX = Math.sin(player.bobPhase) * 0.017 * stride;
       const bobY = -Math.abs(Math.cos(player.bobPhase)) * 0.017 * stride + Math.sin(this.time * 1.7) * 0.0028;
-      const air = clamp(-player.velocity.y * 0.004, -0.04, 0.04);
+      const air = this.air = damp(this.air, clamp(-player.velocity.y * 0.004, -0.04, 0.04), 14, dt);
+      // Beim seitlichen Laufen hängt die Waffe etwas nach.
+      const { x: vx, z: vz } = player.velocity;
+      this.drift = damp(this.drift, clamp((vx * Math.cos(player.yaw) - vz * Math.sin(player.yaw)) * 0.0022, -0.02, 0.02), 7, dt);
 
       // Schwere Waffen federn träger (tempo < 1).
       this.springs.forEach((s) => s.update(dt * (w.cfg.viewKick.tempo || 1)));
@@ -443,13 +451,13 @@
       group.position.x -= lean * 0.2 * free;
       group.position.y -= (player.slideBlend || 0) * 0.035 * free;
       const eye = group.position.clone();   // Ruhelage ohne Wippen und Rückstoß
-      group.position.x += (bobX + this.sway.x * 0.5) * free + breathX + this.kickSide.x * shift;
-      group.position.y += (bobY + this.sway.y * 0.5 + air) * free + breathY + this.kickUp.x * shift - tilt * 0.07 - (1 - this.equip) * 0.35;
+      group.position.x += (bobX + this.sway.x * 0.5 - this.drift) * free + breathX + this.kickSide.x * shift;
+      group.position.y += (bobY + this.sway.y * 0.5 + air) * free + breathY + this.kickUp.x * shift - tilt * 0.07 - away * 0.35;
       group.position.z += soft ? Math.min(back, 0.6 - ads * 0.54) : back;
       group.rotation.set(
-        rise + this.sway.y * free - tilt * 0.35 - (1 - this.equip) * 0.9 + boltTilt * 0.1,
+        rise + this.sway.y * free - tilt * 0.35 - away * 0.9 + boltTilt * 0.1,
         this.sway.x * 1.4 * free + this.kickSide.x * 1.5 * shift + tilt * 0.35,
-        this.kickRoll.x * (soft ? shift : 1) + this.sway.x * free + lean * 0.9 * free + tilt * 0.6 - boltTilt * 0.28 - Math.sin(player.bobPhase) * 0.012 * stride * free
+        this.kickRoll.x * (soft ? shift : 1) + (this.sway.x - this.drift * 1.5) * free + lean * 0.9 * free + tilt * 0.6 + away * 0.25 - boltTilt * 0.28 - Math.sin(player.bobPhase) * 0.012 * stride * free
       );
 
       if (lowered > 0) {

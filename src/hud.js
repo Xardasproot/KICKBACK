@@ -64,6 +64,7 @@
     show(visible) {
       this.root.classList.toggle('hidden', !visible);
       this.flash(0);
+      if (visible) this.fadeIn();
     }
 
     /** Weißes Aufblitzen des ganzen Bildschirms. */
@@ -78,6 +79,12 @@
       this.pips.classList.toggle('big', config.magSize <= 10);
       this.pips.innerHTML = '<i></i>'.repeat(config.magSize);
       this.shownAmmo = -1;
+      $('ammo').animate([{ transform: 'translateX(26px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: 'ease-out' });
+    }
+
+    /** Aus dem Schwarzen einblenden: Einstieg, neues Leben. */
+    fadeIn(ms = 320) {
+      $('fade').animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: 'ease-out' });
     }
 
     registerHit({ points, killed, head, kills = killed ? 1 : 0, label = head ? ' HEADSHOT' : '' }) {
@@ -94,6 +101,7 @@
       const popup = document.createElement('div');
       popup.className = head ? 'popup head' : 'popup';
       popup.textContent = `+${points}${label}`;
+      popup.style.top = `${(this.popups.childElementCount % 5) * 26}px`;   // mehrere auf einmal untereinander
       popup.addEventListener('animationend', () => popup.remove());
       this.popups.appendChild(popup);
     }
@@ -113,8 +121,8 @@
       }
 
       this.hitTime -= dt;
-      this.hitmarker.style.opacity = this.hitTime > 0 ? 1 : 0;
-      this.hitmarker.style.transform = `scale(${1 + Math.max(0, this.hitTime) * 2.5})`;
+      this.hitmarker.style.opacity = FPS.util.clamp(this.hitTime / 0.1, 0, 1);   // blendet aus, statt zu verschwinden
+      this.hitmarker.style.transform = `scale(${1 + Math.pow(Math.max(0, this.hitTime) * 3.4, 2)})`;
 
       const aimed = FPS.util.smooth(weapons.ads) * (weapon.cfg.vignette || 0);
       this.scope.style.opacity = aimed;
@@ -171,7 +179,11 @@
       const lines = Math.pow(player.speedBlend, 1.4) * 0.75 * (1 - weapons.ads);
       this.speedLines.style.opacity = lines;
       this.speedLines.style.visibility = lines > 0.02 ? 'visible' : 'hidden';
-      if (lines > 0.02) this.speedLines.style.transform = `rotate(${(Math.random() * 4).toFixed(2)}deg)`;
+      this.lineTime = (this.lineTime || 0) + dt;
+      if (lines > 0.02 && this.lineTime > 0.045) {   // fester Takt: bei 144 Hz flimmert es sonst
+        this.lineTime = 0;
+        this.speedLines.style.transform = `rotate(${(Math.random() * 4).toFixed(2)}deg)`;
+      }
 
       if (weapon.ammo !== this.shownAmmo) {
         this.shownAmmo = weapon.ammo;

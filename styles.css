@@ -198,6 +198,20 @@ h1 span { color: #ff7a3d; }
 .card.special.selected { border-color: #35e8ff; background: rgba(18, 52, 66, .94); }
 .card.special.selected svg { fill: #35e8ff; }
 #flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
+#fade { position: absolute; inset: 0; z-index: -1; background: #05070c; opacity: 0; }
+
+/* ---------- Weiche Übergänge ---------- */
+:is(#pick, #home, #lobby, #loadout, #settings):not(.hidden) { animation: screenIn .28s cubic-bezier(.2, .8, .3, 1) backwards; }
+#menu:not(.hidden) { animation: menuIn .3s ease-out; }
+@keyframes screenIn { from { opacity: 0; transform: translateY(18px); } }
+@keyframes menuIn { from { opacity: 0; } }
+#match-banner:not(.hidden), #death:not(.hidden) { animation: menuIn .35s ease-out; }
+:is(#toy, #arty, #medic, #uplink, #charge, #reload, #wallrun):not(.hidden) { animation: menuIn .14s ease-out; }
+:is(#match, #streak) b { transition: width .25s ease-out; }
+#pips i, #dash i::after { transition: background .15s; }
+.maps button, .gear-tabs button, .big, .link { transition: background .15s, color .15s, border-color .15s, transform .1s, box-shadow .1s, filter .15s; }
+.big:hover:not(:disabled) { filter: brightness(1.1); }
+@media (prefers-reduced-motion: reduce) { :is(#pick, #home, #lobby, #loadout, #settings):not(.hidden) { animation: none; } }
 
 /* ---------- Lobby und Match ---------- */
 #lobby-players { list-style: none; padding: 10px 14px; margin: 0; font-size: 16px; letter-spacing: 1px; background: rgba(20, 30, 48, .88); border: 3px solid #33445f; }

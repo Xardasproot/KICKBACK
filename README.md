@@ -138,6 +138,7 @@ Numbers of all weapons: `SCHOOL_REPORT.md`.
 | `src/singularity.js` | Supernova projectile: flight, pull, collapse, detonation |
 | `src/ragnarok.js` | RAGNARÖK viewmodel (satellite dish, antenna, claws around the red lens) |
 | `src/orbital.js` | Orbital strike: target laser, uplink, orbital lance, meteors, finale |
+| `src/moonfall.js` | MOONFALL: viewmodel and the falling moon (chain, countdown, impact, ground wave) |
 | `src/gunship.js` | Gunship killstreak: circling flight, thermal view, three onboard guns |
 | `src/missile.js` | Missile killstreak: steer a rocket from high above in thermal view into the enemies |
 | `src/turret.js` | Heavy MG killstreak: placing, mounting, firing, sync |
@@ -167,6 +168,7 @@ Numbers of all weapons: `SCHOOL_REPORT.md`.
 | `src/net.js` | Multiplayer: rooms, connections, other players' figures |
 | `src/match.js` | Game modes: HP, hits on players, scores, King-of-the-Hill zone, bomb, power-ups, awards |
 | `src/gadgets.js` | Kick and grappling hook |
+| `src/frontline-fun.js` | Toys on FRONTLINE: human cannons, zeppelin, football, giant mines, gramophones |
 | `src/weather.js` | Rain and distant gunfire on FRONTLINE |
 | `src/career.js` | Saved career: kills, wins, level and rank |
 | `src/chat.js` | Text chat |
@@ -224,6 +226,14 @@ Pick the map on the start screen before choosing Solo, Create room or Join (in a
 
 **OVERDRIVE** – 180 × 180 m, the same in all four directions, with levels at 0, 6, 12 and 18 m: wallrun canyons on the axes with sky bridges above, a ring road at 6 m, stacked corner platforms, big roofed halls and towers. **Updrafts** carry you up, **boost rings** speed you up in your direction of travel, launch pads connect the levels.
 
+**FRONTLINE toys** – in every war mode on this map, all marked on the big map (**M**):
+
+- **Human cannon** (✪, two per side): **F** shoots you 40–125 m where you look, look up or down to set the distance, the ring shows the landing spot
+- **Giant mine** (☠): **F** at the plunger in your own trench blows up the charge under the enemy's front trench after 4.5 s, once every 80 s
+- **Zeppelin**: drops a bomb every 8 s. 1500 health, everybody can shoot at it, the last hit brings +3 points. It crashes burning and returns after 75 s
+- **Football** in no man's land: run into the ball or kick it with **V**. A goal is worth +3 points and gives the scoring team ammo and health
+- **Gramophone** (♫): **F** plays the Can-Can, everybody nearby dances, dancing bots don't shoot
+
 **FRONTLINE** – 240 × 240 m: zigzag front trenches with fire steps and sandbags, a second line and communication trenches, no man's land with craters, wire and tank wrecks, a sunken road and a ruined village on each flank. Per side two fixed **MGs** (F, no time limit) and two **artillery guns** (F): seen from above, the mouse moves the target, left click fires, the shell lands 2.6 s later, 7 s reload, at least 45 m away. Walls, dugout roofs and other trenches protect from the blast. Teams start on fixed sides.
 
 **IRON VALLEY** – 400 × 400 m: two radio hills, a village with houses you can enter and blow up, two farms, forest, roads, and an HQ with vehicles and artillery on each end.
@@ -260,6 +270,10 @@ Beyond the Supernova. **Hold left click** to align the satellites: a red target 
 4. **Slow motion:** For 1.4 s the world runs at 28 % speed. Looking around stays at normal speed.
 
 While the strike is running, there's no second one. Afterwards the weapon swaps its target module on its own. All values are in `src/config.js` under `weapons.ragnarok`.
+
+## MOONFALL
+
+The strongest weapon, movement shooter only. **Hold left click** for 3 s (it only fires fully charged), release: a chain hooks the moon and pulls it onto the marked point. Everybody sees a 6 s countdown, gravity gets weaker, then it hits. Within 66 m nobody survives. Beyond that a ground wave runs out to 140 m, and only players who are more than about 6 m above the impact point live through it: jump, wallrun, hook. The shooter is thrown away but survives. There is only one moon at a time, reloading takes 11 s. Values: `src/config.js`, `weapons.moon`.
 
 ## Missile killstreak
  **6 kills** (on the way to the gunship) **X** launches a remote-controlled missile 110 m above the arena, in the same thermal view. Steer with the mouse, hold **left click** to boost, **X** detonates early. It explodes on contact with walls, the ground or an enemy and kills everyone close by. Supernova and Ragnarök of other players are shown to everyone (black hole, orbital lance, meteors).

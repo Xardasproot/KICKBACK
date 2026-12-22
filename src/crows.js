@@ -43,10 +43,11 @@
       this.map = world.mapId;
       this.flocks = [];
       this.material.color.setHex(map.sea !== undefined ? 0xe8ecef : 0x1a1c22);
+      const { half } = FPS.CONFIG.arena;   // nicht jede Map nennt ihre eigene Größe
       if (map.roof) return;   // unter der Erde gibt es keine
       for (let k = 0; k < 60 && this.flocks.length < FLOCKS; k++) {
-        const x = (hash(k) - 0.5) * map.half * 1.6, z = (hash(k + 0.5) - 0.5) * map.half * 1.6, y = world.space.ground(x, 30, z);
-        if (y < -1 || y > 22 || this.flocks.some((f) => Math.hypot(f.at.x - x, f.at.z - z) < map.half * 0.35)) continue;
+        const x = (hash(k) - 0.5) * half * 1.6, z = (hash(k + 0.5) - 0.5) * half * 1.6, y = world.space.ground(x, 30, z);
+        if (y < -1 || y > 22 || this.flocks.some((f) => Math.hypot(f.at.x - x, f.at.z - z) < half * 0.35)) continue;
         this.flocks.push({ at: new THREE.Vector3(x, y, z), state: 'sit', t: 0, wait: 0, turn: 0, stale: true });
       }
     }

@@ -10,6 +10,7 @@
       this.roll = new Spring(130, 9);
       this.dip = new Spring(160, 16);   // Einsacken beim Landen
       this.time = 0;
+      this.sideLean = 0;                  // leichtes Neigen beim seitlichen Laufen
       this.breathAmount = 0;              // Atembewegung beim Zielen (Radiant)
       this.breath = { x: 0, y: 0 };
       this.breathTime = 0;
@@ -23,6 +24,7 @@
       this.offPitch = this.offYaw = 0;
       this.trauma = 0;
       this.fovKick = 0;
+      this.fovShown = 0;                  // eingeblendeter Teil von fovKick, damit das Bild nicht springt
       this.sinceShot = 10;
       this.permanent = 0;
       this.recover = 6;
@@ -90,6 +92,9 @@
 
       this.trauma = Math.max(0, this.trauma - dt * 3);
       this.fovKick = damp(this.fovKick, 0, this.fovRecover, dt);
+      this.fovShown = damp(this.fovShown, this.fovKick, 40, dt);
+      const side = player.velocity.x * Math.cos(player.yaw) - player.velocity.z * Math.sin(player.yaw);
+      this.sideLean = damp(this.sideLean, player.onGround ? clamp(side / 8, -1, 1) * -0.014 : 0, 8, dt);
       this.roll.update(dt);
       this.dip.update(dt);
 
@@ -125,10 +130,10 @@
       camera.rotation.set(
         clamp(player.pitch + this.offPitch, -MAX_PITCH, MAX_PITCH) + this.breath.y + sy * 0.035,
         player.yaw + this.offYaw + this.breath.x + sx * 0.035,
-        this.roll.x + sr * 0.07 + player.tumble + player.roll
+        this.roll.x + sr * 0.07 + player.tumble + player.roll + this.sideLean
       );
       const kickScale = Math.min(1, fov / FPS.CONFIG.camera.fov + 0.12);
-      camera.fov = fov + this.fovKick * kickScale;
+      camera.fov = fov + this.fovShown * kickScale;
       camera.updateProjectionMatrix();
     }
   }
