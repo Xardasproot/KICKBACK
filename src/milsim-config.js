@@ -203,6 +203,50 @@
       spread: { base: 0.065, ads: 0.0024, perShot: 0.0006, max: 0.012, recover: 0.014, move: 0.035, air: 0.14 },
       recoil: { pitch: 0.017, yaw: 0.017, escalation: 0, permanent: 0.7, recover: 6, shake: 0.5, fovKick: 2.4 }, pattern: RIFLE
     },
+    garand: {
+      name: 'M1 GARAND', kind: 'BATTLE RIFLE', caliber: '.30-06', velocity: 853, drag: 0.0009, damage: 104, pen: 56, wall: 0.72, modes: ['semi'], mags: 9, weight: 4.3, zero: 100, ping: true,
+      info: 'Eight rounds as fast as you can pull. Then the clip flies out with a ping – and everyone nearby knows you are empty.',
+      fireInterval: 0.19, reloadTime: 2.4, reloadEmpty: 1.9, adsTime: 0.3, adsFov: 44, magSize: 8, handling: 1.12, flash: 1.6, loud: 1.4,
+      spread: { base: 0.04, ads: 0.0006, perShot: 0.0016, max: 0.008, recover: 0.012, move: 0.018, air: 0.1 },
+      recoil: { pitch: 0.036, yaw: 0.014, escalation: 0, permanent: 0.5, recover: 5, shake: 0.55, fovKick: 3.6, roll: 0.02 }, pattern: [[1, 0.3], [1, -0.4], [1, 0.4], [1, -0.2]],
+      viewKick: { back: 0.13, up: 0.025, rise: 0.28, roll: 0.11, side: 0.02 }
+    },
+    stg: {
+      name: 'STG 44', kind: 'ASSAULT RIFLE', caliber: '7.92 × 33', velocity: 685, drag: 0.0015, damage: 62, pen: 33, wall: 0.4, modes: ['auto', 'semi'], mags: 6, weight: 5.1, zero: 75,
+      info: 'The first of its kind. Heavy, slow to fire and very easy to keep on target.',
+      fireInterval: 0.115, reloadTime: 2.6, reloadEmpty: 3.4, adsTime: 0.3, adsFov: 50, magSize: 30, handling: 1.1, flash: 1.1, loud: 1.05,
+      spread: { base: 0.032, ads: 0.001, perShot: 0.0005, max: 0.006, recover: 0.025, move: 0.013, air: 0.09 },
+      recoil: { pitch: 0.0135, yaw: 0.0075, escalation: 0, permanent: 0.7, recover: 7, shake: 0.3, fovKick: 1.8 }, pattern: RIFLE
+    },
+    bar: {
+      name: 'M1918 BAR', kind: 'AUTOMATIC RIFLE', caliber: '.30-06', velocity: 860, drag: 0.0009, damage: 96, pen: 56, wall: 0.72, modes: ['auto', 'semi'], mags: 7, weight: 8.8, zero: 100, tracer: 4, bipod: true,
+      info: 'Full power, full auto, only twenty rounds. Two hits end any argument. Kicks hard without the bipod.',
+      fireInterval: 0.12, reloadTime: 2.8, reloadEmpty: 3.6, adsTime: 0.46, adsFov: 50, magSize: 20, handling: 1.6, flash: 1.7, loud: 1.4,
+      spread: { base: 0.05, ads: 0.001, perShot: 0.0008, max: 0.01, recover: 0.018, move: 0.024, air: 0.12 },
+      recoil: { pitch: 0.024, yaw: 0.014, escalation: 0, permanent: 0.65, recover: 6, shake: 0.5, fovKick: 2.8 }, pattern: RIFLE
+    },
+    mp40: {
+      name: 'MP 40', kind: 'SUBMACHINE GUN', caliber: '9 × 19 PARA', velocity: 380, drag: 0.0024, damage: 41, pen: 11, wall: 0.12, modes: ['auto'], mags: 6, weight: 4, zero: 50,
+      info: 'Slow, soft and steady – barely moves in long bursts. For trenches and stairwells.',
+      fireInterval: 0.115, reloadTime: 2.2, reloadEmpty: 3, adsTime: 0.21, adsFov: 56, magSize: 32, handling: 0.8, flash: 0.8, loud: 0.75,
+      spread: { base: 0.022, ads: 0.0018, perShot: 0.0004, max: 0.005, recover: 0.03, move: 0.007, air: 0.07 },
+      recoil: { pitch: 0.0068, yaw: 0.004, escalation: 0, permanent: 0.7, recover: 8, shake: 0.2, fovKick: 1.2 }, pattern: RIFLE
+    },
+    thompson: {
+      name: 'M1 THOMPSON', kind: 'SUBMACHINE GUN', caliber: '.45 ACP', velocity: 285, drag: 0.0021, damage: 53, pen: 12, wall: 0.14, modes: ['auto', 'semi'], mags: 6, weight: 4.8, zero: 40,
+      info: 'Fat, slow bullets that hit like a hammer up close and fall short past 80 m.',
+      fireInterval: 0.086, reloadTime: 2.3, reloadEmpty: 3.1, adsTime: 0.25, adsFov: 56, magSize: 30, handling: 0.95, flash: 0.9, loud: 0.85,
+      spread: { base: 0.024, ads: 0.0024, perShot: 0.0006, max: 0.008, recover: 0.026, move: 0.008, air: 0.07 },
+      recoil: { pitch: 0.011, yaw: 0.0065, escalation: 0, permanent: 0.7, recover: 7, shake: 0.28, fovKick: 1.6 }, pattern: RIFLE
+    },
+    luger: {
+      name: 'P08 LUGER', kind: 'SIDEARM', caliber: '9 × 19 PARA', velocity: 350, drag: 0.0024, damage: 40, pen: 10, wall: 0.1, modes: ['semi'], mags: 5, weight: 0.9, zero: 25, side: true,
+      info: 'Eight rounds and the best trigger of its time. Very precise for a pistol.',
+      fireInterval: 0.14, reloadTime: 1.6, reloadEmpty: 2.2, adsTime: 0.16, adsFov: 58, magSize: 8, handling: 0.55, flash: 0.8, loud: 0.7,
+      spread: { base: 0.022, ads: 0.0016, perShot: 0.002, max: 0.012, recover: 0.02, move: 0.008, air: 0.05 },
+      recoil: { pitch: 0.02, yaw: 0.007, escalation: 0, maxHeat: 14, permanent: 0.35, recover: 8, shake: 0.26, fovKick: 1.8, roll: 0.02 }, pattern: [[1, 0.2], [1, -0.3]],
+      viewKick: { back: 0.06, up: 0.014, rise: 0.22, roll: 0.06, side: 0.012 }
+    },
     m79: {
       sound: 'thump', near: 14, reach: 120, name: 'M79', kind: 'GRENADE LAUNCHER', caliber: '40 × 46 MM', modes: ['semi'], projectile: 'grenade40', mags: 11, weight: 2.9, zero: 0,
       info: 'One 40 mm grenade at a time, in a high arc. Clears trenches from above. Arms at any range – mind your own feet.',
@@ -248,6 +292,23 @@
       spread: { base: 0.02, ads: 0.01, perShot: 0, max: 0.01, recover: 0.05, move: 0.005, air: 0.02 },
       recoil: { pitch: 0.0006, yaw: 0.0006, escalation: 0, permanent: 0.2, recover: 9, shake: 0.05, fovKick: 0.2 }, pattern: [[1, 0.2], [1, -0.2]],
       viewKick: { back: 0.004, up: 0.002, rise: 0.01, roll: 0.01, side: 0.004 }
+    },
+    blunder: {
+      name: 'CUTLERY CANNON', kind: 'KITCHENWARE', caliber: '18 FORKS', velocity: 120, drag: 0.004, damage: 40, pen: 20, wall: 0, modes: ['semi'], mags: 20, weight: 4, zero: 0, pellets: 18, tracer: 1, reach: 25,
+      push: FPS.CONFIG.weapons.shotgun.push, launch: FPS.CONFIG.weapons.shotgun.launch,
+      info: 'A blunderbuss full of forks. Whoever stands in front leaves the map, and so does the shooter.',
+      fireInterval: 0.5, reloadTime: 1.4, reloadEmpty: 1.4, adsTime: 0.25, adsFov: 64, magSize: 1, handling: 0.9, flash: 4, loud: 1.7,
+      spread: { base: 0.1, ads: 0.075, perShot: 0, max: 0.01, recover: 0.05, move: 0.005, air: 0.02 },
+      recoil: { pitch: 0.08, yaw: 0.03, escalation: 0, permanent: 0.2, recover: 5, shake: 1.2, fovKick: 8 }, pattern: [[1, 0.2], [1, -0.2]],
+      viewKick: { back: 0.26, up: 0.05, rise: 0.6, roll: 0.2, side: 0.03 }
+    },
+    tesla: {
+      sound: 'zapGun', name: 'TESLA COIL', kind: 'BAD SCIENCE', caliber: '1.21 GIGAWATTS', velocity: 200, drag: 0, damage: 58, pen: 0, wall: 0, modes: ['auto'], mags: 9, weight: 7, zero: 0, flame: { range: 32, angle: 0.2, jumps: 3, leap: 11 }, reach: 28,
+      info: 'Lightning finds its target by itself and jumps on to three more. Do not stand together.',
+      fireInterval: 0.32, reloadTime: 2.4, reloadEmpty: 2.4, adsTime: 0.25, adsFov: 66, magSize: 24, handling: 1, flash: 0.6, loud: 0.8,
+      spread: { base: 0.02, ads: 0.01, perShot: 0, max: 0.01, recover: 0.05, move: 0.005, air: 0.02 },
+      recoil: { pitch: 0.006, yaw: 0.006, escalation: 0, permanent: 0.2, recover: 9, shake: 0.3, fovKick: 1.4 }, pattern: [[1, 0.2], [1, -0.2]],
+      viewKick: { back: 0.03, up: 0.01, rise: 0.05, roll: 0.05, side: 0.01 }
     },
     cowgun: {
       sound: 'moo', near: 10, reach: 80, name: 'BOVINE BALLISTICS', kind: 'LIVESTOCK', caliber: '1 COW', velocity: 38, drag: 0, pen: 0, wall: 0, projectile: 'cowgun', modes: ['semi'], mags: 20, weight: 7, zero: 0, damage: 230,
@@ -310,8 +371,8 @@
     drone: { speed: 0, gravity: 0, radius: 6, damage: 170, vehicle: 380, life: 9, launchSpeed: 18, launchLift: 10, shockwaveTime: 0.4, debris: 60, cover: true }
   });
 
-  const PRIMARIES = ['ar15', 'ak', 'famas', 'scar', 'smg', 'p90', 'val', 'dmr', 'kar', 'sniper', 'amr', 'lmg', 'mg42', 'pump', 'aa12', 'm79', 'rocket'];
-  const SIDEARMS = ['pistol', 'revolver', 'deagle', 'g18'];
+  const PRIMARIES = ['ar15', 'ak', 'famas', 'scar', 'smg', 'p90', 'val', 'dmr', 'sniper', 'amr', 'lmg', 'pump', 'aa12', 'garand', 'kar', 'stg', 'mp40', 'thompson', 'bar', 'mg42', 'm79', 'rocket'];
+  const SIDEARMS = ['pistol', 'revolver', 'deagle', 'g18', 'luger'];
   const CRAZY = Object.keys(FUN);
   // Fest eingebaute MGs auf der Map
   const HMG = { id: 'mg', name: 'M2 .50 CAL', kind: 'EMPLACEMENT', caliber: '.50 BMG', velocity: 890, drag: 0.0005, damage: 120, pen: 100, wall: 1.3, tracer: 3, loud: 1.6, zero: 100, spread: { ads: 0.0022 } };

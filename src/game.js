@@ -753,7 +753,7 @@
   const rounds = match.rounds = new FPS.OneLife({ net, match, player, bots: () => bots, sound, projectiles });
   const squad = match.squad = bots.ctx.squad = new FPS.Squad({ net, match, player, bots: () => bots, sound, aimPoint });
   // Modus MAYHEM: Feuer und Kriegsereignisse
-  const fire = bots.ctx.fire = projectiles.ctx.fire = new FPS.Fire({ world, net, match, player, bots: () => bots, smoke, sound, camera });
+  const fire = bots.ctx.fire = projectiles.ctx.fire = new FPS.Fire({ world, net, match, player, bots: () => bots, smoke, sound, camera, tracers });
   const mayhem = match.mayhem = new FPS.Mayhem({
     scene, world, net, match, player, bots: () => bots, artillery, projectiles, fire, smoke, explosions, sound, hud, rig, camera, weapons,
     give: (id) => { weapons.select(id); if (playing) hud.setWeapon(weapons.current.cfg); }

@@ -317,6 +317,82 @@
     }
     // Laternen in den Unterständen
     for (const s of [1, -1]) for (const [x, z] of [[-58, 63], [4, 63], [60, 63], [-40, 101], [0, 101], [40, 101]]) k.lantern(s * x, 2.05, s * z);
+    FPS.warkit.drums(w, 12, 1918, at);
+  }
+
+  // ---------- IRON VALLEY: abgestürzter Bomber, Artilleriestellung, Straßensperren, Feldlager (nur Kriegssimulation) ----------
+  function valley(w) {
+    const at = (x, z) => w.terrain.height(x, z);
+    const k = kit(w, 1943, at);
+    const { roll } = k;
+    const slope = (x, z, r) => { const hs = [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]].map(([a, b]) => at(x + a, z + b)); return Math.max(...hs) - Math.min(...hs); };
+    const free = (x, z, r, steep) => Math.abs(x) < 190 && Math.abs(z) < 190 && slope(x, z, r) < steep
+      && !w.colliders.some((b) => x > b.min.x - r && x < b.max.x + r && z > b.min.z - r && z < b.max.z + r)
+      && !w.breakables.list.some((i) => Math.hypot(i.at.x - x, i.at.z - z) < r + 1);
+    /** Nächster freier, flacher Platz um einen Wunschpunkt, für beide Seiten zugleich. */
+    const place = (x, z, r, steep, build) => {
+      for (let d = 0; d < 26; d += 2) for (let q = 0; q < 8; q++) {
+        const px = x + Math.cos(q * 0.785) * d, pz = z + Math.sin(q * 0.785) * d;
+        if (free(px, pz, r, steep) && free(-px, -pz, r, steep)) { build(px, pz, 1); build(-px, -pz, -1); return true; }
+      }
+      return false;
+    };
+    const tube = (r0, r1, len) => new THREE.CylinderGeometry(r0, r1, len, 9).rotateX(Math.PI / 2);
+    // Abgestürzter Bomber: Rumpf in zwei Teilen, abgerissene Tragfläche, Leitwerk
+    place(86, 104, 7, 2.6, (x, z, s) => {
+      const y = at(x, z);
+      k.prop(tube(1.5, 1.25, 9), 0x59633f, x, y + 1.1, z, [0.05, 0.3 * s, 0], true);
+      k.prop(tube(0.9, 1.5, 2.4), 0x7f8b93, x - s * 1.7, y + 1.0, z - 5.4, [0.05, 0.3 * s, 0], true);
+      k.prop(tube(1.2, 0.5, 6), 0x59633f, x + 3.6 * s, at(x + 3.6 * s, z + 9) + 0.8, z + 9, [-0.12, 0.7 * s, 0], true);
+      k.prop(k.B(11, 0.3, 2.6), 0x4e5838, x + 5.5 * s, at(x + 5.5 * s, z - 1) + 0.9, z - 1, [0, 0.5 * s, s * 0.16], true);
+      k.prop(k.B(0.25, 3.2, 1.8), 0x4e5838, x + 5.2 * s, at(x + 5.2 * s, z + 11) + 1.8, z + 11, [0.2, 0.7 * s, 0.2], true);
+      for (const d of [3, 7]) { k.prop(tube(0.6, 0.45, 2.2), 0x33363a, x + d * s, at(x + d * s, z - 2) + 1.1, z - 2.2, [0, 0.5 * s, 0], true); k.prop(k.B(0.18, 3, 0.06), 0x1b1c1f, x + d * s, at(x + d * s, z - 3.4) + 1.1, z - 3.5, [0, 0.5 * s, 0.6]); }
+      k.collider(x, y - 0.5, z, 3, 3, 9);
+      k.collider(x + 3.6 * s, at(x + 3.6 * s, z + 9) - 0.5, z + 9, 3, 2.3, 4.6);
+      k.smoke(x - 2.4 * s, z - 1);
+    });
+    // Artilleriestellung: Geschütz im Sandsackring, Munition daneben
+    place(-70, 128, 5, 1.8, (x, z, s) => {
+      const y = at(x, z), yaw = s > 0 ? 0 : Math.PI;
+      w.guns.push([x, y, z, yaw]);
+      k.bags(x, z - 3.6 * s, 6, 0.7, 0.8);
+      k.bags(x - 3.6, z, 0.7, 4.4, 0.9);
+      k.bags(x + 3.6, z, 0.7, 4.4, 0.9);
+      w.crate(x + 2, z + 3.4 * s, 0.9, at(x + 2, z + 3.4 * s) - 0.05);
+      for (let i = 0; i < 6; i++) k.prop(new THREE.CylinderGeometry(0.1, 0.1, 0.7, 7), 0xb98a3a, x - 1.8 + i * 0.26, at(x, z + 3.2 * s) + 0.35, z + 3.2 * s);
+    });
+    // MG-Nester an den Zufahrten zum Dorf
+    for (const [x, z] of [[-22, 48], [54, 36]]) {
+      place(x, z, 3, 1.4, (px, pz, s) => {
+        w.mgs.push([px, at(px, pz), pz, s > 0 ? 0 : Math.PI]);
+        k.bags(px, pz - 1.3 * s, 4.4, 0.7, 0.85);
+        k.bags(px - 2.2, pz + 0.2 * s, 0.7, 2.4, 0.85);
+        k.bags(px + 2.2, pz + 0.2 * s, 0.7, 2.4, 0.85);
+      });
+    }
+    // Wachtürme, Zelte, Wracks, Rauch, Panzersperren und Draht
+    place(92, 74, 6, 1.6, (x, z, s) => k.tower(x, z - 4 * s, s, at(x, z)));
+    for (const [x, z] of [[-24, 128], [-34, 134], [112, 138]]) {
+      place(x, z, 4, 1.4, (px, pz) => {
+        const y = at(px, pz);
+        for (const e of [-1, 1]) { k.prop(k.B(3.3, 0.1, 5.4), 0x5d623f, px + e * 1.25, y + 1.35, pz, [0, 0, -e * 0.95], true); k.collider(px + e * 2.1, y - 0.3, pz, 0.4, 1.4, 5.4); }
+        k.prop(k.B(1, 0.25, 2), 0x4c3a27, px, y + 0.2, pz);
+      });
+    }
+    for (const [x, z] of [[-40, 48], [60, 84], [-100, 112], [140, 96]]) place(x, z, 4.5, 1.8, (px, pz, s) => { k.wreck(px, pz, s, 0x5d5a40); if (x > 0) k.smoke(px + 3, pz); });
+    for (const [x, z] of [[24, 48], [-60, 40], [100, 24], [-150, 84]]) place(x, z, 3, 1.4, (px, pz) => k.car(px, pz, true, 0x4d5a3c));
+    for (let n = 0; n < 16; n++) place(roll(-150, 150), roll(30, 150), 1.2, 0.8, (x, z) => k.hedgehog(x, z));
+    for (const [x, z] of [[-30, 56], [40, 56], [-104, 58], [88, 48]]) place(x, z, 5, 1.2, (px, pz) => k.wire(px - 4, px + 4, pz));
+    for (let n = 0; n < 22; n++) {   // Granattrichter
+      const x = roll(-170, 170), z = roll(20, 170), r = roll(1.4, 3);
+      if (!free(x, z, r, 1.2) || !free(-x, -z, r, 1.2)) continue;
+      for (const s of [1, -1]) {
+        const slab = k.prop(new THREE.CylinderGeometry(r, r, 0.08, 11), 0x3a3128, x * s, at(x * s, z * s) + 0.03, z * s);
+        const e = 0.6, hx = at(x * s + e, z * s) - at(x * s - e, z * s), hz = at(x * s, z * s + e) - at(x * s, z * s - e);
+        slab.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(-hx / (2 * e), 1, -hz / (2 * e)).normalize());
+      }
+    }
+    FPS.warkit.drums(w, 12, 1944, at);
   }
 
   Object.assign(FPS.MAPS, {
@@ -331,7 +407,7 @@
       build: city, targets: {}
     },
     beach: {
-      name: 'BLACK BEACH', sim: true,
+      name: 'BLACK BEACH', sim: true, old: true,
       info: 'REALISTIC only: Red storms the beach from landing craft, Blue holds the bunkers and the village on the cliff. 180 × 180 m.',
       half: 90, sky: 0x98a5ad, fog: [50, 220], sides: true, weather: 'storm', low: 1,
       spawns: [[0, 78, 0], [0, -84, Math.PI, 2], [30, 78, 0], [-40, -86, Math.PI, 2], [-30, 78, 0], [44, -84, Math.PI, 2], [60, 78, 0], [18, -82, Math.PI, 2]],
@@ -341,7 +417,7 @@
       build: beach, targets: {}
     },
     whiteout: {
-      name: 'WHITEOUT', sim: true,
+      name: 'WHITEOUT', sim: true, old: true,
       info: 'REALISTIC only: winter night at a frozen river. Flares light up the forest every now and then – L switches your night vision. 180 × 180 m.',
       half: 90, sky: 0x46566e, fog: [18, 120], sides: true, weather: 'snow', low: 1.2, night: 0.72, flood: 1.35,
       spawns: [[0, 84, 0, 1.6], [0, -84, Math.PI, 1.6], [34, 84, 0, 1.6], [-34, -84, Math.PI, 1.6], [-34, 84, 0, 1.6], [34, -84, Math.PI, 1.6]],
@@ -351,5 +427,7 @@
       build: whiteout, targets: {}
     }
   });
+  FPS.MAPS.valley.extra = valley;
   FPS.MAPS.frontline.extra = frontline;
+  FPS.MAPS.frontline.old = true;   // Bots der Kriegssimulation tragen dort alte Waffen
 })();

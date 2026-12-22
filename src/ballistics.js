@@ -221,7 +221,7 @@
       blood(hit.point, dir);
       this.pop(b, hit.point);
       if (b.by === 'me') match.shoot(hit.foe, gun, hit.zone === 1, dir, damage, hit.zone);
-      else this.ctx.bots().strike(b.by, hit.foe, damage, hit.zone === 1, undefined, gun.id, hit.zone);
+      else this.ctx.bots().strike(b.by, hit.foe, damage, hit.zone === 1, match.pelletPush(gun, dir), gun.id, hit.zone);
       if (gun.pen < 40) return null;
       b.hit = b.by === 'me' ? hit.foe : hit.foe.id;
       b.v.multiplyScalar(0.55);

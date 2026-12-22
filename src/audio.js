@@ -83,6 +83,8 @@
     howl(distance) { const g = Math.max(0, 1 - distance / 110); if (g > 0.04) this.noise({ duration: 0.7, gain: 0.55 * g, type: 'bandpass', from: 260 + Math.random() * 160, to: 520, attack: 0.25 }); }
     abduct(distance) { const g = Math.max(0, 1 - distance / 120); if (g > 0.04) for (let i = 0; i < 9; i++) this.tone({ wave: 'sine', from: i % 2 ? 640 : 420, to: i % 2 ? 420 : 640, duration: 0.36, gain: 0.3 * g, delay: i * 0.35, wet: 0.5 }); }
     bombBeep(distance) { const g = Math.max(0, 1 - distance / 60); if (g > 0.03) this.tone({ wave: 'square', from: 1750, duration: 0.07, gain: 0.16 * g }); }
+    ping() { this.tone({ wave: 'triangle', from: 3300, to: 3150, duration: 0.7, gain: 0.3, delay: 0.05, wet: 0.4 }); this.tone({ wave: 'sine', from: 5100, duration: 0.4, gain: 0.12, delay: 0.05 }); }
+    zapGun(distance = 0) { const g = Math.max(0, 1 - distance / 90); if (g > 0.03) { this.noise({ duration: 0.18, gain: 0.7 * g, type: 'highpass', from: 2400 }); this.tone({ wave: 'sawtooth', from: 110, to: 60, duration: 0.2, gain: 0.35 * g }); } }
     clink(distance) { const g = Math.max(0, 1 - distance / 40); if (g > 0.05) this.click(1900 + Math.random() * 500, 0, 0.4 * g); }
     fizz(distance) { const g = Math.max(0, 1 - distance / 70); if (g > 0.03) this.noise({ duration: 2.2, gain: 0.35 * g, type: 'bandpass', from: 3200, to: 1500, attack: 0.1 }); }
     boing(distance) { const g = Math.max(0, 1 - distance / 90); if (g > 0.03) { this.tone({ wave: 'triangle', from: 180, to: 760, duration: 0.28, gain: 0.8 * g }); this.tone({ wave: 'square', from: 90, to: 380, duration: 0.3, gain: 0.25 * g, delay: 0.03 }); } }
@@ -644,7 +646,7 @@
         this.tone({ from: 150, to: 60, duration: 0.09, gain: 0.45 * g, delay });
         return;
       }
-      const heavy = pellets || /7\.62|LAPUA|BMG|50 AE/.test(caliber) ? 1 : 0;
+      const heavy = pellets || /7\.62|LAPUA|BMG|50 AE|30-06|× 57/.test(caliber) ? 1 : 0;
       if (distance < 70) this.noise({ duration: 0.05, gain: 0.8 * g, type: 'highpass', from: heavy ? 1900 : 2700, delay });
       this.noise({ duration: 0.16 + heavy * 0.14 + distance / 700, gain: g, from: 500 + 4200 * near ** 3, to: heavy ? 130 : 240, delay, wet: 0.3 + 0.6 * (1 - near) });
       this.tone({ wave: 'triangle', from: heavy ? 130 : 185, to: heavy ? 32 : 45, duration: 0.12 + heavy * 0.12, gain: 0.95 * g, delay });

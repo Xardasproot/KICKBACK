@@ -118,7 +118,7 @@
       this.tactics.reset();
       this.list.forEach((bot, i) => {
         bot.score = bot.zoneTime = bot.kills = bot.deaths = bot.best = bot.run = 0;
-        const kit = match.fun ? FPS.BotTactics.FUN : FPS.BotTactics.GUNS;
+        const kit = match.fun ? FPS.BotTactics.FUN : FPS.MAPS[net.map].old ? FPS.BotTactics.OLD : FPS.BotTactics.GUNS;
         bot.weapon = match.sim ? kit[Math.floor(i / 2) % kit.length] : match.mode === 'gg' ? FPS.LADDER[0] : (this.ctx.conquest.active ? GUNS_CONQUEST : match.real ? GUNS_REAL : GUNS)[Math.floor(i / (match.teams ? 2 : 1)) % 5];
         this.spawn(bot);
         bot.wait = rand(0, 1.5);

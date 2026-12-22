@@ -34,7 +34,8 @@
     /** Ein Stoß aus dem Flammenwerfer. by: 'me', ein Bot oder die ID eines Mitspielers (nur ansehen). */
     jet(start, dir, gun, by) {
       const { world, net, match, sound, camera } = this.ctx;
-      const { range, angle, blow } = gun.flame;
+      const { range, angle, blow, jumps } = gun.flame;
+      if (jumps) return this.arc(start, dir, gun, by);
       const { space } = world;
       const far = start.distanceTo(camera.position);
       if (blow) {   // Laubbläser: nur Luft
@@ -69,6 +70,45 @@
       const end = start.clone().addScaledVector(dir, reach * rand(0.7, 1));
       end.y = space.ground(end.x, end.y + 0.4, end.z);
       if (start.y - end.y < 9) this.add(end, id);
+    }
+
+    /** Teslagewehr: Blitz auf den nächsten Gegner im Kegel, von dort weiter zu den nächsten. */
+    arc(start, dir, gun, by) {
+      const { net, match, player, tracers, sound, camera, world } = this.ctx;
+      const { range, angle, jumps, leap } = gun.flame;
+      const me = net.peer.id, id = by === 'me' ? me : by.id || by;
+      if (by !== 'me') sound.zapGun(start.distanceTo(camera.position));
+      const chest = (p) => p.clone().setY(p.y + 1.1);
+      let foes;
+      if (typeof by === 'object') foes = this.ctx.bots().enemies(by).map((foe) => ({ at: chest(foe.at), foe }));
+      else {   // bei fremden Schützen nur fürs Bild
+        foes = [...net.remotes].filter(([k, r]) => k !== id && r.target.y > -50 && (!match.teams || match.teamOf(k) !== match.teamOf(id))).map(([k, r]) => ({ at: chest(r.group.position), id: k }));
+        if (by !== 'me' && !(match.dead > 0) && (!match.teams || match.teamOf(me) !== match.teamOf(id))) foes.push({ at: chest(player.position), id: me });
+      }
+      let from = start;
+      for (let n = 0; n <= jumps; n++) {
+        const reach = n ? leap : range;
+        const next = foes.filter((f) => { const to = f.at.clone().sub(from); return to.length() < reach && (n || to.length() < 2 || to.angleTo(dir) < angle) && !world.space.blocked(from, f.at); }).sort((a, b) => a.at.distanceTo(from) - b.at.distanceTo(from))[0];
+        if (!next) { if (!n) this.bolt(start, start.clone().addScaledVector(dir, range * 0.7)); return; }
+        this.bolt(from, next.at);
+        const damage = gun.damage * (1 - n * 0.15);
+        if (by === 'me') match.shoot(next.id, gun, false, dir, damage, 5);
+        else if (next.foe) this.ctx.bots().strike(by, next.foe, damage, false, undefined, gun.id, 5);
+        foes.splice(foes.indexOf(next), 1);
+        from = next.at;
+      }
+    }
+
+    /** Gezackter Blitz. */
+    bolt(a, b) {
+      const n = Math.max(3, Math.ceil(a.distanceTo(b) / 2.2));
+      let last = a;
+      for (let i = 1; i <= n; i++) {
+        const at = a.clone().lerp(b, i / n);
+        if (i < n) at.add(new THREE.Vector3(rand(-0.5, 0.5), rand(-0.5, 0.5), rand(-0.5, 0.5)));
+        this.ctx.tracers.spawn(last, at, 0.05, 0.14, i % 2 ? 0x9ff2ff : 0xffffff);
+        last = at;
+      }
     }
 
     update(dt) {

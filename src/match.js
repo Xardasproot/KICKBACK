@@ -730,10 +730,13 @@
     /** Eigener Kugeltreffer auf einen Mitspieler. damage und zone kommen nur aus der Kriegssimulation. */
     shoot(id, cfg, head, dir, damage, zone) {
       if (zone) this.soldier.tour.hits++;
-      if (zone) return this.send(id, damage, head, undefined, cfg.id, zone);
+      if (zone) return this.send(id, damage, head, this.pelletPush(cfg, dir), cfg.id, zone);
       const push = this.mode === 'bomb' || this.party.id === 'bounce' ? [dir.x * 9, 3, dir.z * 9].map(round) : undefined;
       this.send(id, cfg.damage * (head ? cfg.headMultiplier || 1 : 1), head, push, cfg.id);
     }
+
+    /** Schub einer einzelnen Schrotkugel in der Kriegssimulation (nur Waffen mit push, siehe MAYHEM). */
+    pelletPush(cfg, dir) { return cfg.push && cfg.pellets ? [dir.x * cfg.push.speed, cfg.push.lift, dir.z * cfg.push.speed].map((v) => v * 2 / cfg.pellets) : undefined; }
 
     /** Schrotladung: Schaden aller Kugeln in einer Nachricht, share = Anteil der Garbe, der getroffen hat. */
     pellets(id, cfg, damage, head, share, dir) {
