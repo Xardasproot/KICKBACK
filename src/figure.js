@@ -96,6 +96,13 @@
   };
   const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
 
+  // Kegel mit der Spitze an der Lampe, nach vorn verblassend
+  const BEAM = new THREE.ConeGeometry(1.5, 8, 14, 1, true).rotateX(Math.PI / 2).translate(0, 0, -4);
+  BEAM.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: BEAM.attributes.position.count }, (_, i) => Array(3).fill(BEAM.attributes.position.getZ(i) > -4 ? 0.32 : 0)).flat(), 3));
+  const BEAM_MAT = new THREE.MeshBasicMaterial({ color: 0xfff0c8, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const LENS = new THREE.SphereGeometry(0.05, 8, 6);
+  const LENS_MAT = new THREE.MeshBasicMaterial({ color: 0xfffbe8, fog: false });
+
   class Figure {
     /** color: Farbe (Hex). dummy: Übungsgegner ohne Waffe und Rucksack, mit Zielscheibe auf der Brust. */
     constructor(color, { dummy = false } = {}) {
@@ -220,6 +227,20 @@
       if (!group) return;
       group.removeFromParent();
       group.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+    }
+
+    /** Taktische Lampe: Lichtkegel vor der Waffe (nur ansehen, beleuchtet nichts). */
+    beam(on) {
+      if (!on && !this.cone) return;
+      if (!this.cone) {
+        this.cone = new THREE.Group();
+        const ray = new THREE.Mesh(BEAM, BEAM_MAT), lens = new THREE.Mesh(LENS, LENS_MAT);
+        ray.raycast = lens.raycast = () => {};
+        this.cone.position.set(0.16, -0.14, -0.86);
+        this.cone.add(ray, lens);
+        this.aim.add(this.cone);
+      }
+      this.cone.visible = on;
     }
 
     setGun(id) {

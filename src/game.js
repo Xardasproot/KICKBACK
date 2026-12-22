@@ -811,7 +811,7 @@
   bots.ctx.ballistics = ballistics;
   Object.assign(ballistics.ctx, { explosions, projectiles: () => projectiles });
   const equipment = match.equipment = new FPS.Equipment({ scene, world, net, match, player, bots: () => bots, projectiles, tactics, sound, hud, camera, eye: eyePosition });
-  const night = match.night = new FPS.Night({ scene, match, sound, canvas: renderer.domElement });
+  const night = match.night = new FPS.Night({ scene, match, sound, player, camera, canvas: renderer.domElement });
   const missions = match.missions = bots.ctx.missions = new FPS.Missions({ scene, world, net, match, player, bots: () => bots, sound });
   let ownGun = null;   // NIGHT OF THE DEAD: die eigene Waffe, solange man eine geschenkte trägt
   const stand = match.stand = bots.ctx.stand = new FPS.LastStand({
@@ -843,7 +843,17 @@
   match.hazards = new FPS.Hazards({ world, net, match, player, bots: () => bots, explosions, fire, mayhem, sound, camera });
   match.toys = new FPS.FrontlineFun({ scene, world, net, match, player, bots: () => bots, artillery, mayhem, explosions, smoke, debris, fire, sound, rig, camera, tactics });
   const soldier = match.soldier = weapons.soldier = new FPS.Soldier({
-    net, match, player, weapons, rig, sound, hud, camera, world, tactics, ballistics, fire, main: () => primary, side: secondary
+    net, match, player, weapons, rig, sound, hud, camera, world, tactics, ballistics, fire, main: () => primary, side: secondary,
+    range: () => {
+      rig.aimQuaternion(player, aim);
+      const at = eyePosition(), dir = new THREE.Vector3(0, 0, -1).applyQuaternion(aim);
+      for (let d = 0; d < 600; d += 30) {
+        const hit = ballistics.cast({ at, by: null, skip: null }, dir, 30);
+        if (hit) return d + hit.distance;
+        at.addScaledVector(dir, 30);
+      }
+      return 600;
+    }
   });
 
   const menu = new FPS.Menu({

@@ -35,7 +35,7 @@
     const magazine = new THREE.Group();
     let y = -0.05, a = -0.08, at = z;
     for (let i = 0; i < n; i++) {
-      box(magazine, color, w, h * 1.12, d, 0, y - h / 2, at, a);
+      box(magazine, color, w, h * 1.12, d, 0, y - h / 2, at + h * Math.sin(a) / 2, -a);
       y -= h * Math.cos(a);
       at += h * Math.sin(a);
       a -= bend;

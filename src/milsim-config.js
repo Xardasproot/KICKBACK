@@ -23,7 +23,7 @@
     // Modus SABOTAGE (sabotage.js): Sekunden zum Legen, Entschärfen und bis zur Explosion
     sabotage: { plant: 4, defuse: 6, fuse: 40, reach: 2.8, points: 2 },
     // Messer: behind = Schaden von hinten, charge = Bajonett aus dem Lauf
-    knife: { range: 1.9, damage: 70, behind: 200, charge: 160, reach: 2.6, cooldown: 0.85, stamina: 0.09 },
+    knife: { range: 1.9, damage: 70, blade: 120, behind: 200, charge: 160, reach: 2.6, cooldown: 0.85, stamina: 0.09 },
     // Heißer Lauf: heat je Schuss, cool je Sekunde; ab limit klemmt die Waffe mit chance × Überschuss je Schuss
     barrel: { heat: 0.0075, cool: 0.032, limit: 0.6, chance: 0.045, clear: 1.3 },
     // Modus LAST STAND (laststand.js): Zeiten in Sekunden, Strecken in Metern; fall = so lange hält die leere Stellung, back = Kameraden kehren zurück

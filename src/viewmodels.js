@@ -77,6 +77,20 @@
     mesh.material = flat(material.color.getHex(), brass || s < 0.17 ? { metalness: 0.62, roughness: 0.36 } : { metalness: 0.05, roughness: 0.55 });
   }
 
+  /** Glanz auf alle Teile, dazu gedeckte Farben im Modus REALISTIC. Tauscht das Material pro Teil, denn flat() teilt es im ganzen Spiel. */
+  function tone(group) {
+    group.traverse((o) => {
+      if (!o.isMesh) return;
+      if (o.userData.vivid) { o.material = o.userData.vivid; delete o.userData.vivid; }
+      polish(o);
+      if (!FPS.sim || !o.material.isMeshStandardMaterial || o.material.transparent || o.material.emissive.getHex()) return;
+      const { h, s, l } = o.material.color.getHSL({});
+      if (s < 0.3) return;
+      const { roughness, metalness } = o.userData.vivid = o.material;
+      o.material = flat(new THREE.Color().setHSL(h, s * 0.5, l * 0.75).getHex(), { roughness, metalness });
+    });
+  }
+
   /** Lichtstudio, das sich im Metall spiegelt: heller Himmel, dunkler Boden, zwei Leuchtstreifen. */
   function studio(renderer) {
     const room = new THREE.Scene();
@@ -150,8 +164,8 @@
     box(group, METAL, 0.05, 0.04, 0.05, 0, -0.05, -0.115);             // Magazinschacht
 
     const magazine = new THREE.Group();
-    box(magazine, METAL, 0.044, 0.1, 0.075, 0, -0.085, -0.115, -0.12);
-    box(magazine, BLACK, 0.046, 0.085, 0.075, 0, -0.165, -0.135, -0.34);
+    box(magazine, METAL, 0.044, 0.1, 0.075, 0, -0.085, -0.115, 0.12);
+    box(magazine, BLACK, 0.046, 0.085, 0.075, 0, -0.165, -0.135, 0.34);
     group.add(magazine);
 
     const charge = box(group, 0xff7a3d, 0.09, 0.016, 0.028, 0, 0.038, 0.085);
@@ -241,5 +255,5 @@
   }
 
   FPS.viewmodels = { ar15: buildAR15, sniper: buildSniper };
-  FPS.viewmodelKit = { box, tube, anchor, arm, polish, studio };
+  FPS.viewmodelKit = { box, tube, anchor, arm, tone, studio };
 })();

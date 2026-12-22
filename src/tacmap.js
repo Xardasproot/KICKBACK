@@ -5,6 +5,10 @@
   const TEAM = ['#ff4757', '#3b8dff'];
   const FOE = '#ff3b2f';
   const FRIEND = '#5dff9b';
+  const DEEP = 1024;         // Pixel des Stollenplans (feiner: Gänge sind nur 5 m breit)
+  const LEVELS = { '-12': 'SAP', 0: 'TUNNELS', 12: 'GALLERY', 24: 'UPPER GALLERY', 36: 'STAIRWELL' };
+  /** Ebene eines Stollens: alle 12 m eine, die Treppe zählt bis zur nächsten zur unteren. */
+  const levelOf = (y) => Math.floor(y / 12) * 12;
 
   class TacMap {
     /** ctx: { world, net, match, player, vehicles, tactics, conquest, camera } */
@@ -43,13 +47,38 @@
         pen.fillStyle = '#26303f';
         pen.fillRect(0, 0, SIZE, SIZE);
       }
-      const boxes = world.colliders.filter((b) => !b.wire && b.max.x - b.min.x < half * 1.9 && b.max.z - b.min.z < half * 1.9).sort((a, b) => a.max.y - b.max.y);
+      const buried = (b) => terrain && b.max.y < terrain.height((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2) - 0.3;   // Stollenwände
+      const boxes = world.colliders.filter((b) => !b.wire && !buried(b) && b.max.x - b.min.x < half * 1.9 && b.max.z - b.min.z < half * 1.9).sort((a, b) => a.max.y - b.max.y);
       const top = Math.max(1, ...boxes.map((b) => b.max.y));
       for (const { min, max } of boxes) {
         const l = terrain ? 20 : 26 + 34 * Math.max(0, max.y) / top;
         pen.fillStyle = `hsl(${terrain ? 30 : 215}, ${terrain ? 12 : 22}%, ${l}%)`;
         pen.fillRect((min.x + half) * scale, (min.z + half) * scale, Math.max(1, (max.x - min.x) * scale), Math.max(1, (max.z - min.z) * scale));
       }
+    }
+
+    /** Stollenplan: die eigene Ebene hell, die anderen als Schatten. Einmal pro Ebene gemalt. */
+    plan(level) {
+      this.plans ||= new Map();
+      if (this.plans.has(level)) return this.plans.get(level);
+      const sheet = document.createElement('canvas');
+      sheet.width = sheet.height = DEEP;
+      const pen = sheet.getContext('2d'), { half } = this, scale = DEEP / (half * 2);
+      pen.drawImage(this.back, 0, 0, DEEP, DEEP);
+      pen.fillStyle = 'rgba(12,16,22,.8)';
+      pen.fillRect(0, 0, DEEP, DEEP);
+      const { caves } = this.ctx.world;
+      for (const own of [false, true]) {
+        for (const grow of own ? [1, 0] : [0]) {   // eigene Ebene mit dunklem Rand
+          pen.fillStyle = grow ? '#0b0e13' : own ? '#d9c9a0' : 'rgba(150,165,185,.28)';
+          for (const c of caves) if ((levelOf(c.y) === level) === own) pen.fillRect((c.x0 + half) * scale - grow, (c.z0 + half) * scale - grow, (c.x1 - c.x0) * scale + grow * 2, (c.z1 - c.z0) * scale + grow * 2);
+        }
+      }
+      // Treppen: Felder zwischen zwei Ebenen
+      pen.fillStyle = '#8f7a4a';
+      for (const c of caves) if (Math.abs(c.y - level) < 12 && c.y !== Math.round(c.y / 12) * 12 && levelOf(c.y) === level) pen.fillRect((c.x0 + half) * scale, (c.z0 + half) * scale, (c.x1 - c.x0) * scale, (c.z1 - c.z0) * scale);
+      this.plans.set(level, sheet);
+      return sheet;
     }
 
     update(dt, input, playing) {
@@ -59,7 +88,7 @@
       this.timer -= dt;
       if (!show || this.timer > 0) return;
       this.timer = 1 / 20;
-      if (this.half === undefined) this.paint();
+      if (this.half === undefined) { this.plans = null; this.paint(); }
       this.canvas.classList.toggle('full', this.big);
       this.draw();
     }
@@ -79,8 +108,10 @@
       pen.fillStyle = '#161d28';
       pen.fillRect(0, 0, size, size);
       pen.setTransform(cos, sin, -sin, cos, size / 2, size / 2);
-      pen.scale(scale * half * 2 / SIZE, scale * half * 2 / SIZE);
-      pen.drawImage(this.back, -(cx + half) * SIZE / (half * 2), -(cz + half) * SIZE / (half * 2));
+      const shaft = this.ctx.world.caves.length && match.mode && this.ctx.world.space.cave(at.x, at.z, at.y + 0.5);
+      const sheet = shaft ? this.plan(levelOf(shaft.y)) : this.back, px0 = sheet.width;
+      pen.scale(scale * half * 2 / px0, scale * half * 2 / px0);
+      pen.drawImage(sheet, -(cx + half) * px0 / (half * 2), -(cz + half) * px0 / (half * 2));
       pen.setTransform(1, 0, 0, 1, 0, 0);
       const edge = (x, z) => {   // Ziele außerhalb der Minikarte bleiben am Rand sichtbar
         let [px, py] = place(x, z);
@@ -113,6 +144,11 @@
         const at = match.holds ? match.stand.home : match.zone.position;
         const [px, py] = edge(at.x, at.z);
         pen.strokeStyle = '#ffd32a'; pen.lineWidth = 2.5; pen.strokeRect(px - 6, py - 6, 12, 12);
+      }
+      if (match.hot) {   // Brennpunkt: gekreuzte Klingen am Rand oder im Kreis
+        const { hot } = match, [px, py] = edge(hot.x, hot.z), r = 6 * k;
+        pen.strokeStyle = '#ff7a3d'; pen.lineWidth = 2.5; pen.beginPath(); pen.moveTo(px - r, py - r); pen.lineTo(px + r, py + r); pen.moveTo(px + r, py - r); pen.lineTo(px - r, py + r); pen.stroke();
+        pen.beginPath(); pen.arc(px, py, r * 1.7, 0, 7); pen.lineWidth = 1.5; pen.stroke();
       }
       for (const s of match.charge.sites) {   // SABOTAGE: Munitionslager
         const [px, py] = edge(s.at.x, s.at.z);
@@ -154,6 +190,11 @@
         else if (this.visible(id)) dot(p.x, p.z, 4 * k, FOE);
       }
       arrow(at.x, at.z, yaw, 8 * k, '#fff');
+      if (shaft) {
+        pen.fillStyle = '#000a'; pen.fillRect(6, size - 24, 118, 18);
+        pen.fillStyle = '#e7d8ae'; pen.font = 'bold 12px Bahnschrift, sans-serif'; pen.textAlign = 'left'; pen.textBaseline = 'middle';
+        pen.fillText(LEVELS[levelOf(shaft.y)] || 'UNDERGROUND', 11, size - 14);
+      }
       if (!big) {   // Norden
         const n = size / 2 - 8;
         pen.fillStyle = '#ffd32a'; pen.font = 'bold 13px Bahnschrift, sans-serif'; pen.textAlign = 'center'; pen.textBaseline = 'middle';

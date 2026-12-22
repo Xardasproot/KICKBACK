@@ -416,6 +416,7 @@
       this.hud.root.classList.toggle('real', this.real);
       this.rules = this.net.rules;
       this.net.score = 0;
+      this.wasHot = null;
       this.held = this.since = this.ending = this.streak = this.multi = this.xray = 0;
       this.stats = { kills: 0, deaths: 0, kicks: 0, far: 0, best: 0 };
       this.allStats.clear();
@@ -490,6 +491,13 @@
 
     /** Stellung halten gegen Wellen (laststand.js)? */
     get holds() { return !!this.mode && !!MODES[this.mode].hold; }
+
+    /** Riesige Maps: Brennpunkt { title, x, y, z }, um den sich die Bots sammeln. Wandert alle 100 s weiter, bei allen gleich (Uhr des Matches). */
+    get hot() {
+      const { hot } = FPS.MAPS[this.net.map] || {};
+      if (!hot || !this.sim || !this.teams || this.holds || this.mode === 'sab' || this.mode === 'drill') return null;
+      return hot[Math.floor(this.since / 100) % hot.length];
+    }
 
     /** Modus mit Runden ohne Wiedereinstieg (onelife.js)? */
     get byRounds() { return !!this.mode && !!MODES[this.mode].rounds; }
@@ -969,6 +977,8 @@
         return;
       }
       this.since += dt;
+      const { hot } = this;
+      if (hot !== this.wasHot && this.since > 3) { this.wasHot = hot; if (hot) this.announce(`HEAVY FIGHTING: ${hot.title}`); }
       this.safe -= dt;
       if (this.dead > 0) {
         if (!this.medic.helper) this.dead -= dt;   // solange jemand hilft, wartet der Respawn

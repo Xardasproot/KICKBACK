@@ -175,9 +175,10 @@
     state(bot) {
       const p = bot.player;
       const pose = p.prone ? 4 : p.sliding ? 2 : p.crouchBlend > 0.5 ? 1 : !p.onGround && !bot.turret ? 3 : 0;
+      p.torch = bot.color % 3 === 0 && this.ctx.match.sim && !this.ctx.match.undead.is(bot.id) && !!this.ctx.world.space.cave(p.position.x, p.position.z, p.position.y + 0.5);   // im Stollen leuchtet jeder dritte
       this.ctx.net.receive(bot.id, {
         name: bot.name, p: [p.position.x, bot.dead > 0 ? -60 : p.position.y, p.position.z, p.yaw],
-        s: Math.max(0, bot.score), w: bot.weapon, c: pose, f: bot.reload > 0 ? 1 : undefined, u: round(p.pitch), h: bot.hat, o: bot.color
+        s: Math.max(0, bot.score), w: bot.weapon, c: pose + (p.torch ? 8 : 0), f: bot.reload > 0 ? 1 : undefined, u: round(p.pitch), h: bot.hat, o: bot.color
       });
     }
 
@@ -625,6 +626,11 @@
       }
       const toy = match.toys.goal(bot);
       if (toy) return toy;
+      const { hot } = match;
+      if (hot && Math.random() < 0.6) {   // Riesenmap: dorthin, wo gerade gekämpft wird
+        const s = pick(world.posts.filter((q) => Math.hypot(q[0] - hot.x, q[1] - hot.z) + Math.abs(q[2] - hot.y) * 2 < 42));
+        return { at: nav.near(s[0], s[2], s[1]), face: rand(-3, 3), wait: rand(4, 9) };
+      }
       if (world.posts.length) {   // Karte mit Stellungen: halten, vorrücken, MG oder Geschütz besetzen
         const team = match.teams ? match.teamOf(bot.id) : Math.floor(rand(0, 2));
         const south = team === 0 ? 1 : -1;

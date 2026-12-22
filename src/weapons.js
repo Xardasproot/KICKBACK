@@ -62,21 +62,7 @@
       FPS.attachments.dress(this.model, this.base.id, ids);
       this.ammo = this.cfg.magSize;
       if (this.cfg.mags) FPS.magazines.stock(this);
-      this.tone();
-    }
-
-    /** Glanz auf alle Teile, dazu gedeckte Farben im Modus REALISTIC. Tauscht das Material pro Teil, denn flat() teilt es im ganzen Spiel. */
-    tone() {
-      this.model.group.traverse((o) => {
-        if (!o.isMesh) return;
-        if (o.userData.vivid) { o.material = o.userData.vivid; delete o.userData.vivid; }
-        FPS.viewmodelKit.polish(o);
-        if (!FPS.sim || !o.material.isMeshStandardMaterial || o.material.transparent || o.material.emissive.getHex()) return;
-        const { h, s, l } = o.material.color.getHSL({});
-        if (s < 0.3) return;
-        const { roughness, metalness } = o.userData.vivid = o.material;
-        o.material = FPS.util.flat(new THREE.Color().setHSL(h, s * 0.5, l * 0.75).getHex(), { roughness, metalness });
-      });
+      FPS.viewmodelKit.tone(this.model.group);
     }
 
     /** Nachladezeit; mit leerer Waffe dauert es im Modus REALISTIC länger. */

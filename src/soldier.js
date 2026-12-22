@@ -188,6 +188,14 @@
       // Nach dem Rennen braucht die Waffe einen Moment, bis sie oben ist
       this.ready = this.sprinting || player.mantle || this.treating || (player.prone && player.proneBlend < 0.8) ? Math.max(0, this.ready - dt * 6) : Math.min(1, this.ready + dt / (0.24 * this.cfg.handling));
 
+      // Entfernungsmesser: misst beim Zielen und stellt das Visier darauf ein
+      this.gauge = (this.gauge || 0) - dt;
+      if (!this.cfg.finder || weapons.ads < 0.8) this.ranged = 0;
+      else if (this.gauge <= 0) {
+        this.gauge = 0.2;
+        this.ranged = Math.min(600, Math.round(this.ctx.range()));
+      }
+
       rig.breathAmount = this.sway * FPS.util.smooth(weapons.ads);
       rig.breathRate = this.holding ? 0.6 : 1 + (1 - this.stamina) * 1.6;
     }
@@ -286,7 +294,8 @@
       weapons.kickBack.kick(-0.35, -2);   // Waffe stößt nach vorn
       sound.kick();
       net.event({ e: 'kick' });
-      let best = null, least = charge ? k.reach : k.range;
+      const blade = this.cfg.bayonet;   // aufgepflanzt: länger und auch ohne Anlauf tödlicher
+      let best = null, least = (charge ? k.reach : k.range) + (blade ? 0.7 : 0);
       for (const [id, remote] of net.remotes) {
         const to = remote.group.position.clone().sub(player.position);
         if (Math.abs(to.y) > 1.4 || (match.teams && match.teamOf(id) === match.teamOf(net.peer.id))) continue;
@@ -298,7 +307,7 @@
       }
       if (best) {
         const behind = behindOf(best.remote.group.rotation.y, player.yaw);
-        match.send(best.id, behind ? k.behind : charge ? k.charge : k.damage, false, undefined, charge ? 'bayonet' : 'knife');
+        match.send(best.id, behind ? k.behind : charge ? k.charge : blade ? k.blade : k.damage, false, undefined, charge || blade ? 'bayonet' : 'knife');
         sound.kickHit();
         rig.addShake(0.35);
       }
@@ -347,7 +356,7 @@
       let dir = null;
       for (let i = 0; i < (cfg.pellets || 1); i++) {
         dir = aimed();
-        ballistics.fire({ gun: cfg, origin, dir, by: 'me', start, tracer: cfg.quiet ? false : null });
+        ballistics.fire({ gun: cfg, origin, dir, by: 'me', start, tracer: cfg.quiet ? false : null, zero: this.ranged || cfg.zero });
       }
       net.event({ e: 'shot', a: [...start.toArray(), ...start.clone().addScaledVector(dir, 100).toArray()].map((v) => Math.round(v * 100) / 100), w: cfg.id, n: cfg.quiet ? 1 : undefined });
       rig.addShot(cfg.recoil, 1, 0, this.recoil(w));
@@ -555,7 +564,7 @@
         const known = this.magTime > 0 && !(w.reloading > 0);
         set(this.gunName, `${w.cfg.name} · ${MODE_NAMES[w.cfg.modes[w.mode]]}`);
         const left = w.cfg.shells ? `${w.mags[0]} SHELLS LEFT` : `${w.mags.length} ${w.mags.length === 1 ? 'MAG' : 'MAGS'} LEFT`;
-        set(this.gunState, w.jam > 0 ? 'STOPPAGE' : w.reloading > 0 ? 'RELOADING' : known ? `${amount(w.ammo / w.cfg.magSize)} · ${left}` : w.temp > CFG.barrel.limit ? 'BARREL HOT' : '');
+        set(this.gunState, this.ranged ? `RANGE ${this.ranged >= 600 ? '---' : `${this.ranged} M`}` : w.jam > 0 ? 'STOPPAGE' : w.reloading > 0 ? 'RELOADING' : known ? `${amount(w.ammo / w.cfg.magSize)} · ${left}` : w.temp > CFG.barrel.limit ? 'BARREL HOT' : '');
       }
 
       const wounds = [body.bleed > 0 ? `BLEEDING${body.bandages ? ` · HOLD ${FPS.keys.name('KeyH')}` : ' · NO BANDAGE'}` : '', body.armHurt ? 'ARM' : '', body.legHurt ? 'LEG' : ''].filter(Boolean).join(' · ');

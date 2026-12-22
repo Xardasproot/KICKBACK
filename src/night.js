@@ -9,7 +9,7 @@
   console.assert(glow(0) === 0 && glow(START + 5) === 1 && glow(CYCLE + START + 5) === 1 && glow(START + BURN + 1) === 0, 'night: glow');
 
   class Night {
-    /** ctx: { scene, match, sound, canvas } */
+    /** ctx: { scene, match, sound, canvas, player, camera } */
     constructor(ctx) {
       this.ctx = ctx;
       this.dim = 0;
@@ -17,7 +17,8 @@
       this.box = document.getElementById('nvg');
       this.flare = new THREE.Mesh(new THREE.IcosahedronGeometry(0.7, 0), new THREE.MeshBasicMaterial({ color: 0xfff3c4, fog: false }));
       this.flare.visible = false;
-      ctx.scene.add(this.flare);
+      this.torch = new THREE.SpotLight(0xfff0d0, 0, 60, 0.36, 0.6, 1.3);
+      ctx.scene.add(this.flare, this.torch);
     }
 
     load(map) {
@@ -51,13 +52,32 @@
     }
 
     control(input) {
-      if (!this.active || !input.pressed.has('KeyL')) return;
-      this.wear(!this.goggles);
+      if (!input.pressed.has('KeyL')) return;
+      const { player, match } = this.ctx;
+      const lamp = !!match.soldier.cfg.torch;
+      if (!this.active && !lamp) return;
+      // Reihum: Lampe (falls montiert), Nachtsichtgerät (nur nachts), aus
+      const next = player.torch ? (this.active ? 'wear' : '') : this.goggles ? '' : lamp ? 'torch' : 'wear';
+      player.torch = next === 'torch';
+      this.wear(next === 'wear');
       this.ctx.sound.selector();
+    }
+
+    /** Lampe an der eigenen Waffe: leuchtet, wohin man zielt. */
+    shine() {
+      const { player, match, camera } = this.ctx;
+      if (player.torch && (!match.sim || match.dead > 0 || !match.soldier.cfg.torch)) player.torch = false;
+      this.torch.visible = !!match.sim;   // fest in der Szene: ein Licht mehr oder weniger lässt alle Shader neu bauen
+      this.torch.intensity = player.torch ? 160 : 0;
+      if (!player.torch) return;
+      this.torch.position.copy(camera.position);
+      this.torch.target.position.set(0, -0.02, -1).applyQuaternion(camera.quaternion).add(camera.position);
+      this.torch.target.updateMatrixWorld();
     }
 
     update(dt, playing) {
       const { match, sound } = this.ctx;
+      this.shine();
       this.mist();
       const { level } = this;
       if (!level) { this.dim = 0; this.flare.visible = false; if (this.goggles) this.wear(false); return; }

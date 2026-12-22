@@ -385,7 +385,7 @@ h1 span { color: #ff7a3d; }
 .parts-head small { margin-left: 10px; opacity: .75; }
 #parts .parts-clear { margin-left: auto; color: #cfd8e6; background: none; }
 #parts .parts-clear:disabled { opacity: .35; cursor: default; }
-.parts-slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.parts-slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 12px; }
 .parts-slots > div { display: flex; flex-direction: column; gap: 6px; }
 .parts-slots h3 { font-size: 14px; letter-spacing: 3px; color: #ffd32a; }
 .parts-slots button { padding: 5px 12px; text-align: left; }
@@ -578,8 +578,6 @@ h1 span { color: #ff7a3d; }
 #hud.sim:not(.board):not(.fun) #match-board { display: none; }
 #hud.sim #match { top: 44px; opacity: .85; }
 #hud.sim #match-feed { color: #d9d2c0; }
-.card.sim svg { fill: #b9bfa8; }
-.card.sim.crazy svg { fill: #ffb52e; }
 .card.sim.crazy.selected { border-color: #ffb52e; }
 #hud.disco::before { content: ''; position: absolute; inset: 0; background: linear-gradient(120deg, #ff2ad4, #2ad4ff, #d4ff2a); opacity: .28; animation: disco 1.92s linear infinite; }
 #hud.frozen::before { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 16vmin 5vmin rgba(200, 240, 255, .8); }
@@ -587,12 +585,17 @@ h1 span { color: #ff7a3d; }
 @media (prefers-reduced-motion: reduce) { #hud.disco::before, #arty-sight, #arty-sight u { animation: none; } }
 .card.sim small { font-size: 11px; letter-spacing: 2px; opacity: .7; }
 .card.sim.selected { border-color: #b9bfa8; background: rgba(48, 54, 40, .94); }
-.card.sim.selected svg { fill: #e8ecd8; }
 /* fast dreißig Waffen: kleine Karten, die Beschreibung zeigt nur die gewählte (sonst als Tooltip) */
 .cards.war { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
 .cards.war.hidden { display: none; }
-.cards.war .card { padding: 10px; }
-.cards.war .card svg { height: 44px; }
+.cards.war .card { display: flex; flex-direction: column; align-items: center; padding: 10px; }
+.cards.war .card.hidden, #menu .cards.war .card.off { display: none; }
+.gun-picture { display: block; width: 100%; height: 76px; object-fit: contain; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .55)); }
+.card.sim .gun-picture { background: radial-gradient(closest-side, rgba(220, 226, 200, .3), transparent); transition: transform .15s; }
+.card.sim:hover .gun-picture, .card.sim.selected .gun-picture { transform: scale(1.06); }
+.card.sim.crazy .gun-picture { background: radial-gradient(closest-side, rgba(255, 181, 46, .3), transparent); }
+#parts > .gun-picture { height: 130px; margin-bottom: 8px; background: radial-gradient(closest-side, rgba(220, 226, 200, .22), transparent); }
+#parts > .gun-picture[hidden] { display: none; }
 .cards.war .card h2 { font-size: 19px; letter-spacing: 1px; }
 .cards.war .card p { min-height: 0; margin-top: 4px; font-size: 13px; }
 .cards.war .card ul { gap: 4px; margin-top: 6px; }

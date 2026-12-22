@@ -237,6 +237,7 @@
         for (const [slot, id] of picks) choose(weapon, slot, id);
         this.onFit(weapon);
         this.showParts(weapon);
+        this.drawGuns(weapon);
       };
 
       const head = make('div', 'parts-head');
@@ -248,6 +249,8 @@
       const clear = button('parts-clear', false, fit(...Object.keys(SLOTS).map((slot) => [slot, null])), 'REMOVE ALL');
       clear.disabled = !active.length;
       head.append(clear);
+      const picture = make('canvas', 'gun-picture');   // große Ansicht mit allen Aufsätzen
+      if (this.sim) this.pictures.order(weapon, picture); else picture.hidden = true;
 
       const slots = make('div', 'parts-slots');
       for (const [slot, label] of Object.entries(SLOTS)) {
@@ -258,6 +261,7 @@
         for (const id of ids) {
           const list = changes(base, apply(base, [id]));
           if (PARTS[id].plus) list.unshift([PARTS[id].plus, true]);
+          if (PARTS[id].minus) list.push([PARTS[id].minus, false]);
           const card = button('', active.includes(id), fit([slot, id]), PARTS[id].name, ...list.map(([text, good]) => make('small', good ? 'good' : 'bad', text)));
           card.title = PARTS[id].info;
           column.append(card);
@@ -282,25 +286,21 @@
           make('i', '', same ? '' : `${change > 0 ? '+' : '−'}${Math.round(Math.abs(change) * 100)}%`));
         table.append(row);
       });
-      this.parts.replaceChildren(head, slots, table);
+      this.parts.replaceChildren(head, picture, slots, table);
       this.drawGear();
     }
 
     /** Ausrüstung in Reitern: Waffen, Aufsätze, Tasten; in der Kriegssimulation dazu Waffen nach Art, Zweitwaffe, Rolle. */
     buildGear() {
-      const svg = (tag, attributes) => {
-        const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
-        for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
-        return node;
-      };
-      /** Waffenkarte: Umriss aus den Teilen der Figurenwaffe, dazu Kaliber und Magazine. */
+      this.pictures = new FPS.GunPictures();
+      /** Waffenkarte: Bild der Waffe (malt drawGuns), dazu Kaliber und Magazine. */
       const gunCard = (id, className) => {
         const gun = FPS.milsim.GUNS[id];
         const card = make('button', `card sim ${className}`);
         card.type = 'button';
         card.dataset.weapon = id;
-        const picture = svg('svg', { viewBox: '-0.85 -0.27 1.4 0.49', 'aria-hidden': 'true' });
-        for (const [, h, l, , y, z] of FPS.FIGURE_GUNS[id]) picture.append(svg('rect', { x: z - l / 2, y: -y - h / 2, width: l, height: h }));
+        const picture = make('canvas', 'gun-picture');
+        picture.setAttribute('aria-hidden', 'true');
         const list = make('ul');
         const mags = gun.shells ? `${gun.magSize} + ${gun.mags}` : `${gun.mags} × ${gun.magSize}`;
         if (gun.caliber) list.append(make('li', '', gun.caliber));
@@ -408,7 +408,7 @@
       ] : this.sim ? [
         wasd, [key('ShiftLeft'), 'Sprint · while aiming: hold breath'], [key('KeyC'), 'Crouch'], [key('KeyZ'), 'Prone'], climb, [`${key('KeyQ')} / ${key('KeyE')}`, 'Lean left / right'],
         [key('KeyR'), 'Reload · hold: check the magazine'], [key('KeyB'), 'Fire mode'], [key('KeyH'), 'Hold: bandage a wound'], [key('KeyT'), 'Report contact'],
-        [key('KeyG'), 'Grenade'], [key('KeyX'), 'Smoke'], ['6', 'Claymore'], ['7', 'Drone'], [key('KeyL'), 'Night vision (at night)'], [key('KeyO'), 'Squad orders'], ...both
+        [key('KeyG'), 'Grenade'], [key('KeyX'), 'Smoke'], ['6', 'Claymore'], ['7', 'Drone'], [key('KeyL'), 'Night vision (at night) · tactical light, if fitted'], [key('KeyO'), 'Squad orders'], ...both
       ] : [
         wasd, [key('ShiftLeft'), 'Sprint'], [key('KeyC'), 'Crouch'], [key('KeyZ'), 'Prone'], climb, [key('KeyQ'), 'Spot an enemy'], [key('KeyR'), 'Reload'], [key('KeyG'), 'Grenade'], [key('KeyX'), 'Smoke'], ...both
       ];
@@ -418,6 +418,17 @@
         return row;
       }));
       document.getElementById('help').textContent = keys.map(([name, text]) => `${name} ${text.split(/ [·(]/)[0]}`).join(' · ');   // Zeile unten im Spiel
+    }
+
+    /** Waffenbilder malen: die sichtbaren Karten, jede nur einmal (redraw: diese Waffe neu, ihre Aufsätze haben sich geändert). */
+    drawGuns(redraw) {
+      if (!this.sim) return;
+      for (const card of [...this.simCards.children, ...this.sideCards.children]) {
+        const id = card.dataset.weapon;
+        if (card.classList.contains('hidden') || (card.drawn && id !== redraw)) continue;
+        card.drawn = true;
+        this.pictures.order(id, card.firstChild);
+      }
     }
 
     showGroup(group) {
@@ -436,6 +447,7 @@
       const shown = this.selected && this.cards.some((c) => c.dataset.weapon === this.selected && c.classList.contains('sim') === on);
       if (this.selected && !shown) this.deselect();
       this.showParts(this.selected || (on ? this.side : 'deagle'));
+      this.drawGuns();
     }
 
     pickRole(id) {

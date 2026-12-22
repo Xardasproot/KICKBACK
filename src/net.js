@@ -151,7 +151,7 @@
       const pl = this.player;
       const pose = pl.prone ? 4 : pl.sliding ? 2 : pl.crouchBlend > 0.5 ? 1 : !pl.onGround ? 3 : 0;   // Haltung der Figur
       const host = this.session.mode === 'host';
-      this.broadcast({ id: this.peer.id, name: this.session.name, p: [p.x, p.y, p.z, this.player.yaw], s: this.score, w: this.weapon, c: pose, l: pl.lean ? Math.round(pl.lean * 100) / 100 : undefined, f: this.loading ? 1 : undefined, u: Math.round(pl.pitch * 100) / 100, h: this.hat, o: this.color, m: host ? this.map : undefined, g: host ? this.gameMode : undefined, r: host ? this.rules : undefined });
+      this.broadcast({ id: this.peer.id, name: this.session.name, p: [p.x, p.y, p.z, this.player.yaw], s: this.score, w: this.weapon, c: pose + (pl.torch ? 8 : 0), l: pl.lean ? Math.round(pl.lean * 100) / 100 : undefined, f: this.loading ? 1 : undefined, u: Math.round(pl.pitch * 100) / 100, h: this.hat, o: this.color, m: host ? this.map : undefined, g: host ? this.gameMode : undefined, r: host ? this.rules : undefined });
     }
 
     attach(conn) {
@@ -199,7 +199,8 @@
         this.place(id, String(msg.name || 'Player').slice(0, 16), msg.p, Number.isInteger(msg.s) && msg.s >= 0 && msg.s < 1000 ? msg.s : 0);
         const remote = this.remotes.get(id);
         dress(remote, id, msg);
-        remote.pose = msg.c;
+        remote.pose = msg.c & 7;
+        remote.figure.beam((msg.c & 8) > 0);   // Lampe an der Waffe
         remote.lean = Number.isFinite(msg.l) ? FPS.util.clamp(msg.l, -1, 1) : 0;
         remote.pitch = Number.isFinite(msg.u) ? msg.u : 0;
         remote.loading = msg.f === 1;
