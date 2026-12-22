@@ -34,10 +34,13 @@
     /** Ein Stoß aus dem Flammenwerfer. by: 'me', ein Bot oder die ID eines Mitspielers (nur ansehen). */
     jet(start, dir, gun, by) {
       const { world, net, match, sound, camera } = this.ctx;
-      const { range, angle } = gun.flame;
+      const { range, angle, blow } = gun.flame;
       const { space } = world;
       const far = start.distanceTo(camera.position);
-      if (far < 90) for (let i = 0; i < 2; i++) this.puff(start.clone().addScaledVector(dir, rand(0, 1.4)), dir.clone().multiplyScalar(rand(26, 38)).add(new THREE.Vector3(rand(-2.4, 2.4), rand(-1.6, 2.4), rand(-2.4, 2.4))), rand(0.25, 0.7), rand(0.35, 0.65));
+      if (blow) {   // Laubbläser: nur Luft
+        if (far < 90) for (let i = 0; i < 3; i++) this.ctx.smoke.spawn(start.clone().addScaledVector(dir, rand(0, 1)), dir.clone().multiplyScalar(rand(22, 34)).add(new THREE.Vector3(rand(-3, 3), rand(-3, 3), rand(-3, 3))), { size: rand(0.1, 0.24), life: rand(0.2, 0.5), color: 0xe8edf2, opacity: 0.4 });
+        if (by === 'me') this.ctx.player.velocity.addScaledVector(dir, -2.6);
+      } else if (far < 90) for (let i = 0; i < 2; i++) this.puff(start.clone().addScaledVector(dir, rand(0, 1.4)), dir.clone().multiplyScalar(rand(26, 38)).add(new THREE.Vector3(rand(-2.4, 2.4), rand(-1.6, 2.4), rand(-2.4, 2.4))), rand(0.25, 0.7), rand(0.35, 0.65));
       if (by !== 'me') sound.flame(far);
       let reach = range;
       while (reach > 2 && space.blocked(start, start.clone().addScaledVector(dir, reach))) reach -= 1.5;
@@ -50,14 +53,16 @@
       if (by === 'me') {
         for (const [id, remote] of net.remotes) {
           const f = inside(remote.group.position.clone().setY(remote.group.position.y + 1));
-          if (f) match.shoot(id, gun, false, dir, gun.damage * f, 5);
+          if (f && blow) match.send(id, gun.damage, false, [dir.x * blow * f, Math.max(3, dir.y * blow * f + 5), dir.z * blow * f].map((v) => Math.round(v * 10) / 10), gun.id);
+          else if (f) match.shoot(id, gun, false, dir, gun.damage * f, 5);
         }
       } else if (typeof by === 'object') {
         for (const foe of this.ctx.bots().enemies(by)) {
           const f = inside(foe.at.clone().setY(foe.at.y + 1));
-          if (f) this.ctx.bots().strike(by, foe, gun.damage * f, false, undefined, gun.id, 5);
+          if (f) this.ctx.bots().strike(by, foe, gun.damage * f, false, blow ? match.soften([dir.x * blow * f, 6 * f, dir.z * blow * f]) : undefined, gun.id, 5);
         }
       }
+      if (blow) return;   // brennt nicht
       const id = by === 'me' ? net.peer.id : by.id || by;
       if (this.time - (this.last.get(id) ?? -9) < 0.25) return;
       this.last.set(id, this.time);

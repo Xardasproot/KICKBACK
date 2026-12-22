@@ -5,8 +5,8 @@
   const CFG = FPS.CONFIG.milsim;
   const SIGHT = 170;
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-  const GUNS = ['ar15', 'lmg', 'ak', 'dmr', 'smg', 'famas', 'pump', 'scar', 'sniper', 'kar', 'p90', 'ak', 'ar15'];
-  const FUN = ['minigun', 'ak', 'shotgun', 'mgl', 'flamer', 'rail', 'chicken', 'scar', 'pump', 'rocket', 'lmg', 'davy', 'p90'];   // MAYHEM
+  const GUNS = ['ar15', 'lmg', 'ak', 'dmr', 'smg', 'famas', 'pump', 'scar', 'sniper', 'kar', 'p90', 'mg42', 'val', 'aa12', 'ak', 'ar15'];
+  const FUN = ['minigun', 'ak', 'shotgun', 'mgl', 'cowgun', 'firework', 'flamer', 'rail', 'chicken', 'scar', 'pump', 'rocket', 'lmg', 'davy', 'p90'];   // MAYHEM
 
   /** Sekunden, bis ein Gegner auffällt. */
   function noticeTime(distance, react, { height, moving, fired, aside }) {

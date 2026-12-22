@@ -79,7 +79,7 @@
         });
       }
 
-      this.decals.spawn(point, normal, rand(2.4, 3));
+      if (!cfg.air) this.decals.spawn(point, normal, rand(2.4, 3));   // air: in der Luft gezündet, kein Brandfleck
       this.ragdolls.blast(center, cfg.radius);
     }
 

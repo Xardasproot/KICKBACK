@@ -161,6 +161,36 @@
       spread: { base: 0.022, ads: 0.0014, perShot: 0.0004, max: 0.006, recover: 0.03, move: 0.008, air: 0.07 },
       recoil: { pitch: 0.0068, yaw: 0.006, escalation: 0, permanent: 0.7, recover: 8, shake: 0.2, fovKick: 1.4 }, pattern: RIFLE
     },
+    amr: {
+      name: 'BARRETT M107', kind: 'ANTI-MATERIAL RIFLE', caliber: '.50 BMG', velocity: 853, drag: 0.0004, damage: 260, pen: 150, wall: 2.6, modes: ['semi'], mags: 3, weight: 12.9, zero: 300, tracer: 0, bipod: true, vehicle: 0.55,
+      info: 'Shoots through walls, trucks and light armor. Hurts tanks a little, too. Weighs as much as a bicycle – lie down.',
+      fireInterval: 0.62, reloadTime: 4.2, reloadEmpty: 5.2, adsTime: 0.7, adsFov: 15, magSize: 10, handling: 2.1, flash: 3, loud: 2, scope: true, vignette: 0.9,
+      spread: { base: 0.09, ads: 0.0002, perShot: 0.006, max: 0.03, recover: 0.02, move: 0.04, air: 0.15 },
+      recoil: { pitch: 0.1, yaw: 0.03, escalation: 0, permanent: 0.45, recover: 3, shake: 1.2, fovKick: 8, roll: 0.05 }, pattern: [[1, 0.3], [1.1, -0.3]],
+      viewKick: { back: 0.24, up: 0.05, rise: 0.5, roll: 0.16, side: 0.03, ads: { back: 0.3, rise: 0.4, shift: 0.45 } }
+    },
+    val: {
+      name: 'AS VAL', kind: 'SILENT RIFLE', caliber: '9 × 39 SUBSONIC', velocity: 295, drag: 0.0011, damage: 66, pen: 42, wall: 0.4, modes: ['auto', 'semi'], mags: 6, weight: 2.5, zero: 50, tracer: 0, quiet: true,
+      info: 'Subsonic and suppressed: nobody hears where it came from, and it still goes through plates. Drops like a stone past 100 m.',
+      fireInterval: 0.067, reloadTime: 2.2, reloadEmpty: 3, adsTime: 0.24, adsFov: 50, magSize: 20, handling: 0.82, flash: 0.05, loud: 0.22,
+      spread: { base: 0.026, ads: 0.0012, perShot: 0.0005, max: 0.006, recover: 0.025, move: 0.01, air: 0.07 },
+      recoil: { pitch: 0.0135, yaw: 0.008, escalation: 0, permanent: 0.7, recover: 7, shake: 0.26, fovKick: 1.6 }, pattern: RIFLE
+    },
+    aa12: {
+      name: 'AA-12', kind: 'AUTOMATIC SHOTGUN', caliber: '12 GA 00 BUCK', velocity: 400, drag: 0.0075, damage: 24, pen: 7, wall: 0.07, modes: ['auto', 'semi'], mags: 3, weight: 6.8, zero: 25, tracer: 0,
+      info: 'Five loads of buckshot a second from a drum. Clears a house room by room, then takes forever to reload.',
+      fireInterval: 0.2, reloadTime: 4.2, reloadEmpty: 5, adsTime: 0.36, adsFov: 58, magSize: 20, handling: 1.35, flash: 2.2, loud: 1.3, pellets: 8, headMultiplier: 1.5,
+      spread: { base: 0.042, ads: 0.03, perShot: 0.002, max: 0.02, recover: 0.06, move: 0.008, air: 0.03 },
+      recoil: { pitch: 0.03, yaw: 0.016, escalation: 0, permanent: 0.5, recover: 5, shake: 0.6, fovKick: 3.5, roll: 0.02 }, pattern: [[1, 0.2], [1, -0.3], [0.9, 0.4], [0.9, -0.2]],
+      viewKick: { back: 0.11, up: 0.02, rise: 0.22, roll: 0.09, side: 0.02 }
+    },
+    mg42: {
+      name: 'MG 42', kind: 'GENERAL PURPOSE MG', caliber: '7.92 × 57', velocity: 755, drag: 0.0009, damage: 82, pen: 54, wall: 0.7, modes: ['auto'], mags: 4, weight: 11.6, zero: 100, tracer: 4, bipod: true,
+      info: '1200 rounds a minute – it sounds like tearing cloth. The belt is empty after three seconds. Never fire it standing.',
+      fireInterval: 0.05, reloadTime: 5, reloadEmpty: 5.8, adsTime: 0.62, adsFov: 54, magSize: 75, handling: 1.95, flash: 1.9, loud: 1.4,
+      spread: { base: 0.065, ads: 0.0024, perShot: 0.0006, max: 0.012, recover: 0.014, move: 0.035, air: 0.14 },
+      recoil: { pitch: 0.017, yaw: 0.017, escalation: 0, permanent: 0.7, recover: 6, shake: 0.5, fovKick: 2.4 }, pattern: RIFLE
+    },
     m79: {
       sound: 'thump', near: 14, reach: 120, name: 'M79', kind: 'GRENADE LAUNCHER', caliber: '40 × 46 MM', modes: ['semi'], projectile: 'grenade40', mags: 11, weight: 2.9, zero: 0,
       info: 'One 40 mm grenade at a time, in a high arc. Clears trenches from above. Arms at any range – mind your own feet.',
@@ -207,6 +237,28 @@
       recoil: { pitch: 0.0006, yaw: 0.0006, escalation: 0, permanent: 0.2, recover: 9, shake: 0.05, fovKick: 0.2 }, pattern: [[1, 0.2], [1, -0.2]],
       viewKick: { back: 0.004, up: 0.002, rise: 0.01, roll: 0.01, side: 0.004 }
     },
+    cowgun: {
+      sound: 'moo', near: 10, reach: 80, name: 'BOVINE BALLISTICS', kind: 'LIVESTOCK', caliber: '1 COW', velocity: 38, drag: 0, pen: 0, wall: 0, projectile: 'cowgun', modes: ['semi'], mags: 20, weight: 7, zero: 0, damage: 230,
+      info: 'Launches a full-grown cow. Aim high, listen to it fly, feel bad for a moment.',
+      fireInterval: 0.9, reloadTime: 2.6, reloadEmpty: 2.6, adsTime: 0.3, adsFov: 62, magSize: 3, handling: 1.1, flash: 0.01, loud: 0.8,
+      spread: { base: 0.02, ads: 0.008, perShot: 0, max: 0.01, recover: 0.05, move: 0.01, air: 0.04 },
+      recoil: { pitch: 0.07, yaw: 0.02, escalation: 0, permanent: 0.2, recover: 5, shake: 0.8, fovKick: 5, knockback: 5 }, pattern: [[1, 0.2]]
+    },
+    firework: {
+      sound: 'whizz', near: 10, reach: 90, name: 'NEW YEAR\'S EVE', kind: 'PYROTECHNICS', caliber: '6 ROCKETS', velocity: 34, drag: 0, pen: 0, wall: 0, projectile: 'firework', modes: ['auto'], mags: 20, weight: 4, zero: 0, damage: 120,
+      info: 'Six rockets that fly wherever they like. Very pretty, very illegal.',
+      fireInterval: 0.16, reloadTime: 2.4, reloadEmpty: 2.4, adsTime: 0.22, adsFov: 64, magSize: 6, handling: 0.9, flash: 0.6, loud: 0.8,
+      spread: { base: 0.05, ads: 0.03, perShot: 0.004, max: 0.03, recover: 0.05, move: 0.01, air: 0.04 },
+      recoil: { pitch: 0.02, yaw: 0.02, escalation: 0, permanent: 0.2, recover: 6, shake: 0.3, fovKick: 2 }, pattern: [[1, 0.5], [1, -0.5]]
+    },
+    blower: {
+      sound: 'flame', name: 'LEAF BLOWER 9000', kind: 'GARDEN TOOL', caliber: 'AIR', velocity: 30, drag: 0, damage: 1.5, pen: 0, wall: 0, modes: ['auto'], mags: 9, weight: 3, zero: 0, flame: { range: 20, angle: 0.3, blow: 19 }, reach: 14,
+      info: 'Does no damage worth mentioning. Blows soldiers off roofs – and you across the map if you aim at the ground.',
+      fireInterval: 0.09, reloadTime: 2, reloadEmpty: 2, adsTime: 0.2, adsFov: 70, magSize: 60, handling: 0.8, flash: 0.01, loud: 0.5,
+      spread: { base: 0.02, ads: 0.01, perShot: 0, max: 0.01, recover: 0.05, move: 0.005, air: 0.02 },
+      recoil: { pitch: 0.001, yaw: 0.001, escalation: 0, permanent: 0.2, recover: 9, shake: 0.06, fovKick: 0.2 }, pattern: [[1, 0.2], [1, -0.2]],
+      viewKick: { back: 0.004, up: 0.002, rise: 0.01, roll: 0.01, side: 0.004 }
+    },
     chicken: {
       sound: 'cluck', reach: 60, name: 'EGGSTERMINATOR', kind: 'POULTRY', caliber: '1 CHICKEN', velocity: 24, drag: 0, pen: 0, wall: 0, projectile: 'chicken', modes: ['semi'], mags: 20, weight: 4, zero: 0, damage: 110,
       info: 'Fires angry chickens. They run to the nearest enemy and explode. No, really.',
@@ -237,6 +289,8 @@
     claymore: { speed: 0, gravity: 14, radius: 6, damage: 170, vehicle: 150, fuse: 900, trip: 2.6, launchSpeed: 18, launchLift: 9, shockwaveTime: 0.35, debris: 40, cover: true, soft: true },
     chicken: { speed: 24, gravity: 14, radius: 5, damage: 110, vehicle: 150, fuse: 14, walk: 8.5, launchSpeed: 20, launchLift: 13, shockwaveTime: 0.35, debris: 40, soft: true },
     davy: { speed: 44, gravity: 9, radius: 26, damage: 320, vehicle: 900, life: 12, atom: 1, launchSpeed: 40, launchLift: 26, shockwaveTime: 1.2, debris: 160 },
+    cowgun: { speed: 38, gravity: 13, radius: 7, damage: 230, vehicle: 500, life: 10, launchSpeed: 30, launchLift: 19, shockwaveTime: 0.45, debris: 60 },
+    firework: { speed: 34, gravity: 0.5, radius: 6, damage: 120, vehicle: 120, life: 2.2, trail: true, wobble: 7, sparks: true, launchSpeed: 22, launchLift: 15, shockwaveTime: 0.4, debris: 20 },
     // Rufe des Modus MAYHEM
     piano: { speed: 0, gravity: 16, radius: 7, damage: 260, vehicle: 500, life: 12, launchSpeed: 24, launchLift: 16, shockwaveTime: 0.5, debris: 90 },
     napalm: { speed: 0, gravity: 14, radius: 4.5, damage: 60, vehicle: 60, life: 12, launchSpeed: 6, launchLift: 4, shockwaveTime: 0.4, debris: 20, burn: true },
@@ -244,7 +298,7 @@
     drone: { speed: 0, gravity: 0, radius: 6, damage: 170, vehicle: 380, life: 9, launchSpeed: 18, launchLift: 10, shockwaveTime: 0.4, debris: 60, cover: true }
   });
 
-  const PRIMARIES = ['ar15', 'ak', 'famas', 'scar', 'smg', 'p90', 'dmr', 'kar', 'sniper', 'lmg', 'pump', 'm79', 'rocket'];
+  const PRIMARIES = ['ar15', 'ak', 'famas', 'scar', 'smg', 'p90', 'val', 'dmr', 'kar', 'sniper', 'amr', 'lmg', 'mg42', 'pump', 'aa12', 'm79', 'rocket'];
   const SIDEARMS = ['pistol', 'revolver', 'deagle', 'g18'];
   const CRAZY = Object.keys(FUN);
   // Fest eingebaute MGs auf der Map

@@ -16,6 +16,8 @@
     grenade40: () => [[new THREE.CylinderGeometry(0.045, 0.045, 0.12, 8).rotateX(Math.PI / 2), 0xe0b04a, 0], [new THREE.SphereGeometry(0.045, 8, 6).translate(0, 0, -0.06), 0x4c5a35, 0]],
     claymore: () => [[new THREE.BoxGeometry(0.3, 0.17, 0.06).translate(0, 0.14, 0), 0x4c5a35, 0], [new THREE.BoxGeometry(0.02, 0.12, 0.02).translate(-0.1, 0.05, 0), 0x3a404b, 0], [new THREE.BoxGeometry(0.02, 0.12, 0.02).translate(0.1, 0.05, 0), 0x3a404b, 0], [new THREE.BoxGeometry(0.03, 0.03, 0.03).translate(0, 0.24, 0), 0xff3b2f, 1]],
     chicken: () => [[new THREE.IcosahedronGeometry(0.24, 1), 0xf4f0e6, 0], [new THREE.IcosahedronGeometry(0.13, 1).translate(0, 0.26, -0.14), 0xf4f0e6, 0], [new THREE.ConeGeometry(0.05, 0.12, 5).rotateX(-Math.PI / 2).translate(0, 0.25, -0.32), 0xffa62b, 0], [new THREE.BoxGeometry(0.03, 0.1, 0.12).translate(0, 0.42, -0.13), 0xd93636, 0], [new THREE.BoxGeometry(0.06, 0.18, 0.22).translate(0, 0.14, 0.24), 0xd9d2c0, 0], [new THREE.BoxGeometry(0.03, 0.2, 0.03).translate(-0.08, -0.28, 0), 0xffa62b, 0], [new THREE.BoxGeometry(0.03, 0.2, 0.03).translate(0.08, -0.28, 0), 0xffa62b, 0]],
+    cowgun: () => [[0.9, 0.95, 1.9, 0xf4f0e6, 0, 0, 0], [0.92, 0.5, 0.5, 0x2a2622, 0.02, 0.2, 0.4], [0.5, 0.3, 0.6, 0x2a2622, -0.22, 0.34, -0.5], [0.55, 0.55, 0.6, 0xf4f0e6, 0, 0.45, -1.2], [0.5, 0.26, 0.2, 0xe8a0a0, 0, 0.32, -1.55], [0.75, 0.1, 0.1, 0xd9d2c0, 0, 0.78, -1.15], ...[-0.3, 0.3].flatMap((x) => [-0.7, 0.7].map((z) => [0.2, 0.7, 0.2, 0x2a2622, x, -0.75, z]))].map(([w, h, d, color, x, y, z]) => [new THREE.BoxGeometry(w * 0.8, h * 0.8, d * 0.8).translate(x * 0.8, y * 0.8, z * 0.8), color, 0]),
+    firework: () => [[new THREE.CylinderGeometry(0.06, 0.06, 0.34, 8).rotateX(Math.PI / 2), 0xff4757, 0], [new THREE.ConeGeometry(0.08, 0.16, 8).rotateX(-Math.PI / 2).translate(0, 0, -0.25), 0xffd32a, 1], [new THREE.BoxGeometry(0.02, 0.02, 0.7).translate(0.05, 0, 0.3), 0xc9a13b, 0]],
     davy: () => [[new THREE.SphereGeometry(0.28, 12, 9).scale(1, 1, 1.5), 0xd9b72c, 0], [new THREE.BoxGeometry(0.03, 0.6, 0.3).translate(0, 0, 0.45), 0x17191e, 0], [new THREE.BoxGeometry(0.6, 0.03, 0.3).translate(0, 0, 0.45), 0x17191e, 0]],
     piano: () => [[new THREE.BoxGeometry(2.6, 0.7, 1.6), 0x1b1613, 0], [new THREE.BoxGeometry(2.3, 0.1, 0.5).translate(0, 0.05, -1), 0xf4f0e6, 0], [new THREE.BoxGeometry(2.4, 0.08, 1.5).rotateX(-0.6).translate(0, 0.75, 0.25), 0x2a221d, 0], ...[[-1.1, -0.6], [1.1, -0.6], [0, 0.6]].map(([x, z]) => [new THREE.BoxGeometry(0.16, 0.9, 0.16).translate(x, -0.75, z), 0x1b1613, 0])],
     napalm: () => [[new THREE.CylinderGeometry(0.2, 0.2, 1.4, 8).rotateX(Math.PI / 2), 0xb9bfa8, 0], [new THREE.ConeGeometry(0.2, 0.4, 8).rotateX(-Math.PI / 2).translate(0, 0, -0.9), 0xd93636, 0]],
@@ -107,8 +109,16 @@
       if (cfg.atom) this.ctx.match.mayhem.atom(at, cfg.atom);
       if (cfg.burn) for (let i = 0; i < 3; i++) this.ctx.fire.add(at.clone().add(new THREE.Vector3(rand(-3, 3), 0, rand(-3, 3))), by, rand(9, 13));
       if (kind === 'chicken') sound.cluck(distance);
+      if (kind === 'cowgun') sound.moo(distance);
+      if (cfg.sparks) {   // Feuerwerk: drei bunte Kugeln
+        for (let b = 0; b < 3; b++) {
+          const color = [0xff4757, 0xffd32a, 0x2ed573, 0x35e8ff, 0xa55eea, 0xff7a3d][Math.floor(rand(0, 6))], power = rand(6, 15);
+          for (let i = 0; i < 26; i++) smoke.spawn(at, new THREE.Vector3(rand(-1, 1), rand(-0.5, 1), rand(-1, 1)).normalize().multiplyScalar(power), { size: rand(0.1, 0.26), life: rand(0.7, 1.5), color });
+        }
+      }
       if (kind === 'piano') sound.pianoCrash(distance);
-      explosions.spawn(at, new THREE.Vector3(0, 1, 0), cfg);
+      const air = FPS.sim && at.y - this.ctx.world.space.ground(at.x, at.y, at.z) > 0.8;
+      explosions.spawn(at, new THREE.Vector3(0, 1, 0), air ? { ...cfg, air } : cfg);
       sound.explosion(distance);
       rig.addShake((cfg.radius / 6) * Math.max(0, 1 - distance / 40));
     }
@@ -189,6 +199,7 @@
       if (cfg.walk) this.hunt(p, dt);
       if (cfg.trip && p.by && p.age > 1.5 && this.prey(p, cfg.trip)) return this.explode(p);
       p.v.y -= cfg.gravity * dt;
+      if (cfg.wobble) p.v.add(new THREE.Vector3(rand(-1, 1), rand(-0.8, 1), rand(-1, 1)).multiplyScalar(cfg.wobble * dt * 9)).setLength(cfg.speed);   // fliegt, wohin sie will
       const step = p.v.clone().multiplyScalar(dt);
       const length = step.length();
       const dir = step.clone().divideScalar(length || 1);

@@ -1,7 +1,7 @@
 // Aufsätze: verändern die Werte einer Waffe (Faktoren auf Pfade in config.js) und bauen sichtbare Teile ans Modell.
 (() => {
   const { box, tube } = FPS.viewmodelKit;
-  const SIM = ['ak', 'famas', 'smg', 'dmr', 'pistol', 'scar', 'kar', 'p90', 'revolver', 'g18'];   // gibt es nur im Modus REALISTIC
+  const SIM = ['ak', 'famas', 'smg', 'dmr', 'pistol', 'scar', 'kar', 'p90', 'revolver', 'g18', 'amr', 'val', 'aa12', 'mg42'];   // gibt es nur im Modus REALISTIC
   const LIGHT = ['ar15', 'sniper', 'deagle', 'lmg', ...SIM];
   const NORMAL = ['ar15', 'shotgun', 'sniper', 'deagle', 'lmg', 'rocket', ...SIM, 'pump', 'm79'];
   const ALL = Object.keys(FPS.CONFIG.weapons);
@@ -89,6 +89,10 @@
     scar: { sight: [0, 0.108, 0.0, 0.045], mag: [0, -0.18, -0.115, 0.044, 0.09, -0.08], stock: [0, -0.02, 0.25, 0.056, 0.05, 0.1], side: [0.045, 0.0, -0.3] },
     kar: { sight: [0, 0.066, -0.18, 0.036], mag: [0, -0.05, -0.02, 0.05, 0.08, 0], stock: [0, -0.085, 0.27, 0.056, 0.06, 0.1], side: [0.04, 0.0, -0.44] },
     p90: { sight: [0, 0.118, -0.12, 0.03], mag: [0, 0.05, 0.02, 0.044, 0.07, 0], stock: [0, -0.02, 0.21, 0.064, 0.05, 0.08], side: [0.038, -0.005, -0.22] },
+    amr: { sight: [0, 0.128, -0.075, 0.05], mag: [0, -0.2, -0.08, 0.056, 0.136, 0], stock: [0, -0.03, 0.27, 0.064, 0.06, 0.1], side: [0.045, 0.0, -0.4] },
+    val: { sight: [0, 0.096, -0.05, 0.045], mag: [0, -0.22, -0.13, 0.042, 0.076, -0.3], stock: [0, 0.012, 0.25, 0.056, 0.03, 0.08], side: [0.045, -0.02, -0.26] },
+    aa12: { sight: [0, 0.136, -0.05, 0.045], stock: [0, -0.02, 0.24, 0.074, 0.05, 0.08], mag: [0, -0.245, -0.06, 0.05, 0.05, 0] },
+    mg42: { sight: [0, 0.112, -0.14, 0.045], stock: [0, -0.03, 0.27, 0.056, 0.06, 0.1], side: [0.045, 0.0, -0.4], mag: [-0.09, -0.13, -0.02, 0.09, 0.09, 0] },
     revolver: { sight: [0, 0.07, 0.02, 0.028], mag: [0, 0.0, 0.0, 0.05, 0.05, 0], stock: [0, -0.1, 0.085, 0.044, 0.03, 0.056], side: [0, -0.012, -0.17] },
     g18: { sight: [0, 0.056, 0.0, 0.026], mag: [0, -0.22, 0.0, 0.034, 0.05, 0.22], stock: [0, -0.1, 0.03, 0.044, 0.03, 0.062], side: [0, -0.034, -0.11] },
     m79: { sight: [0, 0.085, -0.1, 0.036], stock: [0, -0.085, 0.28, 0.056, 0.06, 0.1], mag: [0, 0.015, -0.2, 0.08, 0.05, 0] },

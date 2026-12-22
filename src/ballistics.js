@@ -237,7 +237,7 @@
       const near = hit.point.distanceTo(camera.position) < 110;
       if (near) this.ctx.impact(hit, gun.damage > 100);
       if (vehicle) {
-        if (b.by) vehicles.hit(vehicle, gun.damage * vehicle.cfg.bullet, b.by === 'me' ? vehicles.me : b.by.id, gun.id);
+        if (b.by) vehicles.hit(vehicle, gun.damage * (gun.vehicle || vehicle.cfg.bullet), b.by === 'me' ? vehicles.me : b.by.id, gun.id);
         return null;
       }
       if (this.pop(b, hit.point)) return null;

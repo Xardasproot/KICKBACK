@@ -297,7 +297,7 @@
       if (cfg.sound) this.sound[cfg.sound](0); else if (cfg.caliber) this.sound.gunshot(cfg, 0, cfg.quiet); else this.sound.shot(cfg.id, cfg.quiet);
 
       if (cfg.id === 'ar15' || cfg.id === 'lmg') this.eject(w, 0xf2b134, 0.018);
-      if (FPS.sim && ['ak', 'famas', 'smg', 'dmr', 'pistol', 'scar', 'p90', 'g18', 'minigun'].includes(cfg.id)) this.eject(w, 0xf2b134, ['smg', 'pistol', 'p90', 'g18'].includes(cfg.id) ? 0.013 : 0.02);
+      if (FPS.sim && ['ak', 'famas', 'smg', 'dmr', 'pistol', 'scar', 'p90', 'g18', 'minigun', 'amr', 'val', 'aa12', 'mg42'].includes(cfg.id)) this.eject(w, 0xf2b134, ['smg', 'pistol', 'p90', 'g18'].includes(cfg.id) ? 0.013 : 0.02);
       if (cfg.id === 'deagle') this.eject(w, 0xf2b134, 0.026);
       if (cfg.id === 'sniper' || cfg.id === 'kar') w.cycling = { step: 0 };
     }
