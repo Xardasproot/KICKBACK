@@ -145,7 +145,7 @@ Numbers of all weapons: `SCHOOL_REPORT.md`.
 | `src/turret.js` | Heavy MG killstreak: placing, mounting, firing, sync |
 | `src/artillery.js` | Howitzers and mortars of the map: aiming from above, shells, impact |
 | `src/mountain.js` | Cable cars and lifts, blizzard, dust and flickering lamps underground |
-| `src/frost.js` | Footprints and breath on snow maps |
+| `src/frost.js` | Tracks (boots, skis, vehicles, crawling) and breath on snow maps |
 | `src/gun-pictures.js` | Weapon pictures in the war menu, taken from the real models |
 | `src/avalanche.js` | Avalanches: a shell on a marked slope releases them |
 | `src/projectiles.js` | Shells, rockets, grenades, smoke |
