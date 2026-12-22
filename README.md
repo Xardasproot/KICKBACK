@@ -144,6 +144,9 @@ Numbers of all weapons: `SCHOOL_REPORT.md`.
 | `src/missile.js` | Missile killstreak: steer a rocket from high above in thermal view into the enemies |
 | `src/turret.js` | Heavy MG killstreak: placing, mounting, firing, sync |
 | `src/artillery.js` | Howitzers and mortars of the map: aiming from above, shells, impact |
+| `src/mountain.js` | Cable cars and lifts, blizzard, dust and flickering lamps underground |
+| `src/frost.js` | Footprints and breath on snow maps |
+| `src/gun-pictures.js` | Weapon pictures in the war menu, taken from the real models |
 | `src/avalanche.js` | Avalanches: a shell on a marked slope releases them |
 | `src/projectiles.js` | Shells, rockets, grenades, smoke |
 | `src/vehicles.js` | Tanks and jeeps: driving, seats, guns, damage |
@@ -163,7 +166,7 @@ Numbers of all weapons: `SCHOOL_REPORT.md`.
 | `src/mayhem.js` | War events of MAYHEM |
 | `src/laststand.js`, `src/undead.js`, `src/onelife.js`, `src/sabotage.js`, `src/convoy.js`, `src/range.js` | Modes and the firing range |
 | `src/warkit.js`, `src/warmaps.js`, `src/warmap-details.js` | Building kit · DEAD CITY, BLACK BEACH, WHITEOUT · their scenery |
-| `src/jungle.js`, `src/rig.js`, `src/metro.js`, `src/express.js`, `src/castle.js`, `src/summit.js` | GREEN HELL, BLACK GOLD, LAST STOP, LAST EXPRESS, IRON KEEP, COLD SUMMIT |
+| `src/jungle.js`, `src/rig.js`, `src/metro.js`, `src/express.js`, `src/castle.js`, `src/summit.js`, `src/summit-plan.js` (tunnels and terrain) | GREEN HELL, BLACK GOLD, LAST STOP, LAST EXPRESS, IRON KEEP, COLD SUMMIT |
 | `src/player.js` | Movement: slide, dash, double jump, slam, climbing, wallrun, collision, knockback |
 | `src/weapons.js` | Magazine, fire rate, reloading, weapon animation |
 | `src/targets.js` | Enemies and target boards |
@@ -203,7 +206,7 @@ Four barrels, two shots, 16 pellets each: deadly up to about 9 m, almost harmles
 
 Everyone carries a **Deagle** next to the main weapon: 7 rounds, two body shots or one headshot kill.
 
-In the **ATTACHMENTS** tab each weapon has up to four columns (sight, muzzle, magazine, stock). Every card says what the attachment improves (green) and worsens (red); the bars below show the finished weapon compared to the standard one. The choice is saved per weapon in the browser. AR-15, Super Shotgun, Sniper and Deagle show their attachments on the model; the super weapons only get magazine and stock. To add one, add an entry to `PARTS` in `src/attachments.js`: `mods` are factors on paths in `src/config.js`.
+In the **ATTACHMENTS** tab each weapon has up to four columns (sight, muzzle, magazine, stock). The war simulation adds a fifth, **underbarrel** (foregrip, bipod, tactical light on **L**), and a rangefinder, a bayonet, AP and hollow point rounds. Each war weapon can also be painted in one of five camouflage patterns (looks only). Every card says what the attachment improves (green) and worsens (red); the bars below show the finished weapon compared to the standard one. The choice is saved per weapon in the browser. AR-15, Super Shotgun, Sniper and Deagle show their attachments on the model; the super weapons only get magazine and stock. To add one, add an entry to `PARTS` in `src/attachments.js`: `mods` are factors on paths in `src/config.js`.
 
 ## Movement
 
@@ -240,7 +243,7 @@ Pick the map in the lobby, for a practice run on the start screen (in a room the
 
 **IRON VALLEY** – 400 × 400 m: two radio hills, a village with houses you can enter and blow up, two farms, forest, roads, and an HQ with vehicles and artillery on each end.
 
-**COLD SUMMIT** – 480 × 480 m, the biggest map: a snowy mountain range with a fortress inside. Three levels: tunnels at 0 m (main tunnel, cross gallery, hall, two depots), batteries on the slopes at 12 m (stairs from the tunnels) and the summit bunker at 30 m. Per side two howitzers and three mortars, fixed MGs in the tunnels and on the slopes, and **flak cannons** with explosive shells at the summit and at each HQ. A shell near the snow cornices above the valley starts an **avalanche**; inside the tunnels you are safe. Conquest flag C lies underground.
+**COLD SUMMIT** – 640 × 640 m, the biggest map: jagged mountains with a fortress inside. The tunnels wind through the rock on four levels: a sap at −6 m that comes out behind the front line, the main tunnels with a 40 m hall at 0 m, a gallery at 12 m and an upper gallery at 24 m, plus a stairwell to the summit at 46 m. **Casemates** in the rock face hold 75 mm fortress guns, flak and MGs that fire out over the valley and both passes. Per side: two howitzers, three mortars, a tank, three jeeps and a helicopter. **Cable cars** run between the valley and the summit and **lifts** in the hall (**F**). A **blizzard** comes every few minutes and cuts the view to about 85 m. A shell near the snow cornices starts an **avalanche**; in the tunnels only dust falls and the lamps flicker. Underground the map (**M**) shows the plan of your level. In team modes a marked hot spot moves every 100 seconds, and most bots go there.
 
 ### TEST PLACE
 

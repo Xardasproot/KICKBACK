@@ -61,6 +61,7 @@
     }
 
     look(bot, step) {
+      const range = this.bots.sight(bot, SIGHT);
       const { match } = this.ctx;
       const p = bot.player;
       let best = null, least = Infinity;
@@ -69,7 +70,7 @@
         let n = bot.notice.get(foe.id) || 0;
         const facing = Math.abs(wrap(Math.atan2(p.position.x - foe.at.x, p.position.z - foe.at.z) - p.yaw));
         const known = bot.target && bot.target.id === foe.id;
-        const seen = d < SIGHT && (facing < 1.15 || d < 5 || known) && this.bots.canSee(bot, foe);
+        const seen = d < range && (facing < 1.15 || d < 5 || known) && this.bots.canSee(bot, foe);
         if (seen) {
           const mover = foe.me ? this.ctx.player : foe.bot.player;
           n += step / noticeTime(d, this.bots.level.react, { height: foe.height, moving: mover.speed > 2, fired: match.since - (this.fired.get(foe.id) ?? -99) < 2 || !!mover.torch, aside: facing > 0.6 }) / (1 + (d > 12 ? match.night.dark * 2.5 : 0)) / (foe.me ? FPS.milsim.role.quiet : 1) / (match.senses.boxed(foe.id) ? 6 : 1);

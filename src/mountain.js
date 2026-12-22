@@ -15,7 +15,8 @@
   }
   {
     const plan = { wait: 5, travel: 10, phase: 0 };
-    console.assert(place(2, plan) === 0 && place(10, plan) === 0.5 && place(17, plan) === 1 && place(25, plan) === 0.5 && place(31, plan) === 0 && place(2, { ...plan, phase: 0.5 }) === 1, 'mountain: timetable');
+    const right = [[2, 0], [10, 0.5], [17, 1], [25, 0.5], [31, 0]].every(([t, want]) => Math.abs(place(t, plan) - want) < 1e-9);
+    console.assert(right && place(2, { ...plan, phase: 0.5 }) === 1, 'mountain: timetable');
   }
 
   /** Stärke des Schneesturms 0..1. */
@@ -126,7 +127,7 @@
       const { match, world, camera, sound, player } = this.ctx;
       const map = FPS.MAPS[world.mapId] || {};
       const before = this.storm;
-      this.storm = map.blizzard && match.sim && match.mode ? stormAt(match.since) : 0;
+      this.storm = map.blizzard && match.real && match.mode ? stormAt(match.since) : 0;
       if (this.storm && !before && playing) match.announce('BLIZZARD');
       if (!this.rides.length) { sound.wind(0); if (this.shown) this.show(''); return; }
       this.move();

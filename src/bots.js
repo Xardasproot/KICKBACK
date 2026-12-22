@@ -217,14 +217,20 @@
       return !this.blocked(eye, { x: at.x, y: at.y + foe.eye, z: at.z }) || !this.blocked(eye, { x: at.x, y: at.y + foe.height * 0.55, z: at.z });
     }
 
+    /** Sichtweite: an festen Waffen weiter, im Schneesturm kaum etwas. */
+    sight(bot, base) {
+      const far = bot.turret && bot.turret.fixed ? 220 : base;
+      return far + (Math.min(far, 80) - far) * this.ctx.match.mountain.storm;
+    }
+
     /** Alle paar Zehntelsekunden: nächsten sichtbaren Gegner im Blickfeld suchen. */
     observe(bot) {
       const p = bot.player;
-      const range = this.ctx.match.real ? 120 : 95;
+      const range = this.sight(bot, this.ctx.match.real ? 120 : 95);
       const foes = this.enemies(bot).map((foe) => ({ foe, d: foe.at.distanceTo(p.position) }));
       if (this.ctx.match.teams) {   // Raketenschütze: Fahrzeuge gehen vor. Auf Helikopter schießen alle.
         const { vehicles } = this.ctx;
-        for (const v of vehicles.list) if (v.dead <= 0 && (bot.weapon === 'rocket' || v.kind === 'heli') && vehicles.hostile(v, bot.id)) foes.push({ foe: { id: `veh${v.n}`, at: v.position, height: 2, eye: 1.6, vehicle: v }, d: v.position.distanceTo(p.position) * (bot.weapon === 'rocket' ? 0.4 : 1.3) });
+        for (const v of vehicles.list) if (v.dead <= 0 && (bot.weapon === 'rocket' || v.kind === 'heli' || (bot.turret && bot.turret.cfg.id === 'fort')) && vehicles.hostile(v, bot.id)) foes.push({ foe: { id: `veh${v.n}`, at: v.position, height: 2, eye: 1.6, vehicle: v }, d: v.position.distanceTo(p.position) * (bot.weapon === 'rocket' ? 0.4 : 1.3) });
       }
       foes.sort((a, b) => a.d - b.d);
       let found = null;
@@ -471,7 +477,7 @@
       this.ray.set(origin, forward);
       const solids = bot.turret ? world.solids.filter((o) => o.userData.turret !== bot.turret) : vehicle ? world.solids.filter((o) => o.userData.vehicle !== vehicle) : world.solids;
       const wall = this.ray.intersectObjects(solids, false)[0];
-      const reach = wall ? wall.distance : 120;
+      const reach = wall ? wall.distance : bot.turret && bot.turret.fixed ? 240 : 120;
       const foes = this.enemies(bot);
       const rays = cfg.pellets ? 8 : 1;
       const sums = new Map();
@@ -518,7 +524,7 @@
       bot.errTime -= dt;
       if (bot.errTime <= 0) {
         bot.errTime = rand(0.25, 0.5);
-        const size = level.error * (1 - 0.45 * clamp(bot.seen / 2.5, 0, 1)) * (1 + Math.min(1, p.speed / 12));
+        const size = level.error * (1 - 0.45 * clamp(bot.seen / 2.5, 0, 1)) * (1 + Math.min(1, p.speed / 12)) * (turret && turret.fixed ? 0.45 : 1);   // auf Lafette ruhiger
         bot.errX = (rand(-1, 1) + rand(-1, 1)) * size;
         bot.errY = (rand(-1, 1) + rand(-1, 1)) * size * 0.7;
       }
@@ -611,6 +617,11 @@
         const z = match.zone.position, r = match.zone.scale.x * 0.6;
         return { at: nav.near(z.x + rand(-r, r), z.y, z.z + rand(-r, r)), wait: rand(2, 6) };
       }
+      const { hot: big } = FPS.MAPS[world.mapId];   // Riesenmap: feste Waffen sind hier das Wichtigste
+      if (big && match.teams && !match.holds && Math.random() < 0.2) {
+        const gun = this.emplacement(bot);
+        if (gun) return gun;
+      }
       if (this.ctx.conquest.active) {
         const ride = this.drivers.nav && this.drivers.ride(bot);
         if (ride && Math.random() < 0.8) {
@@ -637,9 +648,8 @@
         const dice = Math.random();
         const taken = (kind, thing) => this.list.some((b) => b !== bot && b.goal && b.goal[kind] === thing);
         if (dice < 0.2) {
-          const free = [...turrets.map.values()].filter((t) => t.fixed && !t.user && t.at[2] * south > 0 && !taken('turret', t));
-          free.sort((a, b) => Math.hypot(a.at[0] - p.x, a.at[2] - p.z) - Math.hypot(b.at[0] - p.x, b.at[2] - p.z));
-          if (free.length) { const t = pick(free.slice(0, 6)); return { at: nav.near(t.at[0] + Math.sin(t.at[3]) * 1, t.at[1], t.at[2] + Math.cos(t.at[3]) * 1), turret: t, wait: rand(12, 25) }; }
+          const gun = this.emplacement(bot, south);
+          if (gun) return gun;
         }
         if (dice < 0.3 && match.teams) {
           const free = artillery.guns.filter((g) => g.at[2] * south > 0 && g.ammo > 0 && g !== artillery.active && !taken('gun', g));
@@ -744,7 +754,7 @@
         p.position.set(x + Math.sin(p.yaw) * 0.95, y, z + Math.cos(p.yaw) * 0.95);
         p.seatEye = 1.58;
         p.velocity.set(0, 0, 0);
-        if (bot.target) this.fight(bot, dt);
+        if (bot.target) { this.fight(bot, dt); if (bot.turret.fixed && !bot.goal.stay) { bot.goal.stay = true; bot.wait += 15; } }   // lohnt sich: länger bleiben
         this.arrive(bot, dt);
         return;
       }
@@ -845,6 +855,21 @@
       const { nav } = this;
       const i = Math.floor(at.x + dir.x * 1.6 + nav.half), j = Math.floor(at.z + dir.z * 1.6 + nav.half);
       return i >= 0 && j >= 0 && i < nav.size && j < nav.size && nav.level(j * nav.size + i, at.y, 1.2) >= 0;
+    }
+
+    /** Freies festes MG oder Geschütz in der Nähe: auf der eigenen Seite (south: 1 = Rot, -1 = Blau), ohne south eines, von dem aus gerade ein Gegner zu sehen ist. */
+    emplacement(bot, south) {
+      const p = bot.player.position, far = (t) => Math.hypot(t.at[0] - p.x, t.at[2] - p.z);
+      const foes = south ? [] : this.enemies(bot);
+      const busy = ([x, y, z, yaw]) => foes.some(({ at }) => {
+        const d = Math.hypot(at.x - x, at.z - z);
+        return d > 25 && d < 190 && Math.abs(wrap(Math.atan2(x - at.x, z - at.z) - yaw)) < 0.8
+          && !this.blocked({ x: x + Math.sin(yaw) * 0.95, y: y + 1.58, z: z + Math.cos(yaw) * 0.95 }, { x: at.x, y: at.y + 1.4, z: at.z });
+      });
+      const free = [...this.ctx.turrets.map.values()].filter((t) => t.fixed && !t.user && (south ? t.at[2] * south > 0 : busy(t.at)) && !this.list.some((b) => b !== bot && b.goal && b.goal.turret === t));
+      if (!free.length) return null;
+      const t = pick(free.sort((a, b) => far(a) - far(b)).slice(0, south ? 6 : 4));
+      return { at: this.nav.near(t.at[0] + Math.sin(t.at[3]), t.at[1], t.at[2] + Math.cos(t.at[3])), turret: t, wait: south ? rand(12, 25) : rand(9, 14) };
     }
 
     /** Richtung zum nächsten Wegpunkt; springt und klettert, wo es hoch geht. */

@@ -359,7 +359,14 @@
       k.car(57 * s, 162 * s, true, OLIVE);
       k.wreck(18 * s, 116 * s, s, 0x5d5a40); k.smoke(21 * s, 118 * s);
       k.wreck(-58 * s, 110 * s, s, 0x5d5a40);
-      for (const [x, z] of [[-12, 111], [30, 108], [-30, 122], [48, 120], [-70, 126], [84, 124], [8, 121]]) k.rubble(x * s, z * s, roll(1, 1.9), ROCK);
+      for (const [x, z] of [[-12, 111], [30, 108], [-30, 122], [48, 120], [-70, 126], [84, 124], [8, 121]]) {   // Felsbrocken als Deckung im Vorfeld
+        const px = x * s, pz = z * s, y = ground(px, pz);
+        for (const [a, b, r] of [[0, 0, 1.5], [1.7, 0.5, 1.1], [-1.5, -0.6, 0.9]]) {
+          k.prop(new THREE.IcosahedronGeometry(r, 0), a ? 0x8b939b : ROCK, px + a, y + r * 0.35, pz + b, [a * 3, x, b], true);
+          k.prop(new THREE.IcosahedronGeometry(r * 0.78, 0), 0xf0f5f9, px + a, y + r * 0.72, pz + b, [a * 3, x, b]);
+        }
+        k.collider(px, y - 1, pz, 4, 2.4, 1.6);
+      }
       for (const x of [-26, 26]) {   // Haubitzen
         const z = 216, y = ground(x * s, z * s);
         w.guns.push([x * s, y, z * s, yaw]);
@@ -418,7 +425,7 @@
 
   FPS.MAPS.summit = {
     name: 'COLD SUMMIT', sim: true, step: 'snow', old: true,
-    info: 'The biggest map: 640 × 640 m of jagged mountains with a fortress inside. Winding tunnels on four levels, casemates with guns and machine guns that fire out of the rock, batteries, two passes and a summit bunker. A shell on a steep slope starts an avalanche.',
+    info: 'The biggest map: 640 × 640 m of jagged mountains with a fortress inside. Winding tunnels on four levels, casemates with guns and machine guns that fire out of the rock, batteries, two passes and a cable car to the summit. Watch out for blizzards and avalanches.',
     half: HALF, sky: 0xb4c3d1, fog: [90, 470], sides: true, weather: 'snow', roof: 230, not: ['convoy'], front: 105, blizzard: true,
     spawns: [[0, 146, 0], [0, -146, Math.PI], [-20, 148, 0], [20, -148, Math.PI], [22, 150, 0], [-22, -150, Math.PI], [-10, 156, 0], [10, -156, Math.PI], [12, 158, 0], [-12, -158, Math.PI], [40, 162, 0], [-40, -162, Math.PI]],
     zone: [0, 0, TOP, 8], stand: [0, 128, 0],

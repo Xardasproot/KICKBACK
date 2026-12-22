@@ -77,6 +77,40 @@
     mesh.material = flat(material.color.getHex(), brass || s < 0.17 ? { metalness: 0.62, roughness: 0.36 } : { metalness: 0.05, roughness: 0.55 });
   }
 
+  /** Tarnmuster aus kleinen Kästchen; es klebt am Teil, weil es aus dessen eigenen Koordinaten entsteht. */
+  const camos = new Map();
+  function camo(colors, { metalness, roughness }) {
+    const key = [...colors, metalness].join();
+    if (camos.has(key)) return camos.get(key);
+    const material = new THREE.MeshStandardMaterial({ flatShading: true, metalness: metalness * 0.4, roughness: Math.max(roughness, 0.6) });
+    material.onBeforeCompile = (shader) => {
+      colors.forEach((c, i) => { shader.uniforms[`uCamo${i}`] = { value: new THREE.Color(c) }; });
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCamo;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCamo = position;');
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vCamo;
+        uniform vec3 uCamo0, uCamo1, uCamo2;
+        float camoHash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+        float camoNoise(vec3 p) {
+          vec3 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(mix(camoHash(i), camoHash(i + vec3(1, 0, 0)), f.x), mix(camoHash(i + vec3(0, 1, 0)), camoHash(i + vec3(1, 1, 0)), f.x), f.y),
+            mix(mix(camoHash(i + vec3(0, 0, 1)), camoHash(i + vec3(1, 0, 1)), f.x), mix(camoHash(i + vec3(0, 1, 1)), camoHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+        }`).replace('#include <color_fragment>', `
+        vec3 cell = floor(vCamo * 140.0 + 0.01) / 140.0;
+        diffuseColor.rgb = camoNoise(cell * 24.0 + 7.0) > 0.6 ? uCamo1 : camoNoise(cell * 30.0 + 31.0) > 0.66 ? uCamo2 : uCamo0;`);
+    };
+    material.customProgramCacheKey = () => 'camo';
+    camos.set(key, material);
+    return material;
+  }
+
+  /** Bemalt wird das Gehäuse: keine Hände, kein Gummi, kein Messing, keine Leuchtfarben. */
+  function painted(mesh) {
+    for (let o = mesh; o; o = o.parent) if (o.userData.hand) return false;
+    const { h, s, l } = mesh.material.color.getHSL({});
+    return l > 0.05 && l < 0.85 && !(s > 0.6 && (h > 0.09 || l > 0.45));
+  }
+
   /** Glanz auf alle Teile, dazu gedeckte Farben im Modus REALISTIC. Tauscht das Material pro Teil, denn flat() teilt es im ganzen Spiel. */
   function tone(group) {
     group.traverse((o) => {
@@ -84,6 +118,7 @@
       if (o.userData.vivid) { o.material = o.userData.vivid; delete o.userData.vivid; }
       polish(o);
       if (!FPS.sim || !o.material.isMeshStandardMaterial || o.material.transparent || o.material.emissive.getHex()) return;
+      if (group.userData.paint && painted(o)) { o.userData.vivid = o.material; o.material = camo(group.userData.paint, o.material); return; }
       const { h, s, l } = o.material.color.getHSL({});
       if (s < 0.3) return;
       const { roughness, metalness } = o.userData.vivid = o.material;

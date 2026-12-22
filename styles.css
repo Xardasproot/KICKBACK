@@ -390,6 +390,11 @@ h1 span { color: #ff7a3d; }
 .parts-slots h3 { font-size: 14px; letter-spacing: 3px; color: #ffd32a; }
 .parts-slots button { padding: 5px 12px; text-align: left; }
 .parts-slots small { display: block; margin-top: 2px; line-height: 1.3; }
+.parts-paints { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.parts-paints:empty { display: none; }
+.parts-paints h3 { font-size: 14px; letter-spacing: 3px; color: #ffd32a; }
+.parts-paints button { display: flex; align-items: center; gap: 8px; padding: 5px 12px; }
+.parts-paints i { width: 26px; height: 16px; border: 1px solid rgba(0, 0, 0, .5); }
 .parts-slots small:first-of-type { margin-top: 3px; }
 .parts-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 3px 28px; margin-top: 10px; padding-top: 10px; border-top: 2px solid #33445f; font-size: 13px; letter-spacing: 1px; }
 .parts-stats div { display: grid; grid-template-columns: 112px 1fr 58px 48px; align-items: center; gap: 8px; }

@@ -841,6 +841,7 @@
   match.senses = new FPS.Senses({ world, net, match, player, get soldier() { return soldier; }, sound, camera });
   const avalanche = new FPS.Avalanche({ scene, world, player, match, artillery, mayhem, smoke, debris, sound, rig, camera });
   const mountain = match.mountain = new FPS.Mountain({ world, net, match, player, smoke, sound, rig, camera });
+  const frost = new FPS.Frost({ scene, world, net, match, player, soldier: () => soldier, weapons, smoke, camera });
   match.crows = new FPS.Crows({ scene, world, net, match, player, bots: () => bots, sound, camera });
   match.express = new FPS.Express({ world, match, net, player, bots: () => bots, smoke, sound, rig });
   match.hazards = new FPS.Hazards({ world, net, match, player, bots: () => bots, explosions, fire, mayhem, sound, camera });
@@ -1143,6 +1144,7 @@
       match.crows.update(dt);
       avalanche.update(dt);
       mountain.update(dt, playing);
+      frost.update(dt);
       match.senses.update(dt);
       match.range.update(dt);
       fire.update(dt);

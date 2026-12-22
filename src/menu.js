@@ -222,7 +222,7 @@
 
     /** Aufsätze der Waffe (Haupt- oder Zweitwaffe): pro Platz eine Spalte mit Karten, darunter die Werte als Balken. */
     showParts(weapon) {
-      const { SLOTS, PARTS, options, list, stats, changes, apply, choose } = FPS.attachments;
+      const { SLOTS, PARTS, PAINTS, options, list, stats, changes, apply, choose, paint, paintable } = FPS.attachments;
       const button = (className, on, click, ...content) => {
         const b = make('button', className);
         b.type = 'button';
@@ -269,6 +269,17 @@
         slots.append(column);
       }
 
+      const paints = make('div', 'parts-paints');   // Anstrich: nur Optik, keine Werte
+      if (paintable(weapon)) {
+        paints.append(make('h3', '', 'PAINT'), button('', !paint(weapon), fit(['paint', null]), 'FACTORY'));
+        for (const [id, { name, colors }] of Object.entries(PAINTS)) {
+          const swatch = make('i');
+          const [a, b, c] = colors.map((v) => `#${v.toString(16).padStart(6, '0')}`);
+          swatch.style.background = `linear-gradient(115deg, ${a} 40%, ${b} 40% 70%, ${c} 70%)`;
+          paints.append(button('', paint(weapon) === id, fit(['paint', id]), swatch, name));
+        }
+      }
+
       // Balken: die Mitte ist die Waffe ohne Aufsätze, nach rechts wird es besser
       const table = make('div', 'parts-stats');
       const before = stats(base);
@@ -286,7 +297,7 @@
           make('i', '', same ? '' : `${change > 0 ? '+' : '−'}${Math.round(Math.abs(change) * 100)}%`));
         table.append(row);
       });
-      this.parts.replaceChildren(head, picture, slots, table);
+      this.parts.replaceChildren(head, picture, paints, slots, table);
       this.drawGear();
     }
 

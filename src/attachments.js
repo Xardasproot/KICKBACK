@@ -11,6 +11,15 @@
   const LONG = ['ar15', 'sniper', 'ak', 'famas', 'dmr', 'scar', 'kar', 'amr', 'garand', 'stg', 'svd', 'val', 'lmg', 'mg42', 'bar', 'pkm'];
 
   const SLOTS = { sight: 'SIGHT', muzzle: 'MUZZLE', mag: 'MAGAZINE', stock: 'STOCK', under: 'UNDERBARREL' };
+  // Anstriche der Kriegswaffen, nur Optik: Grundfarbe und zwei Flecken
+  const PAINTS = {
+    winter: { name: 'WINTER', colors: [0xc9d0d5, 0x8d99a2, 0x59646c] },
+    forest: { name: 'WOODLAND', colors: [0x4c5a36, 0x2e3a26, 0x7a6a48] },
+    desert: { name: 'DESERT', colors: [0x94805c, 0x6f5d3e, 0xab9874] },
+    night: { name: 'NIGHT OPS', colors: [0x252a31, 0x171a20, 0x39414c] },
+    rust: { name: 'VETERAN', colors: [0x57514a, 0x6e4027, 0x393734] }
+  };
+
   // war: nur in der Kriegssimulation. set: fester Wert statt Faktor.
   // mods: Faktor pro Wert. Fehlt der Wert in der Waffe (z. B. moveSpeedFactor), gilt 1 als Ausgangswert.
   const PARTS = {
@@ -66,6 +75,7 @@
     for (const slot of Object.keys(SLOTS)) {
       if (saved && fits(weapon, slot).includes(saved[slot])) chosen[weapon][slot] = saved[slot];
     }
+    if (saved && Object.hasOwn(PAINTS, saved.paint)) chosen[weapon].paint = saved.paint;
   }
 
   /** id = null: Platz leer lassen. */
@@ -213,6 +223,7 @@
   function dress(model, weapon, ids) {
     const mounts = MOUNTS[weapon];
     if (!mounts) return;
+    model.group.userData.paint = FPS.sim && chosen[weapon].paint ? PAINTS[chosen[weapon].paint].colors : null;
     model.muzzleHome ??= model.muzzle.position.clone();
     for (const part of model.extras || []) {
       part.removeFromParent();
@@ -249,5 +260,8 @@
     }
   }
 
-  FPS.attachments = { SLOTS, PARTS, options, apply, choose, stats, changes, dress, list: (weapon) => Object.values(chosen[weapon]).filter((id) => FPS.sim || !PARTS[id].war) };
+  FPS.attachments = { SLOTS, PARTS, options, apply, choose, stats, changes, dress, PAINTS,
+    paint: (weapon) => chosen[weapon].paint || null, paintable: (weapon) => FPS.sim && !!MOUNTS[weapon],
+    list: (weapon) => Object.keys(SLOTS).map((slot) => chosen[weapon][slot]).filter((id) => id && (FPS.sim || !PARTS[id].war))
+  };
 })();

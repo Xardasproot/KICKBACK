@@ -164,6 +164,15 @@
         pen.fillStyle = '#ffd32a'; pen.fillRect(px - 5 * k, py - 5 * k, 10 * k, 10 * k);
       }
       match.toys.mark(pen, place, k);
+      for (const ride of this.ctx.world.rides) {   // Seilbahn: Seil und fahrende Kabine, Aufzug: Kästchen
+        const [x, y] = place(ride.at.x, ride.at.z), r = 3 * k;
+        if (ride.sag) {
+          const [ax, ay] = place(ride.a.x, ride.a.z), [bx, by] = place(ride.b.x, ride.b.z);
+          pen.strokeStyle = 'rgba(20,20,20,.7)'; pen.lineWidth = 1.2; pen.beginPath(); pen.moveTo(ax, ay); pen.lineTo(bx, by); pen.stroke();
+        }
+        pen.fillStyle = '#ffd32a'; pen.strokeStyle = '#111'; pen.lineWidth = 1;
+        pen.fillRect(x - r / 2, y - r / 2, r, r); pen.strokeRect(x - r / 2, y - r / 2, r, r);
+      }
       for (const v of vehicles.list) {
         if (v.dead > 0) continue;
         const crew = vehicles.crewTeam(v);
