@@ -109,8 +109,9 @@
           pen.fillStyle = color; pen.font = `bold ${13 * k}px Bahnschrift, sans-serif`; pen.textAlign = 'center'; pen.textBaseline = 'middle'; pen.fillText(f.name, px, py + 1);
         }
         pen.globalAlpha = 1;
-      } else if (match.mode === 'koth') {
-        const [px, py] = edge(match.zone.position.x, match.zone.position.z);
+      } else if (match.mode === 'koth' || match.mode === 'wave') {
+        const at = match.mode === 'wave' ? match.stand.home : match.zone.position;
+        const [px, py] = edge(at.x, at.z);
         pen.strokeStyle = '#ffd32a'; pen.lineWidth = 2.5; pen.strokeRect(px - 6, py - 6, 12, 12);
       }
       for (const v of vehicles.list) {

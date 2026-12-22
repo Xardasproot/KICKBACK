@@ -620,8 +620,9 @@
     if (match.sim) soldier.reset();
   };
   match.onSim = () => {   // Kriegssimulation an oder aus: Waffenwerte, Anzeige und Auswahl umstellen
+    if (match.sim) for (const mark of decals.items) mark.visible = false;   // Brandflecken des letzten Matches
     if (borrowed && !match.fun) { borrowed = false; loadMap(net.map); }   // geliehene Fahrzeuge verschwinden vor jedem anderen Modus
-    else if (FPS.MAPS[net.map].extra && world.extra !== !!match.sim) loadMap(net.map);
+    else if (world.extra !== world.wants(net.map)) loadMap(net.map);
     const shown = match.fun ? 2 : match.sim ? 1 : 0;
     if (shown === simShown) return;
     simShown = shown;
@@ -742,6 +743,7 @@
   const equipment = match.equipment = new FPS.Equipment({ scene, world, net, match, player, bots: () => bots, projectiles, tactics, sound, hud, camera, eye: eyePosition });
   const night = match.night = new FPS.Night({ scene, match, sound, canvas: renderer.domElement });
   const missions = match.missions = bots.ctx.missions = new FPS.Missions({ scene, world, net, match, player, bots: () => bots, sound });
+  const stand = match.stand = bots.ctx.stand = new FPS.LastStand({ scene, world, net, match, player, bots: () => bots, artillery, projectiles, sound });
   const squad = match.squad = bots.ctx.squad = new FPS.Squad({ net, match, player, bots: () => bots, sound, aimPoint });
   // Modus MAYHEM: Feuer und Kriegsereignisse
   const fire = bots.ctx.fire = projectiles.ctx.fire = new FPS.Fire({ world, net, match, player, bots: () => bots, smoke, sound, camera });
@@ -1019,6 +1021,7 @@
       soldier.update(dt);
       equipment.update(dt);
       missions.update(dt);
+      stand.update(dt);
       fire.update(dt);
       mayhem.update(dt);
       tactics.update(dt);

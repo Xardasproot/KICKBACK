@@ -94,12 +94,17 @@
 
     // ---------- Jeden Frame ----------
     update(dt) {
+      const { match } = this.ctx;
       if (!this.active) { if (this.crates.size || this.case.visible) this.clear(); return; }
       this.drops(dt);
-      this.intel(dt);
+      if (match.mode !== 'wave') this.intel(dt);
     }
 
     spot(n) {
+      if (this.ctx.match.mode === 'wave') {   // LAST STAND: vor die Stellung, holen kostet Mut
+        const a = hash(n) * Math.PI * 2, { home } = this.ctx.match.stand;
+        return this.surface(home.x + Math.cos(a) * 17, home.z + Math.sin(a) * 17);
+      }
       const half = FPS.CONFIG.arena.half;
       return this.surface((hash(n * 3 + 1) - 0.5) * half * 1.3, (hash(n * 7 + 2) - 0.5) * half * 0.7);
     }

@@ -61,12 +61,17 @@
       this.sun.shadow.camera.updateProjectionMatrix();
       this.trimDrop = 0;
       FPS.MAPS[id].build(this);
-      this.extra = !!(FPS.sim && FPS.MAPS[id].extra);   // zusätzliche Kulisse nur in der Kriegssimulation
-      if (this.extra) FPS.MAPS[id].extra(this);
+      this.map = id;
+      this.extra = this.wants(id);
+      if (this.extra & 1) FPS.MAPS[id].extra(this);
+      if (this.extra & 2) FPS.fortify(this);
       this.bake();
       this.breakables.bake();
       return FPS.MAPS[id];
     }
+
+    /** Zusätzliche Bauten nur in der Kriegssimulation: 1 = Kulisse der Map, 2 = Stellung für LAST STAND. */
+    wants(id) { return FPS.sim ? (FPS.MAPS[id].extra ? 1 : 0) + (FPS.stand ? 2 : 0) : 0; }
 
     /** Schattenbereich der Kamera nachziehen, in groben Schritten, damit die Schatten nicht flimmern. */
     follow({ x, z }) {

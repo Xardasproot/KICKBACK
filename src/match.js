@@ -14,6 +14,7 @@
     real: { name: 'REALISTIC', info: 'Red vs Blue. War simulation: bullets fly, drop and go through walls. Armor, bleeding, stamina, counted magazines – and no crosshair or hit markers. First team to 20 kills wins. Best on FRONTLINE.', limit: 20, unit: ' kills', map: 'frontline', real: true, sim: true, teams: true },
     mad: { name: 'REALISTIC: MAYHEM', info: 'The war simulation without common sense: every weapon in the game unlocked, plus flamethrower, minigun, chicken cannon and a pocket nuke. A new war event every half minute. First team to 40 kills wins.', limit: 40, unit: ' kills', map: 'frontline', real: true, sim: true, fun: true, teams: true }
   };
+  MODES.wave = { name: 'REALISTIC: LAST STAND', info: 'You and up to four squad mates hold a position against eight waves. Attackers come with smoke, artillery and body armor. Ammo, armor and support points between the waves, only a few reinforcements. War simulation rules. Solo vs bots.', limit: 0, unit: ' kills', map: 'frontline', real: true, sim: true, solo: true, teams: true };
   const REAL_WEAPONS = ['ar15', 'lmg', 'shotgun', 'sniper', 'rocket', 'deagle'];
   // Party-Regeln, die der Host in der Lobby einschaltet (als Buchstaben-String übers Netz)
   const RULES = { b: 'Big heads', l: 'Low gravity', i: 'Instagib (one hit kills)', h: 'Short match (half the score limit)', c: 'CHAOS (a new random rule every 35 s)', n: 'Night battle (REALISTIC: flares and night vision)', f: 'Thick fog (REALISTIC)' };
@@ -83,7 +84,8 @@
   }
   let normalMovement = null;
   /** Langsame Bewegung der ernsten Modi an- oder abschalten; sim: dazu die Kriegssimulation (nur Modus REALISTIC). */
-  function setRealistic(on, sim = false, fun = false) {
+  function setRealistic(on, sim = false, fun = false, stand = false) {
+    FPS.stand = stand;
     if (on === FPS.realistic && sim === FPS.sim && fun === FPS.fun) return;
     if (FPS.realistic) swap(FPS.CONFIG.player, normalMovement);
     FPS.realistic = on;
@@ -233,6 +235,7 @@
 
     /** Sekunden bis zum Wiedereinstieg. Verteidiger in BREAKTHROUGH warten länger, sonst steht der Graben sofort wieder voll. */
     deathTime(id) {
+      if (this.mode === 'wave') return id === this.net.peer.id ? FPS.CONFIG.milsim.stand.death : 1e6;   // Bots holt laststand.js zurück
       if (this.sim) return (this.fun ? FPS.CONFIG.milsim.fun : FPS.CONFIG.milsim).deathTime;
       return this.real ? FPS.CONFIG.realism.deathTime + (this.conquest.push && this.teamOf(id) === 1 ? this.conquest.rate.hold : 0) : DEATH_TIME;
     }
@@ -290,6 +293,7 @@
       }
       if (msg.e !== 'died' || !this.mode || this.ending) return;
       this.conquest.death(id);
+      this.stand.death(id);
       this.party.turn(id);
       this.count(msg.by, id);
       if (this.party.id === 'boom' && this.onBoom) this.onBoom(this.net.remotes.get(id).group.position.clone().setY(this.net.remotes.get(id).group.position.y + 1));
@@ -367,6 +371,7 @@
 
     /** Host: Spieler zufällig auf Rot/Blau verteilen. Liefert die IDs des roten Teams (geht mit dem Start raus). */
     pickTeams() {
+      if (this.net.gameMode === 'wave') return this.stand.pickRed();
       const ids = [this.net.peer.id, ...this.net.remotes.keys()].sort(() => Math.random() - 0.5);
       return this.net.gameMode === 'inf' ? ids.slice(0, Math.ceil(ids.length / 6)) : ids.filter((id, i) => i % 2 === 0);
     }
@@ -380,7 +385,7 @@
       // trust boundary: Liste roter IDs vom Host, nur Strings
       this.red = new Set(Array.isArray(red) ? red.filter((id) => typeof id === 'string').slice(0, 32) : []);
       this.mode = mode;
-      setRealistic(this.real, this.sim, this.fun);
+      setRealistic(this.real, this.sim, this.fun, mode === 'wave');
       if (this.onSim) this.onSim();
       this.hud.root.classList.toggle('real', this.real);
       this.rules = this.net.rules;
@@ -417,7 +422,8 @@
         this.log(`${key('KeyQ')} SPOT · ${key('KeyG')} FRAG · ${key('KeyX')} SMOKE · ${key('KeyE')} VEHICLE · ${key('KeyF')} MG/REVIVE · ${key('KeyM')} MAP`);
       }
       this.clearPacks();
-      this.packs = (FPS.MAPS[this.net.map].packs || []).map(([x, z, y = 0]) => {
+      const home = mode === 'wave' ? FPS.standAt(this.player.space.world) : null;
+      this.packs = [...(FPS.MAPS[this.net.map].packs || []), ...(home ? [[home.x - 2, home.z, home.y]] : [])].map(([x, z, y = 0]) => {
         const mesh = this.sim ? supplyCrate() : new THREE.Group();
         if (!this.sim) mesh.add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), FPS.util.flat(0xffffff, { emissive: 0x335533 })));
         if (!this.sim) for (const [w, h] of [[0.7, 0.18], [0.18, 0.7]]) mesh.add(new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.64), FPS.util.flat(0x2ed573, { emissive: 0x1a7a40 })));
@@ -440,6 +446,7 @@
         this.packs.push({ mesh, timer: 0, power: true, turn: i });
       });
       if (this.conquest.active) this.conquest.start(); else this.conquest.stop();
+      if (mode === 'wave') this.stand.start();
       this.respawn();
       if (this.forced && this.onWeapon) this.onWeapon(this.forced);
       if (this.onStart) this.onStart();
@@ -487,7 +494,7 @@
         ['deaths', 'PUNCHING BAG', (v) => `${v} deaths`]
       ].filter(([key, , , min = 1]) => top(key)[key] >= min).map(([key, title, text]) => `★ ${title}: ${top(key).name} (${text(top(key)[key])})`);
       this.banner.textContent = `${this.winner} WINS`;
-      for (const [text, name] of [[this.lastBoard || '', ''], [awards.join('\n'), 'awards'], ...(this.sim ? [[this.soldier.report, 'awards']] : []), [this.progress, 'awards']]) {
+      for (const [text, name] of [[this.lastBoard || '', ''], [awards.join('\n'), 'awards'], ...(this.mode === 'wave' ? [[this.stand.report || '', 'awards']] : []), ...(this.sim ? [[this.soldier.report, 'awards']] : []), [this.progress, 'awards']]) {
         const block = document.createElement('small');
         block.className = name;
         block.textContent = text;
@@ -676,7 +683,7 @@
     respawn() {
       const map = FPS.MAPS[this.net.map];
       const spawns = map.sides && this.teams ? map.spawns.filter((_, i) => i % 2 === this.teamOf(this.net.peer.id)) : map.spawns;
-      FPS.CONFIG.arena.spawn = (this.conquest.active && this.conquest.spot(this.conquest.flags.find((f) => f.name === this.conquest.choice), this.teamOf(this.net.peer.id))) || this.safest(spawns);
+      FPS.CONFIG.arena.spawn = (this.conquest.active && this.conquest.spot(this.conquest.flags.find((f) => f.name === this.conquest.choice), this.teamOf(this.net.peer.id))) || (this.mode === 'wave' && this.stand.seat()) || this.safest(spawns);
       this.player.spawn();
       if (this.onRespawn) this.onRespawn();
       this.hp = MAX_HP;
@@ -886,7 +893,7 @@
       this.safe -= dt;
       if (this.dead > 0) {
         if (!this.medic.helper) this.dead -= dt;   // solange jemand hilft, wartet der Respawn
-        if (this.dead <= 0) this.respawn();
+        if (this.dead <= 0 && !this.stand.spent()) this.respawn();
       }
       this.updatePacks(dt);
       if (this.mode === 'bomb') this.updateBomb(dt);
@@ -934,6 +941,7 @@
         : this.mode === 'conq' ? ` · YOU ARE ${TEAMS[myTeam].name}`
         : this.mode === 'brk' ? (myTeam ? ' · DEFEND THE SECTOR' : ' · ATTACK THE SECTOR')
         : this.mode === 'inf' ? ''
+        : this.mode === 'wave' ? this.stand.text
         : teams ? ` · RED ${teamScore[0]} : ${teamScore[1]} BLUE · YOU ARE ${TEAMS[myTeam].name}` : '';
       this.status.textContent = `${cfg.name} · YOU ${this.net.score}${limit ? `/${limit}` : ''}${cfg.unit}${extra}${this.party.text}${this.safe > 0 ? ' · SPAWN PROTECTION' : ''}${this.xray > 0 ? ` · WALLHACK ${Math.ceil(this.xray)}s` : ''}`;
       this.hpBar.style.width = `${Math.min(100, Math.max(0, this.hp))}%`;

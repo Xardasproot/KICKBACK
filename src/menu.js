@@ -423,7 +423,9 @@
         li.textContent = text;
         return li;
       }));
+      if (!local && FPS.MODES[this.net.gameMode].solo) this.net.gameMode = 'dm';   // ohne Bots geht das nicht
       for (const b of this.modeButtons) {
+        b.classList.toggle('hidden', !!FPS.MODES[b.dataset.mode].solo && !local);
         b.setAttribute('aria-checked', String(b.dataset.mode === this.net.gameMode));
         b.disabled = !host;
       }

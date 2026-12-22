@@ -129,6 +129,8 @@
       const { match, net, conquest } = this.ctx;
       const map = FPS.MAPS[net.map];
       bot.player.spawn();
+      const { stand } = this.ctx;
+      if (stand.active) stand.arm(bot);
       bot.reset();
       let at;
       // CONQUEST: meist an einer eigenen Flagge nahe der Front, sonst am Hauptquartier (dort stehen die Fahrzeuge)
@@ -136,7 +138,8 @@
       const gap = (f) => Math.min(...conquest.open.filter((o) => o.owner !== team).map((o) => Math.hypot(o.x - f.x, o.z - f.z)));
       const owned = conquest.active ? conquest.options(team).slice(1).sort((a, b) => gap(a) - gap(b)).slice(0, 2) : [];
       const deploy = owned.length && Math.random() < 0.75 && conquest.spot(pick(owned), team);
-      if (deploy) {
+      if (stand.active) at = stand.place(bot, this.nav);
+      else if (deploy) {
         at = this.nav.at(this.nav.near(deploy[0], this.ground(deploy[0], deploy[1]), deploy[1]));
         bot.player.yaw = deploy[2];
       } else if (map.sides && match.teams) {
