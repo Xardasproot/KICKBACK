@@ -1109,11 +1109,12 @@
       if (match.fun) mayhem.control(dt, input);
       match.range.control(input);
       if (match.sim) soldier.control(dt, input);
+      else if (match.real) player.lie(dt, input);
       equipment.control(input);
       squad.control(input);
       night.control(input);
       tactics.control(dt, input);
-      if (!cheats.frame(dt, input)) player.update(dt, input, weapons.ads > 0.5, (current.cfg.moveSpeedFactor || 1) * slow * match.speedFactor * (match.sim ? soldier.pace : 1));
+      if (!cheats.frame(dt, input)) player.update(dt, input, weapons.ads > 0.5, (current.cfg.moveSpeedFactor || 1) * slow * match.speedFactor * (match.sim ? soldier.pace : player.prone ? FPS.CONFIG.milsim.proneSpeed / FPS.CONFIG.player.speed : 1));
       // Sprungpads
       for (const pad of world.pads) {
         const p = player.position;

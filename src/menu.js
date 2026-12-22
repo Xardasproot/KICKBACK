@@ -18,9 +18,9 @@
     && Object.entries(FPS.MODES).every(([id, mode]) => !mode.map || fits(id, mode.map)), 'menu: fits');
   // Kurzbeschreibung auf den Modus-Knöpfen der Kriegssimulation
   const MODE_TAGS = {
-    real: 'Red vs Blue, first to 20 kills', conq: 'Capture flags, drive tanks', brk: 'Attack or hold, sector by sector', convoy: 'Escort or stop the truck',
+    real: 'Red vs Blue, first to 50 kills', conq: 'Capture flags, drive tanks', brk: 'Attack or hold, sector by sector', convoy: 'Escort or stop the truck',
     elim: 'Rounds without respawn', sab: 'Plant or defuse the charge', wave: 'Survive 8 waves', dead: '10 waves of zombies',
-    drill: 'Try every weapon in peace', mad: 'All weapons, crazy events', race: 'New weapon with every kill'
+    drill: 'Try every weapon in peace', mad: 'All weapons, crazy events', race: 'New weapon every second kill'
   };
   const modeLabel = (id) => (id === 'real' ? 'TEAM BATTLE' : FPS.MODES[id].name.replace('REALISTIC: ', ''));
   // Waffen der Kriegssimulation nach Art, damit nie alle auf einmal zu sehen sind
@@ -363,12 +363,13 @@
       if (this.gear !== 'keys') return;
       const key = FPS.keys.name;
       const both = [[key('KeyF'), 'Machine gun, artillery · hold: revive a mate'], [key('KeyE'), 'Get into or out of a vehicle'], ['3 / 4 / 5', 'Recon, barrage, air strike'], ['1 / 2 / WHEEL', 'Switch weapon'], [key('KeyM'), 'Big map'], [key('KeyN'), 'Scoreboard'], ['TAB / ESC', 'This menu']];
+      const climb = [`HOLD ${key('Space')}`, 'Climb a ledge (with W)'];
       const keys = this.sim ? [
-        [key('ShiftLeft'), 'Sprint · while aiming: hold breath'], [key('KeyC'), 'Crouch'], [key('KeyZ'), 'Prone'], [`${key('KeyQ')} / ${key('KeyE')}`, 'Lean left / right'],
+        [key('ShiftLeft'), 'Sprint · while aiming: hold breath'], [key('KeyC'), 'Crouch'], [key('KeyZ'), 'Prone'], climb, [`${key('KeyQ')} / ${key('KeyE')}`, 'Lean left / right'],
         [key('KeyR'), 'Reload · hold: check the magazine'], [key('KeyB'), 'Fire mode'], [key('KeyH'), 'Hold: bandage a wound'], [key('KeyT'), 'Report contact'],
         [key('KeyG'), 'Grenade'], [key('KeyX'), 'Smoke'], ['6', 'Claymore'], ['7', 'Drone'], [key('KeyL'), 'Night vision (at night)'], [key('KeyO'), 'Squad orders'], ...both
       ] : [
-        [key('ShiftLeft'), 'Sprint'], [key('KeyC'), 'Crouch'], [key('KeyQ'), 'Spot an enemy'], [key('KeyR'), 'Reload'], [key('KeyG'), 'Grenade'], [key('KeyX'), 'Smoke'], ...both
+        [key('ShiftLeft'), 'Sprint'], [key('KeyC'), 'Crouch'], [key('KeyZ'), 'Prone'], climb, [key('KeyQ'), 'Spot an enemy'], [key('KeyR'), 'Reload'], [key('KeyG'), 'Grenade'], [key('KeyX'), 'Smoke'], ...both
       ];
       this.warKeys.replaceChildren(...keys.map(([name, text]) => {
         const row = make('div');

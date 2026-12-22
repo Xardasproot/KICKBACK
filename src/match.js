@@ -1,29 +1,29 @@
 // Spielmodi im Raum: der Host startet ein Match, gespielt wird, bis einer das Ziel erreicht.
 // Jeder zählt seine eigenen Punkte und schickt sie mit der Position mit; der Host entscheidet, wer gewonnen hat.
 (() => {
-  const LADDER = ['ar15', 'shotgun', 'sniper', 'rail', 'shotgun', 'sniper'];   // Gun Game: Waffe pro Stufe
+  const LADDER = ['ar15', 'shotgun', 'sniper', 'rail', 'shotgun', 'sniper'].flatMap((id) => [id, id]);   // Gun Game: Waffe pro Kill, jede Stufe zwei Kills
   const MODES = {
-    dm: { name: 'DEATHMATCH', info: 'Free for all. First to 10 kills wins.', limit: 10, unit: ' kills' },
-    koth: { name: 'KING OF THE HILL', info: 'Stand in the glowing zone to score. First to 60 seconds wins. Kills don\'t count.', limit: 60, unit: 's' },
-    tdm: { name: 'TEAM DEATHMATCH', info: 'Red vs Blue, teams are shuffled by the host. First team to 15 kills wins. No friendly fire.', limit: 15, unit: ' kills', teams: true },
-    gg: { name: 'GUN GAME', info: 'Every kill gives you the next weapon: AR-15 → Super Shotgun → Sniper → Rail-Cannon → Shotgun → Sniper. First through the ladder wins.', limit: LADDER.length, unit: ' kills' },
-    bomb: { name: 'HOT POTATO', info: 'One player carries a ticking bomb. Kick (V) or touch someone to pass it on. When it blows, everyone else scores. First to 5. Guns only push.', limit: 5, unit: ' pts' },
+    dm: { name: 'DEATHMATCH', info: 'Free for all. First to 25 kills wins.', limit: 25, unit: ' kills' },
+    koth: { name: 'KING OF THE HILL', info: 'Stand in the glowing zone to score. First to 120 seconds wins. Kills don\'t count.', limit: 120, unit: 's' },
+    tdm: { name: 'TEAM DEATHMATCH', info: 'Red vs Blue, teams are shuffled by the host. First team to 40 kills wins. No friendly fire.', limit: 40, unit: ' kills', teams: true },
+    gg: { name: 'GUN GAME', info: 'Every second kill gives you the next weapon: AR-15 → Super Shotgun → Sniper → Rail-Cannon → Shotgun → Sniper. First through the ladder wins.', limit: LADDER.length, unit: ' kills' },
+    bomb: { name: 'HOT POTATO', info: 'One player carries a ticking bomb. Kick (V) or touch someone to pass it on. When it blows, everyone else scores. First to 10. Guns only push.', limit: 10, unit: ' pts' },
     conq: { name: 'CONQUEST', info: 'Red vs Blue on IRON VALLEY: capture flags, drive tanks and jeeps, call in air strikes. Every death costs a ticket, holding fewer flags bleeds them. Realistic movement and damage.', limit: 0, unit: ' pts', map: 'valley', real: true, teams: true },
     brk: { name: 'BREAKTHROUGH', info: 'Red attacks, Blue defends. Take most flags of a sector to open the next one – taken flags stay taken. Red wins with the last flag, Blue wins when Red runs out of tickets. Great on FRONTLINE and IRON VALLEY.', limit: 0, unit: ' pts', map: 'frontline', real: true, teams: true },
-    inf: { name: 'INFECTED', info: 'One player is infected and hunts with claws and hook. Whoever dies joins the hunt. Survive 2:00 to win.', limit: 0, unit: ' kills', teams: true },
-    real: { name: 'REALISTIC', info: 'Red vs Blue. War simulation: bullets fly, drop and go through walls. Armor, bleeding, stamina, counted magazines – and no crosshair or hit markers. First team to 20 kills wins. Best on FRONTLINE.', limit: 20, unit: ' kills', map: 'frontline', real: true, sim: true, teams: true },
-    mad: { name: 'REALISTIC: MAYHEM', info: 'The war simulation without common sense: every weapon in the game unlocked, plus flamethrower, minigun, chicken cannon and a pocket nuke. A new war event every half minute. First team to 40 kills wins.', limit: 40, unit: ' kills', map: 'frontline', real: true, sim: true, fun: true, teams: true }
+    inf: { name: 'INFECTED', info: 'One player is infected and hunts with claws and hook. Whoever dies twice joins the hunt. Survive 3:00 to win.', limit: 0, unit: ' kills', teams: true },
+    real: { name: 'REALISTIC', info: 'Red vs Blue. War simulation: bullets fly, drop and go through walls. Armor, bleeding, stamina, counted magazines – and no crosshair or hit markers. First team to 50 kills wins. Best on FRONTLINE.', limit: 50, unit: ' kills', map: 'frontline', real: true, sim: true, teams: true },
+    mad: { name: 'REALISTIC: MAYHEM', info: 'The war simulation without common sense: every weapon in the game unlocked, plus flamethrower, minigun, chicken cannon and a pocket nuke. A new war event every half minute. First team to 80 kills wins.', limit: 80, unit: ' kills', map: 'frontline', real: true, sim: true, fun: true, teams: true }
   };
   MODES.wave = { name: 'REALISTIC: LAST STAND', info: 'You and up to four squad mates hold a position against eight waves. Attackers come with smoke, artillery and body armor. Ammo, armor and support points between the waves, only a few reinforcements. War simulation rules. Solo vs bots.', limit: 0, unit: ' kills', map: 'frontline', real: true, sim: true, solo: true, teams: true };
   MODES.dead = { name: 'REALISTIC: NIGHT OF THE DEAD', info: 'Ten waves of the undead at night. They have no guns, no fear and no pulse: shoot the head. Runners, exploding bloaters and brutes join in later. After every second wave a crate brings a weapon that is banned everywhere else. Solo with up to four squad mates.', limit: 0, unit: ' kills', map: 'city', real: true, sim: true, solo: true, teams: true, hold: true, undead: true };
   MODES.wave.hold = true;
-  MODES.elim = { name: 'REALISTIC: ONE LIFE', info: 'Red vs Blue in rounds. No respawn: whoever falls watches until the round is over, unless a mate revives them in time. Three minutes per round, first team to win 4 rounds. War simulation rules.', limit: 0, unit: ' kills', map: 'city', real: true, sim: true, teams: true, rounds: true };
-  MODES.sab = { name: 'REALISTIC: SABOTAGE', info: 'Rounds without respawn. Attackers plant a charge at ammo depot A or B (hold F), defenders stop them or defuse it. Teams swap roles every round, first to win 4 rounds. War simulation rules.', limit: 0, unit: ' points', map: 'jungle', real: true, sim: true, teams: true, rounds: true };
+  MODES.elim = { name: 'REALISTIC: ONE LIFE', info: 'Red vs Blue in rounds. No respawn: whoever falls watches until the round is over, unless a mate revives them in time. Four minutes per round, first team to win 6 rounds. War simulation rules.', limit: 0, unit: ' kills', map: 'city', real: true, sim: true, teams: true, rounds: true };
+  MODES.sab = { name: 'REALISTIC: SABOTAGE', info: 'Rounds without respawn. Attackers plant a charge at ammo depot A or B (hold F), defenders stop them or defuse it. Teams swap roles every round, first to win 6 rounds. War simulation rules.', limit: 0, unit: ' points', map: 'jungle', real: true, sim: true, teams: true, rounds: true };
   MODES.convoy = { name: 'REALISTIC: CONVOY', info: 'Red escorts a supply truck across the whole map, Blue stops it. It drives with an escort, crawls without one and stops as long as a Blue soldier stands next to it. Two checkpoints add time. Ammo comes from the truck. War simulation rules.', limit: 0, unit: ' kills', map: 'valley', real: true, sim: true, teams: true };
   MODES.drill = { name: 'REALISTIC: FIRING RANGE', info: 'Try every weapon of the war simulation in peace: targets from 15 to 300 m, moving targets and walls to shoot through. Every hit is reported with zone, armor, damage and distance. Arrow keys switch weapons. Solo vs bots.', limit: 0, unit: ' kills', map: 'range', real: true, sim: true, solo: true, teams: true };
-  // ARMS RACE: Waffe pro Kill, von brauchbar bis verrückt
-  const RACE = ['ar15', 'ppsh', 'pump', 'garand', 'crossbow', 'mg42', 'revolver', 'flamer', 'blunder', 'tesla', 'cowgun', 'luger', 'davy'];
-  MODES.race = { name: 'REALISTIC: ARMS RACE', info: 'Free for all with war simulation ballistics. Every kill hands you the next of 13 weapons, from the M4A1 through flamethrower and cow cannon to the pocket nuke. A knife kill also throws the victim back one step. First through the ladder wins.', limit: RACE.length, unit: ' kills', map: 'metro', real: true, sim: true, fun: true, calm: true };
+  // ARMS RACE: Waffe pro Kill (jede Stufe zwei), von brauchbar bis verrückt
+  const RACE = ['ar15', 'ppsh', 'pump', 'garand', 'crossbow', 'mg42', 'revolver', 'flamer', 'blunder', 'tesla', 'cowgun', 'luger', 'davy'].flatMap((id) => [id, id]);
+  MODES.race = { name: 'REALISTIC: ARMS RACE', info: 'Free for all with war simulation ballistics. Every second kill hands you the next of 13 weapons, from the M4A1 through flamethrower and cow cannon to the pocket nuke. A knife kill also throws the victim back one step. First through the ladder wins.', limit: RACE.length, unit: ' kills', map: 'metro', real: true, sim: true, fun: true, calm: true };
   const REAL_WEAPONS = ['ar15', 'lmg', 'shotgun', 'sniper', 'rocket', 'deagle'];
   // Party-Regeln, die der Host in der Lobby einschaltet (als Buchstaben-String übers Netz)
   const RULES = { b: 'Big heads', l: 'Low gravity', i: 'Instagib (one hit kills)', h: 'Short match (half the score limit)', c: 'CHAOS (a new random rule every 35 s)', n: 'Night battle (REALISTIC: flares and night vision)', f: 'Thick fog (REALISTIC)' };
@@ -308,7 +308,7 @@
       if (msg.e !== 'died' || !this.mode || this.ending) return;
       this.conquest.death(id);
       this.stand.death(id);
-      this.party.turn(id);
+      this.party.fell(id);
       this.count(msg.by, id);
       if (this.party.id === 'boom' && this.onBoom) this.onBoom(this.net.remotes.get(id).group.position.clone().setY(this.net.remotes.get(id).group.position.y + 1));
       if (this.grim) {   // Nebel des Krieges: gemeldet werden nur eigene Verluste, Abschüsse bestätigt niemand
@@ -426,18 +426,18 @@
       const rules = [...this.rules].filter((r) => this.sim || !'nf'.includes(r)).map((r) => RULES[r].split(' (')[0].toUpperCase());
       this.log(`${MODES[mode].name}${rules.length ? ` + ${rules.join(' + ')}` : ''} – GO!`, true);
       if (this.steps && this.sim) {
-        this.log(`EVERY KILL: NEXT WEAPON · KNIFE KILL (${FPS.keys.name('KeyV')}): VICTIM DROPS ONE STEP`);
+        this.log(`EVERY SECOND KILL: NEXT WEAPON · KNIFE KILL (${FPS.keys.name('KeyV')}): VICTIM LOSES A KILL`);
         this.log('AMMO NEVER RUNS OUT · WOUNDS HEAL BY THEMSELVES · NO SUPPORT CALLS');
       } else if (this.fun) {
         this.log('ALL WEAPONS UNLOCKED · AMMO NEVER RUNS OUT · WOUNDS HEAL BY THEMSELVES');
         this.log(`A WAR EVENT EVERY HALF MINUTE · 3 – 0 SUPPORT CALLS · ${FPS.keys.name('KeyM')} MAP`);
       } else if (this.sim) {
         const key = FPS.keys.name;
-        this.log(`${key('KeyZ')} PRONE · ${key('KeyQ')}/${key('KeyE')} LEAN · ${key('KeyR')} RELOAD (HOLD: CHECK MAG) · ${key('KeyB')} FIRE MODE · HOLD ${key('KeyH')} BANDAGE`);
+        this.log(`${key('KeyZ')} PRONE · HOLD ${key('Space')} CLIMB · ${key('KeyQ')}/${key('KeyE')} LEAN · ${key('KeyR')} RELOAD (HOLD: CHECK MAG) · ${key('KeyB')} FIRE MODE · HOLD ${key('KeyH')} BANDAGE`);
         this.log(`SHIFT + AIM: HOLD BREATH · ${key('KeyT')} REPORT CONTACT · ${key('KeyG')} FRAG · ${key('KeyX')} SMOKE · ${key('KeyF')} MG/REVIVE · ${key('KeyM')} MAP`);
       } else if (MODES[mode].real) {   // die Tastenhilfe unten ist hier ausgeblendet
         const key = FPS.keys.name;
-        this.log(`${key('KeyQ')} SPOT · ${key('KeyG')} FRAG · ${key('KeyX')} SMOKE · ${key('KeyE')} VEHICLE · ${key('KeyF')} MG/REVIVE · ${key('KeyM')} MAP`);
+        this.log(`${key('KeyZ')} PRONE · HOLD ${key('Space')} CLIMB · ${key('KeyQ')} SPOT · ${key('KeyG')} FRAG · ${key('KeyX')} SMOKE · ${key('KeyE')} VEHICLE · ${key('KeyF')} MG/REVIVE · ${key('KeyM')} MAP`);
       }
       this.clearPacks();
       const home = this.holds ? FPS.standAt(this.player.space.world) : null;
@@ -843,7 +843,7 @@
       const at = [...this.player.position.toArray(), this.player.yaw].map((v) => Math.round(v * 100) / 100);
       this.net.event({ e: 'died', by: from || undefined, w: cause, k: velocity, a: at, n: head ? 1 : undefined });
       this.conquest.death(this.net.peer.id);
-      this.party.turn(this.net.peer.id);
+      this.party.fell(this.net.peer.id);
       this.count(from, this.net.peer.id);
       this.setback(this.net, from, cause);
       this.stats.deaths++;

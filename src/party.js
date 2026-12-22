@@ -16,7 +16,8 @@
   ];
   const CHAOS_TIME = 35;
   const CHAOS_FIRST = 6;            // Sekunden bis zur ersten Regel
-  const ROUND = 120;                // INFECTED: so lange müssen die Überlebenden durchhalten
+  const ROUND = 180;                // INFECTED: so lange müssen die Überlebenden durchhalten
+  const LIVES = 2;                  // INFECTED: beim wievielten Tod man die Seite wechselt
   const BOOM = { radius: 7, launchSpeed: 24, launchLift: 14 };
   const MELEE = ['kick', 'infect', 'hook', 'hot', 'bomb'];
 
@@ -41,6 +42,7 @@
       this.time = CHAOS_FIRST;
       this.burn = this.sync = 0;
       this.last = false;
+      this.falls = new Map();       // INFECTED: Tode der Überlebenden
     }
 
     get chaotic() {
@@ -86,7 +88,16 @@
       return this.ids.filter((id) => !this.match.red.has(id));
     }
 
-    /** Wer stirbt, wechselt die Seite. */
+    /** Ein Überlebender ist gefallen: erst der letzte Tod macht ihn zum Infizierten. */
+    fell(id) {
+      if (!this.active || this.match.red.has(id)) return;
+      const falls = (this.falls.get(id) || 0) + 1;
+      this.falls.set(id, falls);
+      if (falls >= LIVES) this.turn(id);
+      else if (id === this.match.net.peer.id) this.match.announce('LAST LIFE');
+    }
+
+    /** Wechselt auf die Seite der Infizierten. */
     turn(id) {
       const { match } = this;
       if (!this.active || match.red.has(id)) return;

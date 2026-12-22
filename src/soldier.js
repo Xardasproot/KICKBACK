@@ -104,21 +104,7 @@
       const w = weapons.current;
       const moving = player.speed > 0.6;
 
-      // Hinlegen (Z), aufstehen mit Z, C oder Leertaste
-      if (input.pressed.has('KeyZ') || (player.prone && (input.pressed.has('KeyC') || input.pressed.has('Space')))) {
-        input.pressed.delete('Space');
-        input.pressed.delete('KeyC');
-        if (!player.prone) { if (player.onGround && !player.mantle) { player.prone = true; player.crouched = false; this.ready = 0; sound.land(); } }
-        else if (player.canStand()) player.prone = false;
-        else if (player.canStand(FPS.CONFIG.player.move.crouchHeight)) { player.prone = false; player.crouched = true; }
-      }
-      if (player.prone) {
-        input.pressed.delete('Space');
-        input.keys.delete('Space');
-        input.keys.delete('KeyC');
-        input.keys.delete('ShiftRight');
-        if (!input.aim) input.keys.delete('ShiftLeft');
-      }
+      if (player.lie(dt, input)) this.ready = 0;
 
       // Ausdauer: Rennen, Springen, Klettern
       const wants = input.down('ShiftLeft') || input.down('ShiftRight');
@@ -202,7 +188,6 @@
       // Nach dem Rennen braucht die Waffe einen Moment, bis sie oben ist
       this.ready = this.sprinting || player.mantle || this.treating || (player.prone && player.proneBlend < 0.8) ? Math.max(0, this.ready - dt * 6) : Math.min(1, this.ready + dt / (0.24 * this.cfg.handling));
 
-      player.proneBlend = damp(player.proneBlend, player.prone ? 1 : 0, 7, dt);
       rig.breathAmount = this.sway * FPS.util.smooth(weapons.ads);
       rig.breathRate = this.holding ? 0.6 : 1 + (1 - this.stamina) * 1.6;
     }

@@ -17,15 +17,15 @@ The start screen asks which game you want: **MOVEMENT SHOOTER** or **WAR SIMULAT
 One player clicks **CREATE ROOM** and shares the 5-character code, the others enter it and click **JOIN**. Everyone lands in the **lobby**: player list, chat, map and game mode (the host picks) and **START MATCH** (host only). **FREE ROAM** just runs around without a match. Browsers connect directly (WebRTC via PeerJS); the host relays everything.
 
 Game modes (100 HP; all weapons allowed – Supernova and Ragnarök blasts kill everyone in range):
-- **Deathmatch** – free for all, first to 10 kills wins.
-- **King of the Hill** – stand in the glowing ring (OUTPOST: on top of the hill) to score, first to 60 seconds wins.
-- **Team Deathmatch** – Red vs Blue (the host shuffles the teams), first team to 15 kills wins, no friendly fire.
-- **Gun Game** – every kill gives you the next weapon (AR-15 → Super Shotgun → Sniper → Rail-Cannon → Super Shotgun → Sniper), first through the ladder wins.
-- **Hot Potato** – one player carries a bomb with a 15 s fuse. Kick or touch someone to pass it on; when it blows, everyone else scores. First to 5. Guns only push.
-- **Realistic** – Red vs Blue, slow movement: no hook, dash, slide, double jump, slam or wallrun, no recoil jumps. Damage × 1.7, 7 s respawn (**Space** deploys earlier), hold **F** next to a fallen mate to revive them, no crosshair, inaccurate from the hip, no killstreaks or power-ups, enemy names hidden. Only AR-15, LMG, Super Shotgun, Sniper, Rocket Launcher and Deagle. Same grenades, spotting and support as Conquest. First team to 20 kills. Values: `realistic` and `realism` in `src/config.js`.
+- **Deathmatch** – free for all, first to 25 kills wins.
+- **King of the Hill** – stand in the glowing ring (OUTPOST: on top of the hill) to score, first to 120 seconds wins.
+- **Team Deathmatch** – Red vs Blue (the host shuffles the teams), first team to 40 kills wins, no friendly fire.
+- **Gun Game** – every second kill gives you the next weapon (AR-15 → Super Shotgun → Sniper → Rail-Cannon → Super Shotgun → Sniper), first through the ladder wins.
+- **Hot Potato** – one player carries a bomb with a 15 s fuse. Kick or touch someone to pass it on; when it blows, everyone else scores. First to 10. Guns only push.
+- **Realistic** – Red vs Blue, slow movement: no hook, dash, slide, double jump, slam or wallrun, no recoil jumps. Damage × 1.7, 7 s respawn (**Space** deploys earlier), hold **F** next to a fallen mate to revive them, no crosshair, inaccurate from the hip, no killstreaks or power-ups, enemy names hidden. Only AR-15, LMG, Super Shotgun, Sniper, Rocket Launcher and Deagle. Same grenades, spotting and support as Conquest. First team to 50 kills. Values: `realistic` and `realism` in `src/config.js`.
 - **Conquest** – Red vs Blue with the Realistic rules, made for IRON VALLEY: see below.
-- **Breakthrough** – the flags of Conquest, one sector after the other: Red attacks from the south, Blue defends. Taken flags stay taken, and most of a sector's flags (2 of 3) open the next one. Red wins with the last flag, Blue wins when Red has no tickets left (70, plus 12 per flag; fewer on IRON VALLEY). On FRONTLINE defenders wait 10 s longer to redeploy, so a won fight opens a gap. Made for FRONTLINE, great on IRON VALLEY. Values: `breakthrough` in `src/config.js`.
-- **Infected** – one player (one in six) starts infected: no gun, but claws (left click) and the hook. Whoever dies joins the hunt. Survive 2 minutes to win.
+- **Breakthrough** – the flags of Conquest, one sector after the other: Red attacks from the south, Blue defends. Taken flags stay taken, and most of a sector's flags (2 of 3) open the next one. Red wins with the last flag, Blue wins when Red has no tickets left (140, plus 24 per flag; fewer on IRON VALLEY). On FRONTLINE defenders wait 8 s longer to redeploy, so a won fight opens a gap. Made for FRONTLINE, great on IRON VALLEY. Values: `breakthrough` in `src/config.js`.
+- **Infected** – one player (one in six) starts infected: no gun, but claws (left click) and the hook. Whoever dies twice joins the hunt. Survive 3 minutes to win.
 
 Party rules (host ticks them in the lobby): **Big heads**, **Low gravity**, **Instagib**, **Short match** (half the score limit, tickets and time) and **CHAOS**: every 35 seconds a new random rule (giants, tiny players, kicks only, bouncy bullets, exploding bodies …; not in the serious modes). At the end the winner, the final ranking and awards (MVP, On fire, Eagle eye, Kickboxer, Punching bag) are shown. Players who join while a match is running jump straight in.
 
@@ -60,7 +60,7 @@ All modes called **REALISTIC** share their own rules, weapons and bots. Nothing 
 
 | Key | Action in the simulation |
 |---|---|
-| C / Z | Crouch / prone |
+| C / Z (German keyboards: Y or Z) | Crouch / prone (also in Conquest and Breakthrough) |
 | Q / E | Lean |
 | Shift while aiming | Hold breath |
 | R / R (hold) | Reload / check the magazine |
@@ -211,7 +211,7 @@ KICKBACK is a movement shooter. Speed is carried, not braked:
 - **Double jump:** one extra jump in the air, redirects toward the held direction. Refreshed on the ground and on walls.
 - **Dash (Q):** hard push in the movement direction (no input: view direction), also in the air. Two charges that recharge.
 - **Slam (C in the air):** straight down, the shockwave on impact flings enemies away. Keep C held to go straight into a slide with extra boost.
-- **Climbing:** Push W against a ledge up to about 2 m high while in the air – you pull yourself up automatically.
+- **Climbing:** Push W against a ledge up to about 2 m high while in the air – you pull yourself up automatically. In the war simulation only while you hold **Space**.
 - **Crouch (C slowly):** smaller and slower; under obstacles you stay crouched.
 
 Field of view, speed lines and speedometer react to speed. All values are in `src/config.js` under `player.move`.

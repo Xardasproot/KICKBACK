@@ -2,6 +2,7 @@
 (() => {
   const { damp } = FPS.util;
   const MAX_SLOPE = 1.5;   // steilster begehbarer Hang (Höhe pro Meter)
+  const CLIMB_HOLD = 0.15;   // so lange (Sekunden in der Luft) muss die Leertaste gehalten sein, bis man klettert (Kriegssimulation)
 
   class Player {
     /** space: Raum-Abfragen der Welt (world.space). */
@@ -77,6 +78,32 @@
       this.side.set(0, 0, 0);
       this.slideBlend = this.crouchBlend = this.wallBlend = this.speedBlend = this.wallTilt = this.slideTilt = this.tumble = this.speed = 0;
       this.onGround = true;
+    }
+
+    /** Hinlegen und aufstehen (nur Kriegssimulation), vor der Bewegung. Liefert true, wenn man sich gerade hinwirft. */
+    lie(dt, input) {
+      let down = false;
+      // KeyY dazu: auf deutschen Tastaturen liegen Y und Z vertauscht
+      if (input.pressed.has('KeyZ') || input.pressed.has('KeyY') || (this.prone && (input.pressed.has('KeyC') || input.pressed.has('Space')))) {
+        input.pressed.delete('Space');
+        input.pressed.delete('KeyC');
+        if (!this.prone) {
+          if (this.onGround && !this.mantle) { this.prone = down = true; this.crouched = false; this.sound.land(); }
+        } else if (this.canStand()) this.prone = false;
+        else if (this.canStand(FPS.CONFIG.player.move.crouchHeight)) { this.prone = false; this.crouched = true; }
+      }
+      if (this.prone) {
+        for (const key of ['Space', 'KeyC', 'ShiftRight']) input.keys.delete(key);
+        input.pressed.delete('Space');
+        if (!input.aim) input.keys.delete('ShiftLeft');
+      }
+      this.proneBlend = damp(this.proneBlend, this.prone ? 1 : 0, 7, dt);
+      return down;
+    }
+
+    /** Darf er sich gerade an Kanten hochziehen? In der Kriegssimulation nur mit gehaltener Leertaste, damit ein kurzer Sprung im Graben nicht nach oben führt. Bots immer. */
+    climbs(input) {
+      return !FPS.realistic || !!input.walk || (input.down('Space') && this.airTime > CLIMB_HOLD);
     }
 
     /** Boxen im Umkreis r. Gemerkt wird ein größeres Stück, damit nicht jeder Teilschritt neu sucht. */
@@ -489,8 +516,8 @@
       else this.updateWall(dt, input, forward > 0 && !this.sliding, fx, fz);
       if (this.jumpUsed) this.jumpBuffer = 0;
 
-      // Klettern: in der Luft mit W gegen eine Kante, die nicht zu hoch ist.
-      if (!this.onGround && !this.wall && forward > 0 && !this.slamming && this.velocity.y < 7) {
+      // Klettern: in der Luft mit W gegen eine Kante, die nicht zu hoch ist (Kriegssimulation: Leertaste halten).
+      if (!this.onGround && !this.wall && forward > 0 && !this.slamming && this.velocity.y < 7 && this.climbs(input)) {
         const ledge = this.probeLedge(fx, fz);
         if (ledge) {
           const keep = Math.hypot(this.velocity.x, this.velocity.z);
@@ -800,6 +827,14 @@
         }
       }
     }
+  }
+
+  {
+    const was = FPS.realistic;
+    const can = (space, airTime) => Player.prototype.climbs.call({ airTime }, { down: () => space });
+    FPS.realistic = true;
+    console.assert(can(true, 0.3) && !can(true, 0.05) && !can(false, 1), 'player: climbs only with space held');
+    FPS.realistic = was;
   }
 
   FPS.Player = Player;
