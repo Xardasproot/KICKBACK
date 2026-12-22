@@ -62,7 +62,8 @@
       // Map-Auswahl: ein Knopf pro Map aus dem Pool, die Welt hinter dem Menü wechselt sofort mit.
       this.onMap = onMap;
       this.mapInfo = document.getElementById('map-info');
-      this.mapButtons = ['maps', 'lobby-maps'].flatMap((box) => Object.entries(FPS.MAPS).map(([id, map]) => {
+      // Maps mit sim gibt es nur in der Lobby und nur für die Kriegssimulation
+      this.mapButtons = ['maps', 'lobby-maps'].flatMap((box) => Object.entries(FPS.MAPS).filter(([, map]) => !map.sim || box === 'lobby-maps').map(([id, map]) => {
         const button = document.createElement('button');
         button.type = 'button';
         button.setAttribute('role', 'radio');
@@ -75,7 +76,8 @@
       this.buildLook();
       let savedMap = null;
       try { savedMap = localStorage.getItem('kickback.map'); } catch (err) { /* kein Speicher verfügbar */ }
-      this.pickMap(FPS.MAPS[savedMap] ? savedMap : Object.keys(FPS.MAPS)[0], false);
+      this.homeMap = FPS.MAPS[savedMap] ? savedMap : Object.keys(FPS.MAPS)[0];
+      this.pickMap(this.homeMap, false);
       for (const button of this.home.querySelectorAll('[data-mode]')) {
         button.addEventListener('click', () => this.choose(button.dataset.mode));
       }
@@ -99,7 +101,11 @@
         button.textContent = mode.name;
         button.addEventListener('click', () => {
           this.net.gameMode = id;
-          if (mode.map && !this.running) this.pickMap(mode.map, false);   // dafür ist die Map gebaut, andere bleiben wählbar
+          const war = FPS.MAPS[this.map].sim;
+          if (!this.running && !(war && mode.sim)) {
+            if (mode.map) this.pickMap(mode.map, false);   // dafür ist die Map gebaut, andere bleiben wählbar
+            else if (war) this.pickMap(this.homeMap, false);
+          }
           this.info();
         });
         document.getElementById('modes').appendChild(button);
@@ -265,7 +271,7 @@
       this.keysText.classList.toggle('hidden', on);
       this.simKeys.classList.toggle('hidden', !on);
       const key = FPS.keys.name;
-      this.simKeys.textContent = `${key('KeyC')} crouch · ${key('KeyZ')} prone · ${key('KeyQ')} / ${key('KeyE')} lean · ${key('ShiftLeft')} sprint, while aiming hold breath · ${key('KeyR')} reload, hold to check the magazine · ${key('KeyB')} fire mode · hold ${key('KeyH')} to bandage · ${key('KeyT')} report contact · ${key('KeyG')} grenade · ${key('KeyX')} smoke · ${key('KeyF')} machine gun, artillery, revive · 1 / 2 / wheel weapon · 3 – 5 support calls · 6 claymore · 7 drone · ${key('KeyO')} squad orders · ${key('KeyM')} map · ${key('KeyN')} scoreboard. Supply crates refill magazines and bandages.`;
+      this.simKeys.textContent = `${key('KeyC')} crouch · ${key('KeyZ')} prone · ${key('KeyQ')} / ${key('KeyE')} lean · ${key('ShiftLeft')} sprint, while aiming hold breath · ${key('KeyR')} reload, hold to check the magazine · ${key('KeyB')} fire mode · hold ${key('KeyH')} to bandage · ${key('KeyT')} report contact · ${key('KeyG')} grenade · ${key('KeyX')} smoke · ${key('KeyF')} machine gun, artillery, revive · 1 / 2 / wheel weapon · 3 – 5 support calls · 6 claymore · 7 drone · ${key('KeyL')} night vision (WHITEOUT) · ${key('KeyO')} squad orders · ${key('KeyM')} map · ${key('KeyN')} scoreboard. Supply crates refill magazines and bandages.`;
       const shown = this.selected && this.cards.some((c) => c.dataset.weapon === this.selected && c.classList.contains('sim') === on);
       if (this.selected && !shown) this.deselect();
       this.showParts(this.selected || (on ? this.side : 'deagle'));
@@ -322,6 +328,7 @@
     /** Markiert die Map im Menü und lädt sie (save = Auswahl im Browser merken). Wird auch aufgerufen, wenn der Host die Map vorgibt. */
     pickMap(id, save = true) {
       this.map = id;
+      if (!FPS.MAPS[id].sim) this.homeMap = id; else save = false;
       for (const b of this.mapButtons) b.setAttribute('aria-checked', String(b.dataset.map === id));
       this.mapInfo.textContent = FPS.MAPS[id].info;
       if (save) {
@@ -394,7 +401,10 @@
         b.setAttribute('aria-checked', String(b.dataset.mode === this.net.gameMode));
         b.disabled = !host;
       }
-      for (const b of this.mapButtons) b.disabled = !host || this.running;   // laufendes Match: Map bleibt
+      for (const b of this.mapButtons) {
+        b.disabled = !host || this.running;   // laufendes Match: Map bleibt
+        b.classList.toggle('hidden', !!FPS.MAPS[b.dataset.map].sim && !FPS.MODES[this.net.gameMode].sim);
+      }
       for (const box of this.ruleBoxes) {
         box.checked = this.net.rules.includes(box.dataset.rule);
         box.disabled = !host;
@@ -416,6 +426,7 @@
     quit(text = '') {
       this.net.leave();
       this.setMatch(false);
+      if (FPS.MAPS[this.map].sim) this.pickMap(this.homeMap, false);
       this.screen('home');
       this.homeHint.textContent = text;
     }

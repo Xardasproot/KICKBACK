@@ -43,7 +43,7 @@
       this.from = new Int32Array(this.y.length);
       this.mark = new Int32Array(this.y.length);
       this.run = 0;
-      this.open = this.flood(starts.map(([x, z]) => this.near(x, this.terrain ? this.space.floor(x, z) : 0, z)).filter((n) => n >= 0));
+      this.open = this.flood(starts.map(([x, z, , y = 0]) => this.near(x, this.terrain ? this.space.floor(x, z) : y, z)).filter((n) => n >= 0));
     }
 
     range(min, max) {

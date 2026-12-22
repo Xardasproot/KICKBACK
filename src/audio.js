@@ -66,6 +66,7 @@
     // ---------- Modus MAYHEM ----------
     flame(distance) { const g = Math.max(0, 1 - distance / 60); if (g > 0.05) this.noise({ duration: 0.22, gain: 0.3 * g, type: 'bandpass', from: 700, to: 260, attack: 0.03 }); }
     buzz(distance, power) { const g = Math.max(0, 1 - distance / 70) ** 2; if (g > 0.02) this.tone({ wave: 'sawtooth', from: 150 + power * 170, to: 160 + power * 170, duration: 0.14, gain: 0.09 * g }); }
+    flare() { this.tone({ wave: 'sine', from: 420, to: 1500, duration: 1.1, gain: 0.05 }); }
     thump(distance) { const g = Math.max(0, 1 - distance / 120); if (g > 0.05) { this.tone({ from: 190, to: 50, duration: 0.18, gain: 1.1 * g }); this.noise({ duration: 0.12, gain: 0.6 * g, from: 900, to: 200 }); } }
     cluck(distance = 0) {
       const g = Math.max(0, 1 - distance / 60);

@@ -1,7 +1,12 @@
-// Regen und fernes Geschützfeuer für Maps mit weather: 'storm' (FRONTLINE). Nur Optik und Ton, jeder rechnet es für sich.
+// Regen, Schnee oder Asche und fernes Geschützfeuer für Maps mit weather ('storm', 'snow', 'ash'). Nur Optik und Ton, jeder rechnet es für sich.
 (() => {
   const { rand } = FPS.util;
-  const DROPS = 420, AREA = 22, TOP = 13, SPEED = 24;
+  const DROPS = 420, AREA = 22, TOP = 13;
+  const KINDS = {
+    storm: { speed: 24, wind: 2.5, lean: 0.06, length: 24 * 0.026, color: 0xc3d0d8, opacity: 0.42 },
+    snow: { speed: 2.4, wind: 1.6, lean: 0.05, length: 0.05, color: 0xffffff, opacity: 0.9 },
+    ash: { speed: 1.1, wind: 0.9, lean: 0.04, length: 0.03, color: 0x3a3632, opacity: 0.75 }
+  };
 
   class Weather {
     /** ctx: { scene, world, camera, sound } */
@@ -18,10 +23,12 @@
     }
 
     load(map) {
-      this.on = map.weather === 'storm';
+      this.kind = KINDS[map.weather];
+      this.on = !!this.kind;
       this.rain.visible = this.on;
       for (const d of this.drops) d.y = -1e3;
-      if (!this.on) this.ctx.sound.rain(0);
+      if (this.on) { this.rain.material.color.setHex(this.kind.color); this.rain.material.opacity = this.kind.opacity; }
+      if (map.weather !== 'storm') this.ctx.sound.rain(0);
     }
 
     update(dt, playing) {
@@ -29,10 +36,10 @@
       const { world, camera, sound } = this.ctx;
       const eye = camera.position;
       const a = this.rain.geometry.attributes.position;
-      const len = SPEED * 0.026;
+      const { speed, wind, lean, length } = this.kind;
       this.drops.forEach((d, i) => {
-        d.y -= SPEED * dt;
-        d.x += dt * 2.5;
+        d.y -= speed * dt;
+        d.x += dt * wind;
         // Unten angekommen oder zu weit weg: neuer Tropfen über der Kamera. Der Boden darunter kann ein Dach sein.
         if (d.y < d.floor || Math.abs(d.x - eye.x) > AREA || Math.abs(d.z - eye.z) > AREA || d.y > eye.y + TOP + 1) {
           const fresh = d.y < -500;
@@ -43,11 +50,13 @@
           d.y = fresh ? rand(d.floor, top) : top - rand(0, 2);
         }
         a.setXYZ(i * 2, d.x, d.y, d.z);
-        a.setXYZ(i * 2 + 1, d.x - 0.06, d.y + len, d.z);
+        a.setXYZ(i * 2 + 1, d.x - lean, d.y + length, d.z);
       });
       a.needsUpdate = true;
-      const roof = world.space.ground(eye.x, eye.y + 12, eye.z) > eye.y;
-      sound.rain(playing ? (roof ? 0.35 : 1) : 0);
+      if (this.kind === KINDS.storm) {
+        const roof = world.space.ground(eye.x, eye.y + 12, eye.z) > eye.y;
+        sound.rain(playing ? (roof ? 0.35 : 1) : 0);
+      }
       if (playing && (this.next -= dt) <= 0) {
         this.next = rand(7, 22);
         const salvo = Math.ceil(rand(0, 3));

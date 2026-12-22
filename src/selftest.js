@@ -55,11 +55,12 @@
 
   /** Jeder Modus einmal, dazu jede Map mindestens einmal. */
   async function all(seconds = 40) {
-    const maps = Object.keys(FPS.MAPS);
+    const maps = Object.keys(FPS.MAPS).filter((id) => !FPS.MAPS[id].sim);
     const list = [];
     let i = 0;
     for (const mode of Object.keys(FPS.MODES)) list.push(await match(mode, FPS.MODES[mode].map || maps[i++ % maps.length], { seconds }));
     for (; i < maps.length; i++) list.push(await match('dm', maps[i], { seconds }));
+    for (const id of Object.keys(FPS.MAPS)) if (FPS.MAPS[id].sim) list.push(await match('real', id, { seconds }));
     return list;
   }
 

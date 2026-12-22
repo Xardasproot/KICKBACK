@@ -453,6 +453,7 @@
     tacmap.half = undefined;   // Karte neu malen
     bots.park();
     weather.load(map);
+    night.load(map);
   }
   net.onMap = (id) => menu.pickMap(id, false);   // der Host gibt die Map vor
 
@@ -735,6 +736,7 @@
   bots.ctx.ballistics = ballistics;
   Object.assign(ballistics.ctx, { explosions, projectiles: () => projectiles });
   const equipment = match.equipment = new FPS.Equipment({ scene, world, net, match, player, bots: () => bots, projectiles, tactics, sound, hud, camera, eye: eyePosition });
+  const night = match.night = new FPS.Night({ scene, match, sound, canvas: renderer.domElement });
   const squad = match.squad = bots.ctx.squad = new FPS.Squad({ net, match, player, bots: () => bots, sound, aimPoint });
   // Modus MAYHEM: Feuer und Kriegsereignisse
   const fire = bots.ctx.fire = projectiles.ctx.fire = new FPS.Fire({ world, net, match, player, bots: () => bots, smoke, sound, camera });
@@ -1020,7 +1022,8 @@
     orbital.update(dt);
     remoteNova.update(dt);
     remoteOrbital.update(dt);
-    world.setDim(Math.max(singularities.dim, remoteNova.dim));
+    night.update(dt, playing);
+    world.setDim(Math.max(singularities.dim, remoteNova.dim, night.dim));
     world.setTint(Math.max(orbital.tint, remoteOrbital.tint));
     // Eigene Lanze: Position an die Mitspieler, damit ihre Kopie mitzieht
     lanceTimer -= dt;
@@ -1064,6 +1067,7 @@
       if (match.sim) soldier.control(dt, input);
       equipment.control(input);
       squad.control(input);
+      night.control(input);
       tactics.control(dt, input);
       if (!cheats.frame(dt, input)) player.update(dt, input, weapons.ads > 0.5, (current.cfg.moveSpeedFactor || 1) * slow * match.speedFactor * (match.sim ? soldier.pace : 1));
       // Sprungpads
