@@ -47,6 +47,33 @@ Five flags on IRON VALLEY (other maps get three). Stand in the ring to capture; 
 
 Values: `conquest`, `support`, `vehicles` and `projectiles` in `src/config.js`.
 
+## Realistic: war simulation
+
+All modes called **REALISTIC** share their own rules, weapons and bots. Nothing of it touches the other modes: everything hangs on the flag `sim` of the mode, and `FPS.gun(id)` returns the simulation values from `src/milsim-config.js` only while such a mode runs.
+
+- **Bullets** fly, slow down, drop and go through wood, plaster, brick and sheet metal. Helmet, plate, belly, arms and legs count separately; wounds bleed.
+- **No crosshair, no hit markers, no ammo counter, no automatic reload.** Magazines are counted one by one.
+- **Modes**: REALISTIC, MAYHEM (every weapon plus a war event every half minute), ARMS RACE (free for all through 13 weapons), ONE LIFE, SABOTAGE, CONVOY; solo only: LAST STAND, NIGHT OF THE DEAD, FIRING RANGE.
+- **Maps** only for these modes: DEAD CITY, BLACK BEACH, WHITEOUT, GREEN HELL, BLACK GOLD (oil rig), LAST STOP (subway), LAST EXPRESS (two moving trains), FIRING RANGE.
+
+| Key | Action in the simulation |
+|---|---|
+| C / Z | Crouch / prone |
+| Q / E | Lean |
+| Shift while aiming | Hold breath |
+| R / R (hold) | Reload / check the magazine |
+| B | Fire mode |
+| H (hold) | Bandage |
+| T | Report a contact |
+| G / X | Grenade / smoke |
+| F | Machine gun, artillery, revive, charge |
+| V | Knife, bayonet out of a sprint |
+| 3 – 5 / 6 / 7 | Support calls / claymore / drone |
+| O | Squad orders |
+| L | Night vision (WHITEOUT) |
+
+Numbers of all weapons: `SCHOOL_REPORT.md`.
+
 ## Controls
 
 | Key | Action |
@@ -122,6 +149,16 @@ Values: `conquest`, `support`, `vehicles` and `projectiles` in `src/config.js`.
 | `src/party.js` | CHAOS rules and Infected |
 | `src/nav.js`, `src/bots.js`, `src/bot-drivers.js` | Path finding, bots, bots in vehicles |
 | `src/camera-rig.js` | Camera kick, shake, FOV punch |
+| `src/milsim-config.js` | War simulation: all weapon values, materials, roles, `FPS.gun` |
+| `src/milsim-guns.js`, `src/milsim-arsenal.js`, `src/milsim-armory.js`, `src/milsim-ww2.js`, `src/milsim-east.js` | Weapon models of the simulation |
+| `src/ballistics.js`, `src/body.js`, `src/soldier.js` | Bullets · wounds and armor · stamina, prone, lean, bandaging, reduced HUD |
+| `src/senses.js`, `src/crows.js`, `src/night.js` | Footsteps and direction of sounds · birds · night, flares, night vision |
+| `src/bot-tactics.js`, `src/squad.js` | Bots of the simulation: noticing, cover, flanking · squad orders |
+| `src/missions.js`, `src/equipment.js`, `src/hazards.js`, `src/fire.js` | Intel and supply drops · claymore and drone · fuel drums, sea · flames |
+| `src/mayhem.js` | War events of MAYHEM |
+| `src/laststand.js`, `src/undead.js`, `src/onelife.js`, `src/sabotage.js`, `src/convoy.js`, `src/range.js` | Modes and the firing range |
+| `src/warkit.js`, `src/warmaps.js`, `src/warmap-details.js` | Building kit · DEAD CITY, BLACK BEACH, WHITEOUT · their scenery |
+| `src/jungle.js`, `src/rig.js`, `src/metro.js`, `src/express.js` | GREEN HELL, BLACK GOLD, LAST STOP, LAST EXPRESS |
 | `src/player.js` | Movement: slide, dash, double jump, slam, climbing, wallrun, collision, knockback |
 | `src/weapons.js` | Magazine, fire rate, reloading, weapon animation |
 | `src/targets.js` | Enemies and target boards |

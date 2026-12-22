@@ -28,8 +28,13 @@
     { id: 'ice', name: 'BLACK ICE – GOOD LUCK STOPPING', time: 28 },
     { id: 'swap', name: 'MUSICAL CHAIRS – EVERYONE SWAPS PLACES', time: 31 },
     { id: 'quake', name: 'EARTHQUAKE – HOLD ON TO SOMETHING', time: 24 },
-    { id: 'insta', name: 'MADE OF GLASS – EVERY HIT KILLS', time: 24 }
+    { id: 'insta', name: 'MADE OF GLASS – EVERY HIT KILLS', time: 24 },
+    { id: 'para', name: 'AIRBORNE – JUMP, JUMP, JUMP', time: 28, when: () => !(map() && map().roof) },
+    { id: 'magnet', name: 'MAGNETIC PERSONALITIES', time: 24 },
+    { id: 'drunk', name: 'MEDICINAL VODKA – AIM FOR THE ONE IN THE MIDDLE', time: 24 }
   ];
+  const CHUTE = { gap: 9, height: 42, fall: -6.5 };   // AIRBORNE: Absprung alle gap Sekunden
+  const MAGNET = { reach: 40, core: 1.6, pull: 16 };
   const COW = { radius: 6, launchSpeed: 22, launchLift: 14, shockwaveTime: 0.45, debris: 50 };
   const NUKE_AT = 12;         // Sekunden vom Alarm bis zum Einschlag
   const HEAL_AFTER = 4;       // so lange ohne Treffer, dann heilt man von selbst
@@ -67,6 +72,7 @@
   const slide = (slip, want, push, dt) => slip + push + (want * 1.15 - slip) * Math.min(1, dt * 0.9);
   console.assert(slide(10, 0, 0, 0.1) > 9 && slide(0, 10, 0, 0.1) < 1.1 && slide(0, 0, 5, 0) === 5, 'mayhem: slide');
 
+  const CANOPY = new THREE.MeshStandardMaterial({ color: 0x8f9a68, roughness: 1, flatShading: true, side: THREE.DoubleSide });
   const GHOST = new THREE.MeshBasicMaterial({ color: 0x8ff0d0, transparent: true, opacity: 0.35, depthWrite: false });
   const WIND = new THREE.MeshBasicMaterial({ color: 0x5a5446, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide });
   const TRAIN = { gap: 7, wagon: 8.6, count: 6, wide: 1.9 };   // alle gap Sekunden eine Durchfahrt
@@ -152,6 +158,13 @@
       if (id === 'nuke') ctx.sound.siren();
       if (id === 'disco') ctx.hud.root.classList.add('disco');
       const prop = (g) => { ctx.scene.add(g); this.props.push(g); return g; };
+      if (id === 'para') for (let i = 0; i < 13; i++) {   // shortcut: Schirme nur für 12 Mitspieler, mehr sieht man selten zugleich
+        const chute = prop(new THREE.Group());
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(2.4, 9, 4, 0, Math.PI * 2, 0, 1.25), CANOPY);
+        chute.add(cap);
+        for (const [x, z] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.03, 3.6, 0.03), flat(0x2b2b2b)); m.position.set(x * 0.95, -1, z * 0.95); m.rotation.set(z * 0.42, 0, -x * 0.42); chute.add(m); }
+        chute.visible = false;
+      }
       if (id === 'train') {
         this.runs = Array.from({ length: 4 }, () => [this.random() * Math.PI * 2, (this.random() - 0.5) * FPS.CONFIG.arena.half * 0.7]);
         for (let i = 0; i < TRAIN.count; i++) prop(wagonMesh(!i)).visible = false;
@@ -220,6 +233,41 @@
       const { net, match, player } = this.ctx;
       if (!(match.dead > 0)) act(player, (d, cause) => match.hurt(null, d, cause));
       if (net.session && net.session.local) for (const bot of this.ctx.bots().list) if (!(bot.dead > 0) && !bot.ride) act(bot.player, (d, cause) => this.ctx.bots().hurt(bot, null, d, cause));
+    }
+
+    /** Absprung: alle unter freiem Himmel hängen plötzlich hoch über der Map. Den Schirm sieht man, solange jemand sinkt. */
+    para(t, every) {
+      const { sound, net, hud, player, match } = this.ctx;
+      if (t < 22) every(CHUTE.gap, () => {
+        sound.noise({ duration: 1.2, gain: 0.35, from: 240, to: 1500, attack: 0.3 });
+        this.bodies((p) => { if (this.roofed(p.position) || p.position.y > 25) return; p.position.y += CHUTE.height; p.velocity.y = 0; p.wall = null; p.onGround = false; });
+        if (!(match.dead > 0)) hud.flash(0.5, 0.3);
+      });
+      this.bodies((p) => { if (!p.onGround && p.velocity.y < CHUTE.fall && this.high(p.position) > 1.5) { p.velocity.y = CHUTE.fall; p.launched = true; } });
+      const seen = [...net.remotes.values()].map((r) => r.group.position);
+      this.props.forEach((mesh, i) => {
+        const at = i ? seen[i - 1] : player.position;
+        mesh.visible = !!at && at.y > -50 && this.high(at) > 3;
+        if (mesh.visible) mesh.position.set(at.x, at.y + 4.6, at.z);
+      });
+    }
+
+    /** Meter über dem Boden. */
+    high(at) { return at.y - this.ctx.world.space.ground(at.x, at.y + 0.2, at.z); }
+
+    /** Jeder wird zum Nächsten gezogen, je näher, desto stärker. */
+    magnet(dt) {
+      const { net, player, match } = this.ctx;
+      const all = [...net.remotes.values()].map((r) => r.group.position).filter((at) => at.y > -50);
+      if (!(match.dead > 0)) all.push(player.position);
+      this.bodies((p) => {
+        let best = null, least = MAGNET.reach;
+        for (const at of all) { const d = Math.hypot(at.x - p.position.x, at.z - p.position.z); if (d > 0.3 && d < least && Math.abs(at.y - p.position.y) < 6) { least = d; best = at; } }
+        if (!best || least < MAGNET.core) return;
+        const f = MAGNET.pull * (1 - least / MAGNET.reach) * dt / least;
+        p.knock.x += (best.x - p.position.x) * f;
+        p.knock.z += (best.z - p.position.z) * f;
+      });
     }
 
     /** Boden für alles, was über die Map fährt: Gelände oder die unterste Ebene, keine Dächer. */
@@ -458,6 +506,15 @@
           if (net.session.local) for (const bot of this.ctx.bots().list) if (!(bot.dead > 0) && bot.player.position.y + bot.player.eye * 0.75 < level) this.ctx.bots().hurt(bot, null, 6, 'water');
         }
       } else if (this.id === 'ice') this.ice(dt);
+      else if (this.id === 'para') this.para(t, every);
+      else if (this.id === 'magnet') this.magnet(dt);
+      else if (this.id === 'drunk') {   // die Welt schwankt, die Beine auch
+        if (!(match.dead > 0)) {
+          player.yaw += Math.sin(t * 1.3) * 0.26 * dt;
+          player.pitch = clamp(player.pitch + Math.sin(t * 1.9 + 1) * 0.13 * dt, -1.5, 1.5);
+        }
+        this.bodies((p) => { const a = t * 0.9 + p.position.x * 0.05; if (p.onGround) { p.knock.x += Math.sin(a) * 9 * dt; p.knock.z += Math.cos(a * 1.4) * 9 * dt; } });
+      }
       else if (this.id === 'swap') { if (t < 26) every(SWAP, () => { if (this.next > SWAP) this.swap(); }); }   // nicht gleich beim Alarm
       else if (this.id === 'quake') {
         this.ctx.rig.addShake(dt * 2.2);
