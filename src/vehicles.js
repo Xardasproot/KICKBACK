@@ -8,6 +8,7 @@
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
   const round = (v) => Math.round(v * 100) / 100;
   const TEAM = [0x8a3b34, 0x34548a, 0x7d8058];
+  const WINTER = 0xd5dce0;   // Rumpf auf Schneemaps; Teamfarbe tragen dann nur noch einzelne Teile
 
   // ---------- Modelle ----------
   const piece = (parent, geometry, color, x, y, z, rx = 0, ry = 0, rz = 0) => {
@@ -20,6 +21,9 @@
   };
   const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
   const C = (r0, r1, h, n = 10) => new THREE.CylinderGeometry(r0, r1, h, n);
+
+  /** Flecken der Wintertarnung: [Breite, Höhe, Tiefe, x, y, z], ragen knapp aus dem Rumpf. */
+  const blots = (parent, hull, list) => { if (hull === WINTER) list.forEach(([w, h, d, x, y, z], i) => piece(parent, B(w, h, d), i % 2 ? 0x8f9a96 : 0x6d7770, x, y, z)); };
 
   /** MG auf Drehring; liefert Gier- und Nickgelenk. */
   function gunMount(parent, x, y, z) {
@@ -41,24 +45,27 @@
     return { yaw, pitch, muzzle };
   }
 
-  function buildTank(color) {
+  function buildTank(color, hull) {
     const root = new THREE.Group();
     const wheels = [];
     for (const k of [-1, 1]) {
       piece(root, B(0.62, 0.72, 5.5), 0x24272b, k * 1.42, 0.62, 0);
       piece(root, B(0.62, 0.5, 6.1), 0x2b2f34, k * 1.42, 0.66, 0);
-      piece(root, B(0.74, 0.1, 6.2), color, k * 1.42, 1.08, 0);
+      piece(root, B(0.74, 0.1, 6.2), hull, k * 1.42, 1.08, 0);
       for (let i = 0; i < 6; i++) wheels.push(piece(root, C(0.36, 0.36, 0.66, 8), 0x3a404b, k * 1.43, 0.42, -2.2 + i * 0.88, 0, 0, Math.PI / 2));
     }
-    piece(root, B(2.25, 0.72, 5.4), color, 0, 0.98, 0);
-    piece(root, B(2.25, 0.5, 1.1), color, 0, 1.02, -2.85, 0.6);
+    piece(root, B(2.25, 0.72, 5.4), hull, 0, 0.98, 0);
+    piece(root, B(2.25, 0.5, 1.1), hull, 0, 1.02, -2.85, 0.6);
     piece(root, B(2, 0.18, 1.5), 0x2b2f34, 0, 1.42, 2);
     for (const k of [-1, 1]) piece(root, C(0.09, 0.09, 0.5, 6), 0x2b2f34, k * 0.85, 1.35, 2.75, Math.PI / 2);
     const turret = new THREE.Group();
     turret.position.set(0, 1.36, -0.15);
     root.add(turret);
-    piece(turret, B(2, 0.66, 2.3), color, 0, 0.36, 0.1);
-    piece(turret, B(1.5, 0.52, 0.7), color, 0, 0.34, -1.25, 0.18);
+    piece(turret, B(2, 0.66, 2.3), hull, 0, 0.36, 0.1);
+    piece(turret, B(1.5, 0.52, 0.7), hull, 0, 0.34, -1.25, 0.18);
+    if (hull !== color) piece(turret, B(2.04, 0.16, 2.34), color, 0, 0.52, 0.1);   // Teamstreifen um den Turm
+    blots(root, hull, [[2.29, 0.4, 0.9, 0, 1, -1.1], [2.29, 0.5, 0.7, 0, 0.92, 1.1], [0.8, 0.02, 0.9, 0.5, 1.345, -1.9], [0.78, 0.12, 0.8, 1.42, 1.08, -0.7], [0.78, 0.12, 1.1, -1.42, 1.08, 1.5]]);
+    blots(turret, hull, [[0.9, 0.02, 0.8, -0.4, 0.695, -0.3], [0.6, 0.02, 0.6, 0.55, 0.695, 1]]);
     piece(turret, B(1.5, 0.4, 0.8), 0x4a5240, 0, 0.42, 1.55);
     for (const k of [-1, 1]) piece(turret, B(0.14, 0.44, 1.7), 0x4a5240, k * 1.07, 0.36, 0.2);
     piece(turret, C(0.012, 0.012, 1.7, 4), 0x15181f, -0.8, 1.4, 1.1);
@@ -77,17 +84,19 @@
     return { root, wheels, turret, barrel, tube, muzzle, gun };
   }
 
-  function buildJeep(color) {
+  function buildJeep(color, hull) {
     const root = new THREE.Group();
     const wheels = [];
     for (const k of [-1, 1]) for (const z of [-1.35, 1.3]) wheels.push(piece(root, C(0.44, 0.44, 0.32, 9), 0x1b1e24, k * 0.88, 0.44, z, 0, 0, Math.PI / 2));
-    piece(root, B(1.7, 0.36, 3.9), color, 0, 0.72, 0);
-    piece(root, B(1.6, 0.34, 1.25), color, 0, 1.04, -1.3);
+    piece(root, B(1.7, 0.36, 3.9), hull, 0, 0.72, 0);
+    piece(root, B(1.6, 0.34, 1.25), hull, 0, 1.04, -1.3);
+    if (hull !== color) piece(root, B(0.5, 0.02, 1.27), color, 0, 1.215, -1.3);    // Teamstreifen auf der Haube
+    blots(root, hull, [[1.73, 0.28, 0.6, 0, 0.72, -0.4], [1.73, 0.3, 0.5, 0, 0.72, 1.5], [0.45, 0.02, 0.5, 0.52, 1.215, -1.05], [0.35, 0.02, 0.45, -0.55, 1.215, -1.55]]);
     piece(root, B(1.3, 0.26, 0.06), 0x24272b, 0, 1, -1.95);
     for (const k of [-1, 1]) {
       piece(root, C(0.12, 0.12, 0.06, 8), 0xffe9a8, k * 0.62, 1.04, -1.95, Math.PI / 2);
       piece(root, B(0.08, 0.4, 2.2), color, k * 0.83, 1.05, 0.55);
-      piece(root, B(0.4, 0.08, 1), color, k * 0.88, 0.98, -1.35);
+      piece(root, B(0.4, 0.08, 1), hull, k * 0.88, 0.98, -1.35);
     }
     piece(root, B(1.6, 0.5, 0.05), 0x24272b, 0, 1.42, -0.62, -0.25);
     piece(root, B(1.4, 0.36, 0.03), 0x8be9ff, 0, 1.44, -0.635, -0.25);
@@ -124,13 +133,15 @@
     return { root, wheels: [], gun };
   }
 
-  function buildHeli(color) {
+  function buildHeli(color, hull) {
     const root = new THREE.Group();
-    piece(root, B(1.7, 1.5, 3.4), color, 0, 1.5, -0.3);
+    piece(root, B(1.7, 1.5, 3.4), hull, 0, 1.5, -0.3);
+    if (hull !== color) piece(root, B(1.73, 0.26, 3.42), color, 0, 1.78, -0.3);    // Teamstreifen
+    blots(root, hull, [[1.74, 0.5, 0.9, 0, 1.2, -1], [1.74, 0.4, 0.8, 0, 1.4, 0.8], [0.53, 0.58, 0.8, 0, 1.9, 2.6]]);
     piece(root, B(1.4, 0.9, 1.1), 0x8be9ff, 0, 1.5, -2.3, 0.35);
-    piece(root, B(1.45, 0.4, 1.3), color, 0, 0.95, -2.3);
+    piece(root, B(1.45, 0.4, 1.3), hull, 0, 0.95, -2.3);
     piece(root, B(1.1, 0.5, 2), 0x2b2f34, 0, 2.45, -0.1);
-    piece(root, B(0.5, 0.55, 4.2), color, 0, 1.9, 3.4, 0.05);
+    piece(root, B(0.5, 0.55, 4.2), hull, 0, 1.9, 3.4, 0.05);
     piece(root, B(0.12, 1.5, 0.9), color, 0, 2.5, 5.3, -0.3);
     piece(root, B(1.9, 0.1, 0.6), color, 0, 1.95, 4.8);
     for (const k of [-1, 1]) {
@@ -161,9 +172,9 @@
   const SADDLE = { jeep: [-0.4, 0.3, 0.1], sled: [0, 0.05, 0.35] };
 
   class Vehicle {
-    constructor(n, [kind, x, z, yaw, team]) {
+    constructor(n, [kind, x, z, yaw, team], snow) {
       Object.assign(this, { n, kind, cfg: CFG[kind], team, home: [x, z, yaw] });
-      Object.assign(this, BUILD[kind](TEAM[team]));
+      Object.assign(this, BUILD[kind](TEAM[team], snow ? WINTER : TEAM[team]));
       this.vel = new THREE.Vector3();   // nur der Helikopter: Geschwindigkeit in alle Richtungen
       FPS.util.compact(this.root, this.wheels);
       this.hull = [];
@@ -230,7 +241,7 @@
 
     add(spec) {
       const { world } = this.ctx;
-      const v = new Vehicle(this.list.length, spec);
+      const v = new Vehicle(this.list.length, spec, (FPS.MAPS[this.ctx.world.mapId] || {}).step === 'snow');
       this.list.push(v);
       world.root.add(v.root);
       world.solids.push(...v.hull);
