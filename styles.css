@@ -436,11 +436,8 @@ h1 span { color: #ff7a3d; }
 #start, #lobby-start, #settings-back { position: sticky; bottom: 12px; z-index: 1; }   /* immer erreichbar, auch wenn die Liste länger ist als das Fenster */
 #lobby-players { max-height: 172px; overflow: auto; }
 @media (min-width: 1150px) {
-  #lobby .home-box { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 24px; width: 700px; align-items: start; }
-  #lobby .field:has(#modes) { grid-area: 1 / 2 / span 2; }
-  #lobby .field:has(#lobby-maps) { grid-area: 3 / 2 / span 4; }
-  #menu.war #lobby .field:has(#modes) { grid-area: 1 / 2 / span 3; }   /* mehr Modi: höher */
-  #menu.war #lobby .field:has(#lobby-maps) { grid-area: 4 / 2 / span 4; }
+  #lobby .home-box { flex-direction: row; gap: 24px; width: 700px; }
+  #lobby .col { display: flex; flex: 1; flex-direction: column; gap: 14px; min-width: 0; }
   #menu:not(.hidden) ~ #chat { width: clamp(180px, calc(50vw - 390px), 380px); }   /* links neben der Lobby */
 }
 /* Große Bildschirme: Anzeige und Menü mitwachsen lassen. Marken, Fadenkreuz und Vollbild-Effekte rechnen in Pixeln und bleiben. */
@@ -449,18 +446,42 @@ h1 span { color: #ff7a3d; }
   #tacmap.full { zoom: 1; }   /* rechnet schon in Fensterhöhe */
 }
 
-/* ---------- Spielwahl: Movement-Shooter oder Kriegssimulation (#menu.war) ---------- */
-.games { display: flex; gap: 10px; width: min(480px, 100%); margin: 0 auto 16px; }
-.games button { flex: 1; padding: 12px 8px; font: 700 17px "Bahnschrift", "Segoe UI", sans-serif; letter-spacing: 1px; color: #cfd8e6; background: rgba(20, 30, 48, .88); border: 3px solid #33445f; cursor: pointer; }
-.games button:hover:enabled { border-color: #7b92b5; }
-.games button:disabled { cursor: default; }
-.games small { display: block; margin-top: 4px; font-size: 12px; font-weight: 400; letter-spacing: 0; opacity: .85; }
-.games [data-game="move"][aria-checked="true"] { color: #101722; background: #ff7a3d; border-color: #ff7a3d; }
-.games [data-game="war"][aria-checked="true"] { color: #14180c; background: #a9b67a; border-color: #a9b67a; }
+/* ---------- Zwei Spiele: Startseite, dann eigenes Menü (#menu.war = Kriegssimulation) ---------- */
+.pick { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; margin: 26px 0 18px; }
+.pick button { flex: 1 1 300px; max-width: 400px; padding: 34px 26px; color: #fff; font: inherit; background: rgba(20, 30, 48, .9); border: 4px solid var(--c); cursor: pointer; transition: transform .12s, background .12s; }
+.pick button:is(:hover, :focus-visible) { transform: translateY(-5px); background: rgba(32, 44, 66, .95); }
+.pick h2 { font-size: 30px; letter-spacing: 2px; color: var(--c); }
+.pick p { margin: 14px 0 18px; font-size: 16px; line-height: 1.45; }
+.pick small { font-size: 13px; opacity: .8; line-height: 1.5; }
+.pick [data-game="move"] { --c: #ff7a3d; }
+.pick [data-game="war"] { --c: #a9b67a; }
 #menu.war { background: linear-gradient(rgba(18, 22, 12, .5), rgba(18, 22, 12, .8)); }
-#menu.war h1 span { color: #a9b67a; }
-#menu.war .move-only { display: none; }
+#menu.war :is(#home, #lobby, #loadout) h1 span { color: #a9b67a; }
+#menu.war .move-only, #menu:not(.war) .war-only, #menu.war .off { display: none; }
+#menu.war .maps button[aria-checked="true"], .gear-tabs button[aria-checked="true"] { color: #14180c; background: #a9b67a; border-color: #a9b67a; }
 #modes [data-group] { flex: 1 0 100%; margin-top: 4px; }
+#modes button small { display: block; margin-top: 3px; font-size: 12px; font-weight: 400; letter-spacing: 0; opacity: .85; }
+#lobby-switch { margin: -10px 0 8px; }
+:is(#mode-info, #lobby-map-info) { font-size: 13px; letter-spacing: 0; line-height: 1.4; }
+#lobby-map-info::first-letter { text-transform: uppercase; }
+.col { display: contents; }
+#menu.local :is(.host-note, .player-field) { display: none; }
+#menu.war :is(#modes, #lobby-maps) { gap: 7px; }
+#menu.war :is(#modes, #lobby-maps) button { padding: 7px 6px; letter-spacing: 1px; }
+#menu.local:not(.hidden) ~ #chat, #menu.war:not(.hidden):has(#loadout:not(.hidden)) ~ #chat { display: none; }
+
+/* Ausrüstung der Kriegssimulation: Reiter statt einer langen Seite */
+#menu.war #loadout { width: min(1000px, 100%); margin-top: 0; }   /* oben fest: Reiter springen beim Wechseln nicht */
+.gear-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.gear-tabs button { flex: 1 1 130px; padding: 9px 8px; font: 700 15px "Bahnschrift", "Segoe UI", sans-serif; letter-spacing: 2px; color: #cfd8e6; background: rgba(20, 30, 48, .88); border: 3px solid #33445f; cursor: pointer; }
+.gear-tabs button:hover { border-color: #7b92b5; }
+.gear-tabs small { display: block; margin-top: 3px; font-size: 12px; font-weight: 400; letter-spacing: 0; opacity: .85; }
+.gun-groups { gap: 6px; margin-bottom: 12px; }
+#menu.war .gun-groups button { flex: 0 1 auto; padding: 6px 12px; font-size: 13px; letter-spacing: 1px; }
+#menu.war .card:disabled { display: none; }   /* in diesem Modus nicht erlaubt */
+.war-keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 8px 20px; padding: 18px 20px; text-align: left; font-size: 14px; background: rgba(20, 30, 48, .88); border: 3px solid #33445f; }
+.war-keys div { display: flex; gap: 12px; align-items: center; }
+.war-keys b { flex: 0 0 104px; padding: 4px 6px; text-align: center; font-size: 13px; color: #14180c; background: #a9b67a; }
 
 /* ---------- Kriegssimulation (nur Modus REALISTIC, #hud.sim) ---------- */
 .sim #death { flex-direction: column; }
@@ -507,13 +528,12 @@ h1 span { color: #ff7a3d; }
 .card.sim.selected { border-color: #b9bfa8; background: rgba(48, 54, 40, .94); }
 .card.sim.selected svg { fill: #e8ecd8; }
 /* fast dreißig Waffen: kleine Karten, die Beschreibung zeigt nur die gewählte (sonst als Tooltip) */
-.cards.war { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 10px; }
+.cards.war { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
 .cards.war.hidden { display: none; }
 .cards.war .card { padding: 10px; }
 .cards.war .card svg { height: 44px; }
 .cards.war .card h2 { font-size: 19px; letter-spacing: 1px; }
-.cards.war .card p { display: none; min-height: 0; font-size: 13px; }
-.cards.war .card.selected p { display: block; }
+.cards.war .card p { min-height: 0; margin-top: 4px; font-size: 13px; }
 .cards.war .card ul { gap: 4px; margin-top: 6px; }
 .cards.war .card li { font-size: 11px; padding: 2px 6px; }
 /* MAYHEM zeigt beide Anzeigen: die der Simulation rückt über Minikarte und Munition */

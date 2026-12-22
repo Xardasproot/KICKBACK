@@ -89,13 +89,29 @@
   </div>
 
   <div id="menu" class="hidden">
-    <div id="home" class="panel">
+    <div id="pick" class="panel">
       <h1>KICK<span>BACK</span></h1>
-      <p class="sub">A low-poly FPS with way too much recoil.</p>
-      <div class="games" role="radiogroup" aria-label="Game">
-        <button type="button" role="radio" data-game="move">MOVEMENT SHOOTER<small>Wallruns, hook, insane guns</small></button>
-        <button type="button" role="radio" data-game="war">WAR SIMULATION<small>Slow, tactical, realistic</small></button>
+      <p class="sub">Two games in one. What do you want to play?</p>
+      <div class="pick">
+        <button type="button" data-game="move">
+          <h2>MOVEMENT SHOOTER</h2>
+          <p>Fast and silly: wallruns, grappling hook, dashes, killstreaks and guns with way too much recoil.</p>
+          <small>Deathmatch · King of the Hill · Gun Game · Hot Potato · Infected</small>
+        </button>
+        <button type="button" data-game="war">
+          <h2>WAR SIMULATION</h2>
+          <p>Slow and deadly: real ballistics, wounds, squads, tanks and big battlefields. One good hit is enough.</p>
+          <small>Team Battle · Conquest · Sabotage · Zombies · Mayhem</small>
+        </button>
       </div>
+      <button class="link" data-open-settings>⚙ Settings</button>
+    </div>
+
+    <div id="home" class="panel hidden">
+      <h1 class="move-only">KICK<span>BACK</span></h1>
+      <h1 class="war-only">WAR <span>SIM</span></h1>
+      <p class="sub move-only">Movement shooter with way too much recoil.</p>
+      <p class="sub war-only">Mode, map and gear come next.</p>
       <div class="home-box">
         <label class="field">PLAYER NAME<input id="player-name" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Player"></label>
         <div class="field move-only">MAP <small>(in a room, the host's map is used)</small><div id="maps" class="maps" role="radiogroup" aria-label="Map"></div><small id="map-info"></small></div>
@@ -109,6 +125,7 @@
         </div>
         <p id="home-hint"></p>
         <small id="career"></small>
+        <button id="home-back" class="link">← Choose another game</button>
         <button class="link" data-open-settings>⚙ Settings</button>
       </div>
     </div>
@@ -116,20 +133,21 @@
     <div id="lobby" class="panel hidden">
       <h1>LOB<span>BY</span></h1>
       <p class="sub" id="lobby-info"></p>
-      <div class="games" role="radiogroup" aria-label="Game">
-        <button type="button" role="radio" data-game="move">MOVEMENT SHOOTER<small>Wallruns, hook, insane guns</small></button>
-        <button type="button" role="radio" data-game="war">WAR SIMULATION<small>Slow, tactical, realistic</small></button>
-      </div>
+      <button id="lobby-switch" class="link"></button>
       <div class="home-box">
-        <div class="field">PLAYERS<ul id="lobby-players"></ul></div>
-        <div id="bot-field" class="field hidden">BOTS<div class="rules"><label>Number <input id="bot-count" type="range" min="1" value="5"> <b id="bot-number">5</b></label><label>Difficulty <select id="bot-level"></select></label></div></div>
-        <div class="field">MODE <small>(the host picks)</small><div id="modes" class="maps" role="radiogroup" aria-label="Game mode"></div><small id="mode-info"></small></div>
-        <div class="field">MAP <small>(the host picks)</small><div id="lobby-maps" class="maps" role="radiogroup" aria-label="Map"></div></div>
-        <div class="field">PARTY RULES<div id="rules" class="rules"></div></div>
-        <button id="lobby-start" class="big">START MATCH</button>
-        <button id="lobby-free" class="big alt">FREE ROAM</button>
-        <button id="lobby-leave" class="link">← Leave</button>
-        <button class="link" data-open-settings>⚙ Settings</button>
+        <div class="col">
+          <div class="field">MODE <small class="host-note">(the host picks)</small><div id="modes" class="maps" role="radiogroup" aria-label="Game mode"></div><small id="mode-info"></small></div>
+        </div>
+        <div class="col">
+          <div class="field">MAP <small class="host-note">(the host picks)</small><div id="lobby-maps" class="maps" role="radiogroup" aria-label="Map"></div><small id="lobby-map-info"></small></div>
+          <div class="field player-field">PLAYERS<ul id="lobby-players"></ul></div>
+          <div id="bot-field" class="field hidden">BOTS<div class="rules"><label>Number <input id="bot-count" type="range" min="1" value="5"> <b id="bot-number">5</b></label><label>Difficulty <select id="bot-level"></select></label></div></div>
+          <div class="field">PARTY RULES<div id="rules" class="rules"></div></div>
+          <button id="lobby-start" class="big">START MATCH</button>
+          <button id="lobby-free" class="big alt move-only">FREE ROAM</button>
+          <button id="lobby-leave" class="link">← Leave</button>
+          <button class="link" data-open-settings>⚙ Settings</button>
+        </div>
       </div>
     </div>
 
@@ -145,9 +163,10 @@
     </div>
 
     <div id="loadout" class="panel hidden">
-      <h1>KICK<span>BACK</span></h1>
+      <h1 class="move-only">KICK<span>BACK</span></h1>
+      <h1 class="war-only">YOUR <span>GEAR</span></h1>
       <p class="sub" id="session-info">Pick your weapon. Hold on tight.</p>
-      <div class="cards">
+      <div class="cards" data-panel="weapon">
         <button class="card" data-weapon="ar15">
           <svg viewBox="0 0 200 70" aria-hidden="true">
             <path d="M6 24h34l8 4h16v-6h12v-9h18v9h22v6h40v-3h22v-3h10v12h-10v-3h-22v5h-52l-3 8 8 24-17 3-9-27H74l-7 22-13-3 6-21H44L10 52H6z"/>
@@ -219,12 +238,12 @@
           <ul><li>Target laser</li><li>Orbital lance</li><li>Meteors</li><li>Slow motion</li></ul>
         </button>
       </div>
-      <div id="parts" aria-label="Attachments"></div>
+      <div id="parts" data-panel="parts" aria-label="Attachments"></div>
       <button id="start" disabled>Pick a weapon first</button>
       <p id="menu-hint"></p>
       <button id="back" class="link">← Back</button>
       <button class="link" data-open-settings>⚙ Settings</button>
-      <p class="keys"><b>WASD</b> Move · <b>Mouse</b> Aim · <b>Shift</b> Sprint · <b>Space</b> Jump, in the air double jump (on walls: wallrun) · <b>C</b> Slide / Crouch, in the air Slam · <b>Q</b> Dash · <b>E</b> Grappling hook · <b>V</b> Kick · <b>LMB</b> Fire (Supernova / Ragnarök: hold) · <b>RMB</b> Zoom · <b>R</b> Reload · <b>1/2/Wheel</b> Swap to the Deagle and back · <b>X</b> Missile (6 kills) · <b>B</b> Heavy MG (8 kills) · <b>F</b> Use an MG / artillery, hold to revive a mate (Realistic modes) · <b>G</b> Gunship (10 kills) · <b>T</b> Honk · <b>Enter</b> Chat (multiplayer) · <b>TAB/ESC</b> Menu</p>
+      <p class="keys move-only"><b>WASD</b> Move · <b>Mouse</b> Aim · <b>Shift</b> Sprint · <b>Space</b> Jump, in the air double jump (on walls: wallrun) · <b>C</b> Slide / Crouch, in the air Slam · <b>Q</b> Dash · <b>E</b> Grappling hook · <b>V</b> Kick · <b>LMB</b> Fire (Supernova / Ragnarök: hold) · <b>RMB</b> Zoom · <b>R</b> Reload · <b>1/2/Wheel</b> Swap to the Deagle and back · <b>X</b> Missile (6 kills) · <b>B</b> Heavy MG (8 kills) · <b>F</b> Use an MG / artillery, hold to revive a mate (Realistic modes) · <b>G</b> Gunship (10 kills) · <b>T</b> Honk · <b>Enter</b> Chat (multiplayer) · <b>TAB/ESC</b> Menu</p>
     </div>
   </div>
 

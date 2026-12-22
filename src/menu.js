@@ -16,6 +16,27 @@
   };
   console.assert(fits('dm', 'rush') && !fits('dm', 'frontline') && fits('conq', 'valley') && !fits('conq', 'city') && !fits('real', 'rush')
     && Object.entries(FPS.MODES).every(([id, mode]) => !mode.map || fits(id, mode.map)), 'menu: fits');
+  // Kurzbeschreibung auf den Modus-Knöpfen der Kriegssimulation
+  const MODE_TAGS = {
+    real: 'Red vs Blue, first to 20 kills', conq: 'Capture flags, drive tanks', brk: 'Attack or hold, sector by sector', convoy: 'Escort or stop the truck',
+    elim: 'Rounds without respawn', sab: 'Plant or defuse the charge', wave: 'Survive 8 waves', dead: '10 waves of zombies',
+    drill: 'Try every weapon in peace', mad: 'All weapons, crazy events', race: 'New weapon with every kill'
+  };
+  const modeLabel = (id) => (id === 'real' ? 'TEAM BATTLE' : FPS.MODES[id].name.replace('REALISTIC: ', ''));
+  // Waffen der Kriegssimulation nach Art, damit nie alle auf einmal zu sehen sind
+  const GUN_GROUPS = {
+    RIFLES: ['ar15', 'ak', 'famas', 'scar', 'val', 'stg', 'garand'], SMGS: ['smg', 'p90', 'mp40', 'thompson', 'ppsh'],
+    SNIPERS: ['dmr', 'svd', 'sniper', 'amr', 'kar'], 'MACHINE GUNS': ['lmg', 'pkm', 'mg42', 'bar'],
+    SHOTGUNS: ['pump', 'aa12'], SPECIAL: ['crossbow', 'm79', 'rocket'], CRAZY: FPS.milsim.CRAZY
+  };
+  const gunGroup = (id) => Object.keys(GUN_GROUPS).find((group) => GUN_GROUPS[group].includes(id));
+  console.assert(FPS.milsim.PRIMARIES.every((id) => gunGroup(id) && gunGroup(id) !== 'CRAZY') && Object.keys(FPS.MODES).every((id) => isWar(id) === id in MODE_TAGS), 'menu: war tables');
+  const make = (tag, className = '', text = '') => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    node.textContent = text;
+    return node;
+  };
   const modeGroup = ({ real, solo, fun }) => (!real ? '' : solo ? 'ONLY VS BOTS' : fun ? 'PURE CHAOS' : 'BATTLES');
 
   // Einstellungen: das Menü baut daraus die Regler, Werte bleiben im Browser (localStorage 'kickback.<id>').
@@ -59,6 +80,7 @@
       this.net = net;
       net.onChange = () => this.info();
       this.root = document.getElementById('menu');
+      this.pick = document.getElementById('pick');
       this.home = document.getElementById('home');
       this.loadout = document.getElementById('loadout');
       this.homeHint = document.getElementById('home-hint');
@@ -74,6 +96,7 @@
       // Map-Auswahl: ein Knopf pro Map aus dem Pool, die Welt hinter dem Menü wechselt sofort mit.
       this.onMap = onMap;
       this.mapInfo = document.getElementById('map-info');
+      this.lobbyMapInfo = document.getElementById('lobby-map-info');
       // Kriegsmaps gibt es nur in der Lobby
       this.mapButtons = ['maps', 'lobby-maps'].flatMap((box) => Object.entries(FPS.MAPS).filter(([id]) => !isWarMap(id) || box === 'lobby-maps').map(([id, map]) => {
         const button = document.createElement('button');
@@ -89,18 +112,18 @@
       let savedMap = null;
       try { savedMap = localStorage.getItem('kickback.map'); } catch (err) { /* kein Speicher verfügbar */ }
       this.homeMap = FPS.MAPS[savedMap] && !isWarMap(savedMap) ? savedMap : Object.keys(FPS.MAPS)[0];
-      // Spielwahl (oben im Startmenü und in der Lobby): ergibt sich immer aus dem gewählten Modus
-      this.gameButtons = [...this.root.querySelectorAll('[data-game]')];
-      for (const button of this.gameButtons) {
+      // Spielwahl auf der Startseite: welches Spiel läuft, ergibt sich danach immer aus dem gewählten Modus
+      for (const button of this.pick.querySelectorAll('[data-game]')) {
         button.addEventListener('click', () => {
-          const { game } = button.dataset;
-          if ((game === 'war') === isWar(net.gameMode)) return;
-          try { localStorage.setItem('kickback.game', game); } catch (err) { /* kein Speicher verfügbar */ }
-          this.setMode(game === 'war' ? 'real' : 'dm');
+          const war = button.dataset.game === 'war';
+          if (war !== isWar(net.gameMode)) this.setMode(war ? 'real' : 'dm');
+          this.screen('home');
         });
       }
-      try { if (localStorage.getItem('kickback.game') === 'war') net.gameMode = 'real'; } catch (err) { /* kein Speicher verfügbar */ }
-      this.pickMap(FPS.MODES[net.gameMode].map || this.homeMap, false);
+      document.getElementById('home-back').addEventListener('click', () => this.screen('pick'));
+      this.switchButton = document.getElementById('lobby-switch');
+      this.switchButton.addEventListener('click', () => this.setMode(isWar(net.gameMode) ? 'dm' : 'real'));
+      this.pickMap(this.homeMap, false);
       for (const button of this.home.querySelectorAll('[data-mode]')) {
         button.addEventListener('click', () => this.choose(button.dataset.mode));
       }
@@ -116,9 +139,9 @@
       this.modeInfo = document.getElementById('mode-info');
       this.lobbyStart = document.getElementById('lobby-start');
       const modes = document.getElementById('modes');
-      const groups = ['', 'BATTLES', 'ONLY VS BOTS', 'PURE CHAOS'];
+      const order = Object.keys(MODE_TAGS);   // schon nach Gruppen sortiert, die Movement-Modi (-1) davor
       let group = '';
-      this.modeButtons = Object.entries(FPS.MODES).sort(([, a], [, b]) => groups.indexOf(modeGroup(a)) - groups.indexOf(modeGroup(b))).map(([id, mode]) => {
+      this.modeButtons = Object.entries(FPS.MODES).sort(([a], [b]) => order.indexOf(a) - order.indexOf(b)).map(([id, mode]) => {
         if (modeGroup(mode) !== group) {
           group = modeGroup(mode);
           const title = document.createElement('small');
@@ -130,7 +153,8 @@
         button.type = 'button';
         button.setAttribute('role', 'radio');
         button.dataset.mode = id;
-        button.textContent = mode.name.replace('REALISTIC: ', '');
+        button.textContent = modeLabel(id);
+        if (mode.real) button.append(make('small', '', MODE_TAGS[id]));
         button.addEventListener('click', () => this.setMode(id));
         modes.appendChild(button);
         return button;
@@ -144,7 +168,7 @@
           this.net.rules = this.ruleBoxes.filter((b) => b.checked).map((b) => b.dataset.rule).join('');
           box.blur();
         });
-        label.append(box, text);
+        label.append(box, text.replace('REALISTIC: ', '').replace(' (REALISTIC)', ''));
         document.getElementById('rules').appendChild(label);
         return box;
       });
@@ -166,30 +190,21 @@
 
       this.startButton = document.getElementById('start');
       this.hint = document.getElementById('menu-hint');
-      this.buildSimCards();
-      this.cards = [...this.root.querySelectorAll('.card')];
       this.selected = null;
       this.side = 'pistol';   // Zweitwaffe im Modus REALISTIC
+      this.parts = document.getElementById('parts');
       try { if (FPS.milsim.SIDEARMS.includes(localStorage.getItem('kickback.sidearm'))) this.side = localStorage.getItem('kickback.sidearm'); } catch (err) { /* kein Speicher verfügbar */ }
 
-      for (const card of this.cards) {
-        card.addEventListener('click', () => {
-          this.selected = card.dataset.weapon;
-          this.cards.forEach((c) => c.classList.toggle('selected', c.dataset.weapon === card.dataset.weapon));
-          this.startButton.disabled = false;
-          this.startButton.textContent = 'CLICK & OPEN FIRE';
-          this.hint.textContent = '';
-          this.showParts(this.selected);
-          onSelect(this.selected);
-        });
-      }
+      this.buildGear();
+      this.cards = [...this.root.querySelectorAll('.card:not(.side)')];
+      this.onSelect = onSelect;
+      for (const card of this.cards) card.addEventListener('click', () => this.select(card.dataset.weapon));
       this.onFit = onFit;
-      this.parts = document.getElementById('parts');
       this.showParts('deagle');   // die Zweitwaffe ist immer dabei, auch bevor eine Hauptwaffe gewählt ist
       this.buildSettings({ sound, input, video });
       this.buildBinds();
 
-      this.screen('home');
+      this.screen('pick');
       this.startButton.addEventListener('click', () => {
         if (!this.selected) return;
         this.startButton.blur();   // sonst löst die Leertaste den Knopf erneut aus
@@ -200,14 +215,8 @@
     /** Aufsätze der Waffe (Haupt- oder Zweitwaffe) zum Umschalten, daneben die geänderten Werte. */
     showParts(weapon) {
       const { SLOTS, PARTS, options, list, stats, apply, choose } = FPS.attachments;
-      const el = (tag, className, text) => {
-        const node = document.createElement(tag);
-        if (className) node.className = className;
-        if (text !== undefined) node.textContent = text;
-        return node;
-      };
       const button = (text, on, click, title = '') => {
-        const b = el('button', '', text);
+        const b = make('button', '', text);
         b.type = 'button';
         b.title = title;
         b.setAttribute('aria-pressed', String(on));
@@ -215,122 +224,205 @@
         return b;
       };
       const base = FPS.gun(weapon);
-      const tabs = el('div', 'parts-tabs');
-      const seconds = this.sim ? FPS.milsim.SIDEARMS : ['deagle'];
-      for (const id of new Set([this.selected || seconds[0], ...seconds])) {
-        const second = seconds.includes(id);
-        tabs.append(button(`${second ? '2 · ' : '1 · '}${FPS.gun(id).name}${this.sim && id === this.side ? ' ✓' : ''}`, id === weapon, () => {
-          if (this.sim && second) this.pickSide(id);
-          this.showParts(id);
-        }, this.sim ? FPS.gun(id).info : ''));
+      const tabs = make('div', 'parts-tabs');
+      const second = this.sim ? this.side : 'deagle';
+      for (const id of new Set([this.selected || second, second])) {
+        tabs.append(button(`${id === second ? '2 · ' : '1 · '}${FPS.gun(id).name}`, id === weapon, () => this.showParts(id)));
       }
 
-      const slots = el('div', 'parts-slots');
+      const slots = make('div', 'parts-slots');
       const active = list(weapon);
       for (const [slot, label] of Object.entries(SLOTS)) {
         const ids = options(weapon, slot);
         if (!ids.length) continue;
-        const row = el('div', 'parts-row');
+        const row = make('div', 'parts-row');
         const pick = (id) => () => {
           choose(weapon, slot, id);
           this.onFit(weapon);
           this.showParts(weapon);
         };
-        row.append(el('span', '', label), button('NONE', !ids.some((id) => active.includes(id)), pick(null)),
+        row.append(make('span', '', label), button('NONE', !ids.some((id) => active.includes(id)), pick(null)),
           ...ids.map((id) => button(PARTS[id].name, active.includes(id), pick(id), PARTS[id].info)),
-          el('small', '', active.filter((id) => ids.includes(id)).map((id) => PARTS[id].info).join('')));
+          make('small', '', active.filter((id) => ids.includes(id)).map((id) => PARTS[id].info).join('')));
         slots.append(row);
       }
 
-      const table = el('div', 'parts-stats');
+      const table = make('div', 'parts-stats');
       const before = stats(base);
       stats(apply(base, active)).forEach(([name, value, unit, more], i) => {
         const change = value / before[i][1] - 1;
-        const row = el('div', Math.abs(change) < 0.005 ? '' : (change > 0) === more ? 'good' : 'bad');
-        row.append(el('span', '', name), el('b', '', `${Number(value.toFixed(value < 10 ? 2 : 0))}${unit}`),
-          el('i', '', row.className ? `${change > 0 ? '+' : '−'}${Math.round(Math.abs(change) * 100)}%` : ''));
+        const row = make('div', Math.abs(change) < 0.005 ? '' : (change > 0) === more ? 'good' : 'bad');
+        row.append(make('span', '', name), make('b', '', `${Number(value.toFixed(value < 10 ? 2 : 0))}${unit}`),
+          make('i', '', row.className ? `${change > 0 ? '+' : '−'}${Math.round(Math.abs(change) * 100)}%` : ''));
         table.append(row);
       });
       this.parts.replaceChildren(tabs, slots, table);
+      this.drawGear();
     }
 
-    /** Waffenkarten des Modus REALISTIC: Umriss aus den Teilen der Figurenwaffe, dazu Kaliber und Magazine. */
-    buildSimCards() {
-      this.simCards = document.createElement('div');
-      this.simCards.className = 'cards war hidden';
-      const el = (tag, text) => { const node = document.createElement(tag); node.textContent = text; return node; };
+    /** Ausrüstung der Kriegssimulation in Reitern: Waffen nach Art, Zweitwaffe, Aufsätze, Rolle, Tasten. */
+    buildGear() {
       const svg = (tag, attributes) => {
         const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
         for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
         return node;
       };
-      for (const id of [...FPS.milsim.PRIMARIES, ...FPS.milsim.CRAZY]) {
+      /** Waffenkarte: Umriss aus den Teilen der Figurenwaffe, dazu Kaliber und Magazine. */
+      const gunCard = (id, className) => {
         const gun = FPS.milsim.GUNS[id];
-        const card = document.createElement('button');
+        const card = make('button', `card sim ${className}`);
         card.type = 'button';
-        card.className = `card sim${gun.crazy ? ' crazy hidden' : ''}`;
-        card.title = gun.info;
         card.dataset.weapon = id;
         const picture = svg('svg', { viewBox: '-0.85 -0.27 1.4 0.49', 'aria-hidden': 'true' });
         for (const [, h, l, , y, z] of FPS.FIGURE_GUNS[id]) picture.append(svg('rect', { x: z - l / 2, y: -y - h / 2, width: l, height: h }));
-        const list = document.createElement('ul');
+        const list = make('ul');
         const mags = gun.shells ? `${gun.magSize} + ${gun.mags}` : `${gun.mags} × ${gun.magSize}`;
-        if (gun.caliber) list.append(el('li', gun.caliber));
-        list.append( el('li', mags), el('li', gun.modes.join(' / ').toUpperCase()), el('li', `${gun.weight} kg`));
-        card.append(picture, el('h2', gun.name), el('small', gun.kind), el('p', gun.info), list);
-        this.simCards.append(card);
-      }
-      this.root.querySelector('.cards').after(this.simCards);
-      // Rollen: gelten ab dem nächsten Leben
-      this.roles = document.createElement('div');
-      this.roles.className = 'maps roles hidden';
-      this.roles.setAttribute('role', 'radiogroup');
-      this.roles.setAttribute('aria-label', 'Role');
-      const pickRole = (id) => {
-        FPS.milsim.role = FPS.milsim.ROLES[id];
-        for (const b of this.roles.children) b.setAttribute('aria-checked', String(b.dataset.role === id));
-        try { localStorage.setItem('kickback.role', id); } catch (err) { /* kein Speicher verfügbar */ }
+        if (gun.caliber) list.append(make('li', '', gun.caliber));
+        list.append(make('li', '', mags), make('li', '', gun.modes.join(' / ').toUpperCase()), make('li', '', `${gun.weight} kg`));
+        card.append(picture, make('h2', '', gun.name), make('small', '', gun.kind), make('p', '', gun.info), list);
+        return card;
       };
-      for (const { id, name, info } of Object.values(FPS.milsim.ROLES)) {
-        const button = document.createElement('button');
+      const choice = (text, pick, info = '') => {
+        const button = make('button', '', text);
         button.type = 'button';
         button.setAttribute('role', 'radio');
-        button.dataset.role = id;
-        const small = document.createElement('small');
-        small.textContent = info;
-        button.append(name, small);
-        button.addEventListener('click', () => pickRole(id));
-        this.roles.append(button);
+        if (info) button.append(make('small', '', info));
+        button.addEventListener('click', pick);
+        return button;
+      };
+      const panel = (name, className, label = '') => {
+        const node = make('div', className);
+        node.dataset.panel = name;
+        if (label) {
+          node.setAttribute('role', 'radiogroup');
+          node.setAttribute('aria-label', label);
+        }
+        return node;
+      };
+
+      this.gearTabs = panel('', 'gear-tabs war-only', 'Equipment');
+      this.gunGroups = panel('weapon', 'maps gun-groups war-only hidden', 'Weapon type');
+      for (const group of Object.keys(GUN_GROUPS)) this.gunGroups.append(choice(group, () => this.showGroup(group)));
+      this.simCards = panel('weapon', 'cards war hidden');
+      for (const id of FPS.milsim.PRIMARIES) this.simCards.append(gunCard(id, ''));
+      for (const id of FPS.milsim.CRAZY) this.simCards.append(gunCard(id, 'crazy hidden'));
+      this.sideCards = panel('side', 'cards war war-only');
+      for (const id of FPS.milsim.SIDEARMS) {
+        const card = gunCard(id, 'side');
+        card.addEventListener('click', () => this.pickSide(id));
+        this.sideCards.append(card);
       }
+      this.roles = panel('role', 'maps roles war-only', 'Role');   // gelten ab dem nächsten Leben
+      for (const { id, name, info } of Object.values(FPS.milsim.ROLES)) {
+        this.roles.append(choice(name, () => this.pickRole(id), info));
+        this.roles.lastChild.dataset.role = id;
+      }
+      this.warKeys = panel('keys', 'war-keys war-only');
+      const cards = this.root.querySelector('.cards');
+      cards.before(this.gearTabs, this.gunGroups);
+      cards.after(this.simCards, this.sideCards, this.roles, this.warKeys);
+
+      this.armed = true;
+      this.gear = 'weapon';
+      this.showGroup('RIFLES');
+      this.markSide();
       let role = null;
       try { role = localStorage.getItem('kickback.role'); } catch (err) { /* kein Speicher verfügbar */ }
-      pickRole(Object.hasOwn(FPS.milsim.ROLES, role || '') ? role : 'rifleman');
-      this.simCards.after(this.roles);
-      this.keysText = this.loadout.querySelector('.keys');
-      this.simKeys = document.createElement('p');
-      this.simKeys.className = 'keys hidden';
-      this.keysText.after(this.simKeys);
+      this.pickRole(Object.hasOwn(FPS.milsim.ROLES, role || '') ? role : 'rifleman');
     }
 
-    /** Waffenauswahl für den Modus REALISTIC zeigen (oder wieder die normale); fun: MAYHEM mit allen Waffen. */
+    /** Reiter der Ausrüstung öffnen. Beim Movement-Shooter wirkt .off nicht, dort bleibt alles auf einer Seite. */
+    showGear(id) {
+      this.gear = id;
+      this.drawGear();
+    }
+
+    /** Reiter mit der jeweiligen Wahl darunter; nur die, die der Modus braucht. */
+    drawGear() {
+      const gun = (id) => (id ? FPS.gun(id).name : '–');
+      const fitted = [this.selected, this.sim ? this.side : 'deagle'].reduce((n, id) => n + (id ? FPS.attachments.list(id).length : 0), 0);
+      const tabs = [
+        this.armed && ['weapon', 'WEAPON', gun(this.selected)],
+        this.armed && this.sim && ['side', 'SIDEARM', gun(this.side)],
+        this.armed && ['parts', 'ATTACHMENTS', fitted ? `${fitted} fitted` : 'none'],
+        this.sim && ['role', 'ROLE', FPS.milsim.role.name],
+        ['keys', 'CONTROLS', 'all keys']
+      ].filter(Boolean);
+      if (!tabs.some(([id]) => id === this.gear)) this.gear = tabs[0][0];
+      this.gearTabs.replaceChildren(...tabs.map(([id, title, value]) => {
+        const button = make('button', '', title);
+        button.type = 'button';
+        button.dataset.gear = id;
+        button.setAttribute('role', 'radio');
+        button.setAttribute('aria-checked', String(id === this.gear));
+        button.append(make('small', '', value));
+        button.addEventListener('click', () => this.showGear(id));
+        return button;
+      }));
+      for (const node of this.loadout.querySelectorAll('[data-panel]')) node.classList.toggle('off', !!node.dataset.panel && node.dataset.panel !== this.gear);
+      if (this.gear !== 'keys') return;
+      const key = FPS.keys.name;
+      const both = [[key('KeyF'), 'Machine gun, artillery · hold: revive a mate'], [key('KeyE'), 'Get into or out of a vehicle'], ['3 / 4 / 5', 'Recon, barrage, air strike'], ['1 / 2 / WHEEL', 'Switch weapon'], [key('KeyM'), 'Big map'], [key('KeyN'), 'Scoreboard'], ['TAB / ESC', 'This menu']];
+      const keys = this.sim ? [
+        [key('ShiftLeft'), 'Sprint · while aiming: hold breath'], [key('KeyC'), 'Crouch'], [key('KeyZ'), 'Prone'], [`${key('KeyQ')} / ${key('KeyE')}`, 'Lean left / right'],
+        [key('KeyR'), 'Reload · hold: check the magazine'], [key('KeyB'), 'Fire mode'], [key('KeyH'), 'Hold: bandage a wound'], [key('KeyT'), 'Report contact'],
+        [key('KeyG'), 'Grenade'], [key('KeyX'), 'Smoke'], ['6', 'Claymore'], ['7', 'Drone'], [key('KeyL'), 'Night vision (at night)'], [key('KeyO'), 'Squad orders'], ...both
+      ] : [
+        [key('ShiftLeft'), 'Sprint'], [key('KeyC'), 'Crouch'], [key('KeyQ'), 'Spot an enemy'], [key('KeyR'), 'Reload'], [key('KeyG'), 'Grenade'], [key('KeyX'), 'Smoke'], ...both
+      ];
+      this.warKeys.replaceChildren(...keys.map(([name, text]) => {
+        const row = make('div');
+        row.append(make('b', '', name), make('span', '', text));
+        return row;
+      }));
+    }
+
+    showGroup(group) {
+      for (const b of this.gunGroups.children) b.setAttribute('aria-checked', String(b.textContent === group));
+      for (const card of this.simCards.children) card.classList.toggle('off', gunGroup(card.dataset.weapon) !== group);
+    }
+
+    /** Waffenauswahl für die Kriegssimulation zeigen (oder wieder die normale); fun: MAYHEM mit allen Waffen. */
     setSim(on, fun = false) {
       for (const card of this.simCards.querySelectorAll('.crazy')) card.classList.toggle('hidden', !fun);
+      this.gunGroups.lastChild.classList.toggle('hidden', !fun);
       this.sim = on;
       this.root.querySelector('.cards').classList.toggle('hidden', on);
       this.simCards.classList.toggle('hidden', !on);
-      this.roles.classList.toggle('hidden', !on);
-      this.keysText.classList.toggle('hidden', on);
-      this.simKeys.classList.toggle('hidden', !on);
-      const key = FPS.keys.name;
-      this.simKeys.textContent = `${key('KeyC')} crouch · ${key('KeyZ')} prone · ${key('KeyQ')} / ${key('KeyE')} lean · ${key('ShiftLeft')} sprint, while aiming hold breath · ${key('KeyR')} reload, hold to check the magazine · ${key('KeyB')} fire mode · hold ${key('KeyH')} to bandage · ${key('KeyT')} report contact · ${key('KeyG')} grenade · ${key('KeyX')} smoke · ${key('KeyF')} machine gun, artillery, revive · 1 / 2 / wheel weapon · 3 – 5 support calls · 6 claymore · 7 drone · ${key('KeyL')} night vision (WHITEOUT) · ${key('KeyO')} squad orders · ${key('KeyM')} map · ${key('KeyN')} scoreboard. Supply crates refill magazines and bandages.`;
+      this.gunGroups.classList.toggle('hidden', !on);
       const shown = this.selected && this.cards.some((c) => c.dataset.weapon === this.selected && c.classList.contains('sim') === on);
       if (this.selected && !shown) this.deselect();
       this.showParts(this.selected || (on ? this.side : 'deagle'));
     }
 
+    pickRole(id) {
+      FPS.milsim.role = FPS.milsim.ROLES[id];
+      for (const b of this.roles.children) b.setAttribute('aria-checked', String(b.dataset.role === id));
+      try { localStorage.setItem('kickback.role', id); } catch (err) { /* kein Speicher verfügbar */ }
+      this.drawGear();
+    }
+
     pickSide(id) {
       this.side = id;
       try { localStorage.setItem('kickback.sidearm', id); } catch (err) { /* kein Speicher verfügbar */ }
+      this.markSide();
+      this.showParts(this.selected || id);
+    }
+
+    markSide() {
+      for (const card of this.sideCards.children) card.classList.toggle('selected', card.dataset.weapon === this.side);
+    }
+
+    /** Hauptwaffe wählen. */
+    select(id) {
+      this.selected = id;
+      this.cards.forEach((c) => c.classList.toggle('selected', c.dataset.weapon === id));
+      if (gunGroup(id)) this.showGroup(gunGroup(id));
+      this.startButton.disabled = false;
+      this.info();
+      this.hint.textContent = '';
+      this.showParts(id);
+      this.onSelect(id);
     }
 
     deselect() {
@@ -378,12 +470,11 @@
 
     /** Modus wählen und, wenn nötig, eine passende Map dazu. */
     setMode(id) {
-      this.net.gameMode = id;
       const { map } = FPS.MODES[id];
-      if (!this.running && !(FPS.MAPS[this.map].sim && fits(id, this.map))) {
-        if (map) this.pickMap(map, false);   // dafür ist die Map gebaut, andere bleiben wählbar
-        else if (!fits(id, this.map)) this.pickMap(this.homeMap, false);
-      }
+      const change = id !== this.net.gameMode;
+      this.net.gameMode = id;
+      // Jeder Kriegsmodus bringt die Map mit, für die er gebaut ist; andere bleiben danach wählbar
+      if (!this.running && ((map && change) || !fits(id, this.map))) this.pickMap(map || this.homeMap, false);
       this.info();
     }
 
@@ -442,14 +533,17 @@
       const { mode, name, room } = this.session || {};
       const war = isWar(this.net.gameMode);
       this.root.classList.toggle('war', war);
-      for (const b of this.gameButtons) {
-        b.setAttribute('aria-checked', String((b.dataset.game === 'war') === war));
-        b.disabled = mode === 'join' || !!this.running;
-      }
+      if (this.selected) this.startButton.textContent = war ? 'DEPLOY' : 'CLICK & OPEN FIRE';
+      this.root.classList.toggle('local', mode === 'bots');
+      this.switchButton.textContent = `⇄ Switch to ${war ? 'MOVEMENT SHOOTER' : 'WAR SIMULATION'}`;
+      this.switchButton.classList.toggle('hidden', mode === 'join' || !!this.running);
+      this.lobbyMapInfo.textContent = FPS.MAPS[this.map].info.replace('REALISTIC only: ', '');
       if (!mode) return void this.mapButtons.forEach((b) => { b.disabled = false; b.classList.remove('hidden'); });
       const error = this.net.lastError ? ` · ${this.net.lastError}` : '';
       const map = FPS.MAPS[this.map].name;
-      this.sessionInfo.textContent = mode === 'solo'
+      this.sessionInfo.textContent = war
+        ? `${modeLabel(this.net.gameMode)} · ${map}${room ? ` · ROOM ${room}` : ''} – check your gear, then deploy.${error}`
+        : mode === 'solo'
         ? `${name} · SOLO · ${map} – pick your weapon.`
         : mode === 'bots' ? `${name} · VS ${this.net.count - 1} BOTS · ${map} – pick your weapon.`
         : `${name} · ROOM ${room}${mode === 'host' ? ' (Host – share the code)' : ''} · ${map} · ${this.net.count} ${this.net.count === 1 ? 'player' : 'players'}${error}`;
@@ -460,7 +554,7 @@
       this.botField.classList.toggle('hidden', !local);
       this.botCount.disabled = this.botLevel.disabled = !!this.running;
       document.getElementById('lobby-free').classList.toggle('hidden', local);
-      this.lobbyInfo.textContent = local ? `SOLO VS BOTS · ${map}` : `ROOM ${room}${host ? ' – share the code' : ''} · ${map}${error}`;
+      this.lobbyInfo.textContent = (war ? 'WAR SIMULATION · ' : 'MOVEMENT SHOOTER · ') + (local ? `SOLO VS BOTS · ${map}` : `ROOM ${room}${host ? ' – share the code' : ''} · ${map}${error}`);
       this.lobbyPlayers.replaceChildren(...[`${name} (you)`, ...[...this.net.remotes.values()].map((r) => r.name)].map((text) => {
         const li = document.createElement('li');
         li.textContent = text;
@@ -471,7 +565,7 @@
       for (const b of this.modeButtons) {
         b.classList.toggle('hidden', isWar(b.dataset.mode) !== war || (!!FPS.MODES[b.dataset.mode].solo && !local));
         b.setAttribute('aria-checked', String(b.dataset.mode === this.net.gameMode));
-        b.disabled = !host;
+        b.disabled = !host || !!this.running;   // die Map bleibt im laufenden Match, also auch der Modus
       }
       for (const b of this.mapButtons) {
         b.disabled = !host || this.running;   // laufendes Match: Map bleibt
@@ -492,6 +586,11 @@
       this.info();
       for (const card of this.cards) card.disabled = !allowed(card.dataset.weapon);
       if (this.selected && !allowed(this.selected)) this.deselect();
+      if (running && isWar(this.net.gameMode)) {
+        this.armed = this.net.gameMode !== 'race';   // ARMS RACE gibt die Waffe vor
+        if (!this.selected) this.select('ar15');
+        this.showGear(this.armed ? 'weapon' : 'role');
+      }
       if (running && !this.lobby.classList.contains('hidden')) this.screen('loadout');
     }
 
@@ -506,7 +605,8 @@
     }
 
     screen(which) {
-      if (which === 'settings') this.returnTo = ['home', 'lobby', 'loadout'].find((name) => !this[name].classList.contains('hidden')) || 'home';
+      if (which === 'settings') this.returnTo = ['pick', 'home', 'lobby', 'loadout'].find((name) => !this[name].classList.contains('hidden')) || 'pick';
+      this.pick.classList.toggle('hidden', which !== 'pick');
       this.home.classList.toggle('hidden', which !== 'home');
       if (which === 'home') document.getElementById('career').textContent = FPS.career.summary();
       this.lobby.classList.toggle('hidden', which !== 'lobby');
