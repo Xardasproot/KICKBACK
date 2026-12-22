@@ -133,6 +133,61 @@
     }
   }
 
+  const PAINT = { hall: [0x46564a, 0xc9a227], gatehouse: [0x5d4a3a, 0xd8d2bf], guard: [0x4f5f4a, 0xd8d2bf], barracks: [0x5b6a4c, 0xd8d2bf], hospital: [0xc3d0cc, 0xb0342c], depot: [0x8a6a2a, 0x24262a], generator: [0x40586a, 0xd9a520] };
+
+  /** Wände der Räume: farbiger Sockel mit Streifen, Rohre und Kabel unter der Decke, Plakate. Nur wo wirklich Wand ist, Durchgänge bleiben frei. */
+  function dress(w, k) {
+    const { deco } = k, OFF = 0.52;   // Wandstärke
+    for (const r of ROOMS) for (const s of r.name === 'hall' ? [1] : [1, -1]) {
+      const [base, line] = PAINT[r.name] || PAINT.guard, y = r.y, high = Math.min(r.top - y, 6.4) - 0.55;
+      const open = (i, j) => (cells.get(`${i},${j}`) || []).some((c) => c.y < y + 3 && c.top > y + 0.5);
+      let n = 0;
+      const wall = (i, j, di, dj) => {
+        if (open(i + di, j + dj)) return;
+        const x = (i + 0.5 + di * 0.5) * CELL - di * OFF, z = (j + 0.5 + dj * 0.5) * CELL - dj * OFF;
+        const slab = (h0, h, thick, color, wide = CELL, u = 0, out = 0) => deco((x - di * out + dj * u) * s, y + h0, (z - dj * out + di * u) * s, di ? thick : wide, h, di ? wide : thick, color);
+        slab(0, 1.25, 0.04, base);
+        slab(1.25, 0.07, 0.05, line);
+        slab(high, 0.16, 0.16, STEEL, CELL, 0, 0.1);
+        slab(high - 0.3, 0.07, 0.07, 0x8a4a32, CELL, 0, 0.06);
+        if (n % 3 === 0) slab(high - 0.36, 0.6, 0.1, DARK, 0.12, 0.9);           // Rohrschelle
+        if (n % 6 === 2) {   // Plakat
+          const ink = [0x8f2f28, 0x2f4a68, 0x6a6a34][Math.floor(n / 6) % 3];
+          slab(1.55, 1.05, 0.02, 0xd9cfae, 0.76, -0.2);
+          slab(1.85, 0.68, 0.02, ink, 0.64, -0.2, 0.01);
+          slab(1.92, 0.4, 0.02, 0xe4c98a, 0.22, -0.2, 0.02);
+          slab(1.63, 0.1, 0.02, 0x2a2622, 0.56, -0.2, 0.01);
+        }
+        if (n % 9 === 5) { slab(1.45, 0.75, 0.16, 0x59636b, 0.55, 0.3, 0.06); slab(1.98, 0.08, 0.02, 0xc0342c, 0.1, 0.3, 0.15); }   // Sicherungskasten
+        n++;
+      };
+      const [i0, i1, j0, j1] = [r.x0, r.x1, r.z0, r.z1].map((v) => Math.round(v / CELL));
+      for (let i = i0; i < i1; i++) { wall(i, j0, 0, -1); wall(i, j1 - 1, 0, 1); }
+      for (let j = j0; j < j1; j++) { wall(i0, j, -1, 0); wall(i1 - 1, j, 1, 0); }
+    }
+    for (const s of [1, -1]) {
+      const B = (x, y, z, a, h, b, color) => w.box(x * s, y, z * s, a, h, b, color), D = (x, y, z, a, h, b, color) => deco(x * s, y, z * s, a, h, b, color);
+      // Unterkunft: Ofen mit Rohr, Bänke, Spinde, Wäscheleine
+      B(-41.4, 0, 52.4, 0.8, 1, 0.8, 0x2c2f33); D(-41.4, 1, 52.4, 0.18, 3, 0.18, 0x2c2f33); lamp(w, -40.98 * s, 0.35, 52.4 * s, 0.04, 0.3, 0.42, false);
+      for (const z of [54, 56]) B(-35, 0.28, z, 2.4, 0.14, 0.4, WOOD);
+      for (let i = 0; i < 4; i++) { B(-28.4, 0, 57.4 + i * 0.75, 0.6, 1.95, 0.7, i % 2 ? 0x56625a : 0x4e5a52); D(-28.72, 1.5, 57.4 + i * 0.75, 0.03, 0.22, 0.4, DARK); }
+      D(-34, 2.6, 49.9, 8, 0.03, 0.03, 0xb9b2a0); for (const [x, c] of [[-37, 0x6b7355], [-35.8, 0xd8d6cc], [-33.4, 0x6b7355], [-31.8, 0xa8a294]]) D(x, 1.95, 49.9, 0.62, 0.66, 0.05, c);
+      // Lazarett: Vorhänge, Tropfständer, Schrank
+      for (const x of [27, 31, 35]) { D(x, 0.35, 59.8, 0.05, 1.75, 2.6, 0x9fbfb4); D(x, 2.1, 59.8, 0.05, 0.05, 3, STEEL); }
+      for (const x of [25.9, 29.9, 33.9]) { D(x, 0, 60.6, 0.05, 1.9, 0.05, 0xb9c1c6); D(x, 1.55, 60.6, 0.16, 0.28, 0.08, 0xcfe6ea); }
+      B(23.4, 0, 50.4, 0.7, 2, 1.6, 0xdfe5e3); for (const e of [-0.4, 0.4]) D(23.77, 1.1, 50.4 + e, 0.03, 0.7, 0.6, 0x9fc0c6);
+      // Wache: Gewehrständer
+      B(11.75, 0, 86.4, 0.4, 0.5, 2.2, WOOD); for (let i = 0; i < 6; i++) { D(11.75, 0.5, 85.5 + i * 0.36, 0.07, 1.05, 0.07, 0x23262a); D(11.75, 0.5, 85.5 + i * 0.36, 0.1, 0.35, 0.09, BEAM); }
+      // Halle: Fahnen, Lagekarte, Funkpult
+      for (const x of [-14.4, -4.4]) {   // Wimpel in Teamfarbe: weißer Gipfel über hellem Streifen
+        D(x, 9.6, 14.4, 2.2, 5.4, 0.05, s > 0 ? 0xa8502c : 0x2f5a8c); D(x, 8.4, 14.4, 2.2, 1.2, 0.05, 0xd8d2bf); D(x, 15, 14.4, 2.6, 0.12, 0.14, 0xc9a227);
+        for (let i = 0; i < 6; i++) D(x + (i > 3 ? 0.1 : 0), 10.6 + i * 0.3, 14.35, 1.7 - i * 0.3, 0.31, 0.05, i > 3 ? 0xffffff : 0xb9c4cc);
+      }
+      D(-19.4, 1.5, 9.4, 0.06, 2.2, 3.6, 0xcfc4a0); for (const [z, h, c] of [[8.4, 2.3, 0x7d8f62], [9.8, 2.6, 0x8aa0b0], [10.4, 2, 0x7d8f62]]) D(-19.34, h, z, 0.05, 0.7, 0.9, c); D(-19.3, 2.5, 9.3, 0.04, 0.06, 2.8, 0xb0342c);
+      B(-18.9, 0, 5.4, 0.9, 0.85, 2, WOOD); D(-19.1, 0.85, 5.4, 0.45, 0.6, 1.3, OLIVE); lamp(w, -18.86 * s, 1.12, 5.4 * s, 0.03, 0.12, 0.8, false);
+    }
+  }
+
   /** Einrichtung unter Tage. */
   function furnish(w, k) {
     const { deco, roll } = k;
@@ -414,6 +469,7 @@
     line(w);
     portals(w, k);
     furnish(w, k);
+    dress(w, k);
     FPS.summitSigns(w);
 
     mirror((s) => {
