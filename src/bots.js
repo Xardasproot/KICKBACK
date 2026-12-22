@@ -632,7 +632,8 @@
         const taken = (kind, thing) => this.list.some((b) => b !== bot && b.goal && b.goal[kind] === thing);
         if (dice < 0.2) {
           const free = [...turrets.map.values()].filter((t) => t.fixed && !t.user && t.at[2] * south > 0 && !taken('turret', t));
-          if (free.length) { const t = pick(free); return { at: nav.near(t.at[0] + Math.sin(t.at[3]) * 1, t.at[1], t.at[2] + Math.cos(t.at[3]) * 1), turret: t, wait: rand(12, 25) }; }
+          free.sort((a, b) => Math.hypot(a.at[0] - p.x, a.at[2] - p.z) - Math.hypot(b.at[0] - p.x, b.at[2] - p.z));
+          if (free.length) { const t = pick(free.slice(0, 6)); return { at: nav.near(t.at[0] + Math.sin(t.at[3]) * 1, t.at[1], t.at[2] + Math.cos(t.at[3]) * 1), turret: t, wait: rand(12, 25) }; }
         }
         if (dice < 0.3 && match.teams) {
           const free = artillery.guns.filter((g) => g.at[2] * south > 0 && g.ammo > 0 && g !== artillery.active && !taken('gun', g));
@@ -640,7 +641,7 @@
           if (gun) return { at: nav.near(gun.seat.x, gun.seat.y, gun.seat.z), gun, wait: 24, shells: 3 };
         }
         if (dice < 0.8) {
-          const front = world.posts.filter((s) => (dice < 0.62 ? s[4] === team && Math.abs(s[1]) < 40 : s[4] === 2 || s[4] !== team));
+          const front = world.posts.filter((s) => (dice < 0.62 ? s[4] === team && Math.abs(s[1]) < (FPS.MAPS[world.mapId].front || 40) : s[4] === 2 || s[4] !== team));
           let near = front.filter((s) => Math.abs(s[0] - p.x) < 55);
           if (!front.length) {   // Karte ohne Seiten (IRON VALLEY): Stellungen auf halbem Weg zum nächsten Gegner
             const mid = nearest ? nearest.at.clone().lerp(p, 0.4) : new THREE.Vector3();

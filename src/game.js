@@ -483,6 +483,7 @@
     const spawn = net.session && net.session.mode === 'join' ? 1 : 0;
     FPS.CONFIG.arena.spawn = map.spawns[Math.min(spawn, map.spawns.length - 1)];
     world.load(id);
+    camera.far = Math.max(400, scene.fog.far + 30);
     targets.load(map.targets);
     player.spawn();
     net.map = FPS.mayhemMap = id;
@@ -572,7 +573,7 @@
     if (start.distanceTo(end) > 300) return;
     const known = Object.hasOwn(FPS.milsim.GUNS, msg.w) ? msg.w : 'ar15';
     if (match.sim && FPS.milsim.GUNS[known].velocity) {   // fliegt hier als Kugel zum Ansehen mit, der Knall kommt nach der Entfernung
-      if (known === 'mg' || known === 'flak') turrets.fired(id);
+      if (known === 'mg' || known === 'flak' || known === 'fort') turrets.fired(id);
       return soldier.remoteShot(start, end.sub(start).normalize(), known, msg.n === 1, id);
     }
     const gun = gunshipGun(msg.w);
@@ -734,7 +735,7 @@
 
   /** Schweres MG (Stellung oder Fahrzeug) im Modus REALISTIC. */
   function heavyShot(origin, start, direction, skip) {
-    const id = skip.cfg.id === 'flak' ? 'flak' : 'mg';   // skip: Stellung oder Fahrzeug
+    const id = skip.cfg.id === 'flak' || skip.cfg.id === 'fort' ? skip.cfg.id : 'mg';   // skip: Stellung oder Fahrzeug
     ballistics.fire({ gun: FPS.gun(id), origin, dir: direction, by: 'me', start, skip });
     net.event({ e: 'shot', a: [...start.toArray(), ...start.clone().addScaledVector(direction, 100).toArray()].map((v) => Math.round(v * 100) / 100), w: id });
     worldFlash.color.set(0xffb347);
@@ -744,7 +745,7 @@
 
   // Aufgestellte MGs. Schuss: eigene Schilde halten die Kugeln nicht auf, fremde schon.
   const turrets = new FPS.Turrets({
-    scene, world, player, net, match, targets, sound, hud, rig, weapons,
+    scene, world, player, net, match, targets, sound, hud, rig, weapons, camera,
     eye: eyePosition,
     aim: () => new THREE.Vector3(0, 0, -1).applyQuaternion(rig.aimQuaternion(player, aim)),
     ready: mgReady,
@@ -762,7 +763,7 @@
       if (shell && hit) {
         explosions.spawn(end, vec(0, 1, 0), shell);
         sound.explosion(end.distanceTo(camera.position) + 45);
-        match.blast(end, shell, shell.damage, 'flak');
+        match.blast(end, shell, shell.damage, turret.cfg.id);
       }
       net.event({ e: 'shot', a: [...start.toArray(), ...end.toArray()].map((v) => Math.round(v * 100) / 100), w: 'mg' });
       worldFlash.color.set(0xffb347);
@@ -1091,7 +1092,7 @@
     elapsed += dt;
     FPS.suppression = Math.max(0, FPS.suppression - dt * (match.sim ? FPS.CONFIG.milsim.suppression.decay : 0.55));
     world.update(dt);
-    world.follow(camera.position);
+    world.follow(camera.position); world.glow(camera.position);
     // Gegen Bots hält das Menü das Spiel an
     const paused = !playing && net.session && net.session.local && match.mode && !(match.ending > 0);
     gadgets.update(dt);

@@ -187,6 +187,9 @@ FPS.CONFIG = {
   // Flak (nur fest auf Maps): langsamer als das MG, jede Granate platzt beim Einschlag. Rest wie turret.
   flak: { id: 'flak', name: 'FLAK CANNON', damage: 60, fireInterval: 0.26, spread: 0.006, heat: 0.05, burst: { radius: 3.2, damage: 34, fade: 0.8, vehicle: 60, launchSpeed: 9, launchLift: 5, shockwaveTime: 0.25, debris: 12 } },
 
+  // Festungskanone in den Kasematten von COLD SUMMIT: ein Schuss, dann laden. Rest wie turret.
+  fort: { id: 'fort', name: '75 MM FORTRESS GUN', damage: 260, fireInterval: 3.6, spread: 0.0012, heat: 0, recoil: { pitch: 0.035, yaw: 0.006, permanent: 0, recover: 5, shake: 0.95, fovKick: 7, roll: 0.02 }, burst: { radius: 5.5, damage: 110, fade: 0.85, vehicle: 260, launchSpeed: 16, launchLift: 9, shockwaveTime: 0.45, debris: 60 } },
+
   turret: {
     kills: 8,              // Killstreak-Punkte, einmal pro Anlauf zum Gunship
     time: 60,              // Sekunden, dann verschwindet es

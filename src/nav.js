@@ -31,8 +31,9 @@
         this.first[c] = this.y.length;
         const x = this.x(c), z = this.z(c);
         const floors = [this.space.floor(x, z)];
-        const cave = this.terrain && world.caves.length && this.space.cave(x, z, -Infinity);
-        if (cave) { if (floors[0] < cave.top) floors.pop(); floors.push(cave.y); }   // Stollen unter dem Gelände: zwei Böden übereinander
+        const caves = this.terrain && world.caves.length ? this.space.shafts(x, z) : [], cave = caves.length > 0;
+        if (caves.some((c) => floors[0] < c.top)) floors.pop();   // Einstieg oder Schacht: hier fehlt das Gelände
+        for (const c of caves) floors.push(c.y);                  // Stollen unter dem Gelände: mehrere Böden übereinander
         const tops = [...floors];
         for (const b of this.boxes[c]) if (x >= b.min.x && x <= b.max.x && z >= b.min.z && z <= b.max.z) tops.push(b.max.y);
         tops.sort((a, b) => a - b);

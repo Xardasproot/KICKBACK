@@ -143,7 +143,7 @@
       this.streak(b, from, b.at);
       b.seen = b.at.clone();
       const half = FPS.CONFIG.arena.half + 12;
-      return b.age < MAX_AGE && b.v.lengthSq() > 900 && Math.abs(b.at.x) < half && Math.abs(b.at.z) < half && b.at.y > -30 && b.at.y < 90;
+      return b.age < MAX_AGE && b.v.lengthSq() > 900 && Math.abs(b.at.x) < half && Math.abs(b.at.z) < half && b.at.y > -30 && b.at.y < (this.ctx.world.terrain ? 230 : 90);
     }
 
     /** Sichtbare Bahn: Leuchtspur hell, sonst nur ein Hauch. */

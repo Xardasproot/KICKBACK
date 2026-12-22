@@ -452,6 +452,8 @@
 
   const FLAK = { ...HMG, id: 'flak', name: '37 MM FLAK', caliber: '37 mm', velocity: 820, damage: 90, pen: 0, wall: 0, tracer: 1, loud: 2, burst: FPS.CONFIG.flak.burst, spread: { ads: 0.006 } };
 
+  const FORT = { ...HMG, id: 'fort', name: '75 MM FORTRESS GUN', caliber: '75 mm', velocity: 560, damage: 260, pen: 0, wall: 0, tracer: 1, loud: 2.6, burst: FPS.CONFIG.fort.burst, vehicle: 1, spread: { ads: 0.0012 } };
+
   /** Kopie von base mit überschriebenen (auch verschachtelten) Werten. Listen werden ersetzt. */
   function merge(base, patch) {
     const out = structuredClone(base);
@@ -465,7 +467,7 @@
     return out;
   }
 
-  const ready = { mg: HMG, flak: FLAK };
+  const ready = { mg: HMG, flak: FLAK, fort: FORT };
   const base = FPS.CONFIG.weapons;
   for (const [id, patch] of Object.entries(GUNS)) {
     const own = Object.hasOwn(base, id);

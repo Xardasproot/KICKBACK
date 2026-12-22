@@ -2,6 +2,8 @@
 (() => {
   const { flat, rand } = FPS.util;
 
+  const BULBS = 5;
+
   class World {
     constructor(scene) {
       this.scene = scene;
@@ -21,6 +23,7 @@
       this.breakables = new FPS.Breakables(this);
       this.caves = [];      // Stollen unter dem Gelände: { x0, z0, x1, z1, y = Boden, top = Decke (Infinity: nach oben offen) }
       this.slides = [];     // Lawinenhänge (avalanche.js): { path: [[x, z], …], width }
+      this.lamps = [];      // Grubenlampen [x, y, z]: die nächsten leuchten wirklich (glow)
       this.terrain = null;  // Höhenfeld der Map (oder null = ebener Boden)
       this.space = new FPS.Space(this);
       this.time = 0;
@@ -38,7 +41,7 @@
         this.scene.remove(this.root);
         this.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
       }
-      this.caves.length = this.slides.length = this.barrels.length = this.bushes.length = this.solids.length = this.colliders.length = this.clouds.length = this.pads.length = this.pits.length = this.gates.length = this.vents.length = this.posts.length = this.mgs.length = this.guns.length = this.vehicles.length = 0;
+      this.caves.length = this.lamps.length = this.slides.length = this.barrels.length = this.bushes.length = this.solids.length = this.colliders.length = this.clouds.length = this.pads.length = this.pits.length = this.gates.length = this.vents.length = this.posts.length = this.mgs.length = this.guns.length = this.vehicles.length = 0;
       this.terrain = null;
       this.breakables.clear();
       this.space.dirty();
@@ -103,6 +106,22 @@
 
     /** Zusätzliche Bauten nur in der Kriegssimulation: 1 = Kulisse der Map, 2 = Stellung für LAST STAND. */
     wants(id) { return FPS.sim ? (FPS.MAPS[id].extra ? 1 : 0) + (FPS.stand ? 2 : 0) : 0; }
+
+    /** Nur die nächsten Grubenlampen werfen Licht. Die schwächste geht gerade aus, wenn sie den Platz wechselt: so springt nichts. */
+    glow(at) {
+      if (!this.lamps.length) return;
+      if (!this.bulbs || this.bulbs[0].parent !== this.root) {
+        this.bulbs = Array.from({ length: BULBS }, () => new THREE.PointLight(0xffc98a, 0, 15, 1.4));
+        this.root.add(...this.bulbs);
+      }
+      const near = this.lamps.map((l) => [Math.hypot(l[0] - at.x, (l[1] - at.y) * 2, l[2] - at.z), l]).sort((a, b) => a[0] - b[0]).slice(0, BULBS + 1);
+      const edge = near[BULBS][0];
+      this.bulbs.forEach((bulb, i) => {
+        const [d, l] = near[i];
+        bulb.position.set(...l);
+        bulb.intensity = 26 * Math.min(1, (edge - d) / 5) * Math.max(0, Math.min(1, (60 - d) / 20));
+      });
+    }
 
     /** Schattenbereich der Kamera nachziehen, in groben Schritten, damit die Schatten nicht flimmern. */
     follow({ x, z }) {

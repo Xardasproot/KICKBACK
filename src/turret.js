@@ -4,12 +4,14 @@
   const { flat, rand, damp, clamp } = FPS.util;
   const { box, tube, anchor } = FPS.viewmodelKit;
   const CFG = FPS.CONFIG.turret;
-  // 5. Wert in world.mgs: 'flak' = Zwillingskanone mit Sprenggranaten
-  const KINDS = { mg: { ...CFG, id: 'mg', name: 'HEAVY MG' }, flak: { ...CFG, ...FPS.CONFIG.flak } };
+  // 5. Wert in world.mgs: 'flak' = Zwillingskanone mit Sprenggranaten, 'fort' = Festungskanone (Einzelschuss)
+  const KINDS = { mg: { ...CFG, id: 'mg', name: 'HEAVY MG' }, flak: { ...CFG, ...FPS.CONFIG.flak }, fort: { ...CFG, ...FPS.CONFIG.fort } };
   const PIVOT = 1.2;                                   // Höhe des Drehpunkts
   const SEAT = new THREE.Vector3(0, 0.38, 0.95);       // Auge des Schützen, vom Drehpunkt aus
   const SYNC = 1.5;                                    // Sekunden zwischen zwei Abgleichen durch den Besitzer
   const LOST = 6;                                      // so lange ohne Abgleich, dann gilt das MG als weg
+
+  const SHOW = 150;                                    // weiter weg wird keins gezeichnet (COLD SUMMIT hat über 50)
 
   const GREEN = 0x4d5a3c;
   const STEEL = 0x3a404b;
@@ -65,13 +67,28 @@
       base.position.y = 0.12;
       root.add(base);
     }
+    if (kind === 'fort') {   // kurzes dickes Rohr mit Rohrbremse, Verschluss, Sockel im Beton
+      tube(barrel, STEEL, 0.13, 1.7, 0, 0.03, -1.05);
+      tube(barrel, GREEN, 0.18, 0.7, 0, 0.03, -0.45);
+      tube(barrel, BLACK, 0.19, 0.3, 0, 0.03, -1.85, 8);
+      for (const side of [-1, 1]) {
+        tube(barrel, STEEL, 0.05, 0.9, side * 0.17, 0.17, -0.6);
+        shield.push(box(head, GREEN, 0.5, 1, 0.07, side * 0.78, 0.02, -0.26, 0, side * -0.25, 0));
+      }
+      box(head, GREEN, 0.4, 0.42, 0.6, 0, 0, 0.05);
+      box(head, BLACK, 0.28, 0.28, 0.14, 0, 0.02, 0.38);
+      box(head, BRASS, 0.05, 0.2, 0.05, 0.22, 0.1, 0.38, 0, 0, -0.5);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.7, PIVOT - 0.2, 10), flat(STEEL));
+      base.position.y = (PIVOT - 0.2) / 2;
+      root.add(base);
+    }
     root.traverse((o) => { o.castShadow = o.isMesh; });
-    const muzzle = anchor(barrel, 0, 0.03, kind === 'flak' ? -2.25 : -1.14);
+    const muzzle = anchor(barrel, 0, 0.03, kind === 'flak' ? -2.25 : kind === 'fort' ? -2.05 : -1.14);
     return { root, head, barrel, hot, shield, muzzle };
   }
 
   class Turrets {
-    /** ctx: { scene, world, player, net, match, targets, sound, hud, rig, weapons, eye(), aim(), ready(), used(), shoot(origin, start, dir), dust(at) } */
+    /** ctx: { scene, world, player, net, match, targets, sound, hud, rig, weapons, camera, eye(), aim(), ready(), used(), shoot(origin, start, dir), dust(at) } */
     constructor(ctx) {
       this.ctx = ctx;
       this.map = new Map();    // Besitzer-ID → MG
@@ -292,7 +309,7 @@
         this.ctx.shoot(this.ctx.eye(), t.muzzle.getWorldPosition(new THREE.Vector3()), dir.normalize(), t);
         this.kick(t);
         rig.addShot(cfg.recoil, 1, 0);
-        if (cfg.id === 'flak') sound.cannon(60); else sound.turretShot(0);
+        if (cfg.id === 'fort') { sound.cannon(0); t.rack = cfg.fireInterval; } else if (cfg.id === 'flak') sound.cannon(60); else sound.turretShot(0);
       }
       rig.breathAmount = 0;
       rig.update(dt, player);
@@ -302,8 +319,8 @@
     }
 
     kick(t) {
-      t.barrel.position.z = 0.09;
-      t.flash.trigger(2.4);
+      t.barrel.position.z = t.cfg.id === 'fort' ? 0.42 : 0.09;
+      t.flash.trigger(t.cfg.id === 'fort' ? 5 : 2.4);
     }
 
     // ---------- Netz ----------
@@ -365,8 +382,10 @@
           t.jam -= dt;
           t.heat = Math.max(0, t.jam / t.cfg.jam);
         } else if ((t.rest -= dt) <= 0) t.heat = Math.max(0, t.heat - t.cfg.cool * dt);
+        t.root.visible = this.mounted === t || t.root.position.distanceToSquared(this.ctx.camera.position) < SHOW * SHOW;
         t.hot.emissiveIntensity = t.heat * t.heat * 1.6;
-        t.barrel.position.z = damp(t.barrel.position.z, 0, 26, dt);
+        t.barrel.position.z = damp(t.barrel.position.z, 0, t.cfg.id === 'fort' ? 3.5 : 26, dt);   // Kanone gleitet langsam wieder vor
+        if (t.rack > 0 && (t.rack -= dt) < 0.5) { t.rack = 0; if (this.mounted === t) this.ctx.sound.heavyLock(); }
         t.flash.update(dt);
       }
       this.show();
@@ -375,7 +394,7 @@
     show() {
       const t = this.mounted;
       const near = !t && !this.placing && this.map.size ? this.near() : null;
-      const text = t ? `${t.jam > 0 ? 'OVERHEATED' : t.cfg.name} · ${t.fixed ? '' : `${Math.ceil(t.time)}s · `}${FPS.keys.name('KeyF')} LEAVE`
+      const text = t ? `${t.jam > 0 ? 'OVERHEATED' : t.cfg.id === 'fort' && t.cooldown > 0 ? 'LOADING' : t.cfg.name} · ${t.fixed ? '' : `${Math.ceil(t.time)}s · `}${FPS.keys.name('KeyF')} LEAVE`
         : this.placing ? 'LMB PLACE MG · RMB CANCEL'
         : near ? (near.user ? `${near.cfg.name} IN USE` : `${FPS.keys.name('KeyF')} USE ${near.cfg.name}`) : '';
       if (text !== this.shown) {
@@ -385,7 +404,7 @@
         this.box.classList.toggle('on', !!t);
         this.box.classList.toggle('jam', !!t && t.jam > 0);
       }
-      if (t) this.bar.style.width = `${Math.min(1, t.heat) * 100}%`;
+      if (t) this.bar.style.width = `${(t.cfg.id === 'fort' ? 1 - Math.max(0, t.cooldown) / t.cfg.fireInterval : Math.min(1, t.heat)) * 100}%`;
     }
   }
 

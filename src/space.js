@@ -1,6 +1,8 @@
 // Raum-Abfragen für alles, was sich bewegt: Kollisionsboxen in einem Raster, Bodenhöhe und Sichtlinien.
 (() => {
   const CELL = 4;   // Meter pro Rasterfeld
+  const HOLE = 5;   // … im Verzeichnis der Stollen
+  const NONE = [];
 
   class Space {
     /** world: { colliders: Box3[], pits, terrain, caves } – die Arrays bleiben dieselben, der Inhalt wechselt mit der Map. */
@@ -55,9 +57,26 @@
       return found;
     }
 
+    /** Alle Stollen übereinander an dieser Stelle, der tiefste zuerst. */
+    shafts(x, z) {
+      const { caves } = this.world;
+      if (this.dug !== caves[0] || this.dugCount !== caves.length) {   // Verzeichnis neu anlegen: Ränder liegen auf dem Raster
+        Object.assign(this, { dug: caves[0], dugCount: caves.length, holes: new Map() });
+        for (const c of [...caves].sort((a, b) => a.top - b.top)) {
+          for (let j = Math.floor(c.z0 / HOLE); j <= Math.floor(c.z1 / HOLE); j++) for (let i = Math.floor(c.x0 / HOLE); i <= Math.floor(c.x1 / HOLE); i++) {
+            const key = i * 4096 + j;
+            if (!this.holes.has(key)) this.holes.set(key, []);
+            this.holes.get(key).push(c);
+          }
+        }
+      }
+      const list = this.holes.get(Math.floor(x / HOLE) * 4096 + Math.floor(z / HOLE));
+      return list ? list.filter((c) => x >= c.x0 && x <= c.x1 && z >= c.z0 && z <= c.z1) : NONE;
+    }
+
     /** Stollen unter dem Gelände an dieser Stelle, wenn der Punkt unter seiner Decke liegt. */
     cave(x, z, y) {
-      return this.world.caves.find((c) => x >= c.x0 && x <= c.x1 && z >= c.z0 && z <= c.z1 && y < c.top);
+      return this.shafts(x, z).find((c) => y < c.top);
     }
 
     /** Höhe des Bodens ohne Boxen: Gelände, Senke oder 0. y = von wo aus man schaut: unter dem Berg zählt der Stollenboden. */
@@ -143,9 +162,9 @@
     }
     console.assert(same && space.floor(-7, -7) === -4 && space.floor(0, 0) === 0, 'space: grid matches brute force');
     // Stollen durch einen 20 m hohen Berg: unten der Boden des Stollens, oben der Berg, daneben Fels
-    const hill = new Space({ colliders: [], pits: [], terrain: { height: () => 20 }, caves: [{ x0: -2, z0: -30, x1: 2, z1: 30, y: 0, top: 5 }] });
+    const hill = new Space({ colliders: [], pits: [], terrain: { height: () => 20 }, caves: [{ x0: -2, z0: -30, x1: 2, z1: 30, y: 10, top: 14 }, { x0: -2, z0: -30, x1: 2, z1: 30, y: 0, top: 5 }] });
     const v = (x, y, z) => new THREE.Vector3(x, y, z);
-    console.assert(hill.floor(0, 0, 1) === 0 && hill.floor(0, 0, 8) === 20 && hill.floor(0, 0) === 20 && hill.floor(4, 0, 1) === 20
+    console.assert(hill.floor(0, 0, 1) === 0 && hill.floor(0, 0, 11) === 10 && hill.floor(0, 0, 15) === 20 && hill.floor(0, 0) === 20 && hill.floor(4, 0, 1) === 20
       && !hill.blocked(v(0, 1, -20), v(0, 1, 20)) && hill.blocked(v(0, 1, 0), v(8, 1, 0)) && !hill.blocked(v(0, 22, 0), v(8, 22, 0)), 'space: tunnel under a hill');
   }
 
