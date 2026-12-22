@@ -44,7 +44,7 @@
     name(id) { return id === this.ctx.net.peer.id ? 'YOU' : this.ctx.match.nameOf(id).toUpperCase(); }
     get active() { const { match } = this.ctx; return !!match.sim && !!match.mode && !(match.ending > 0); }
 
-    surface(x, z) { return new THREE.Vector3(x, this.ctx.world.space.ground(x, 30, z), z); }
+    surface(x, z) { return new THREE.Vector3(x, this.ctx.world.space.ground(x, FPS.MAPS[this.ctx.world.mapId].roof ?? 30, z), z); }
 
     /** Hauptquartier eines Teams: dort wird der Koffer abgegeben. */
     base(team) {
