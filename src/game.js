@@ -501,6 +501,7 @@
     if (msg.e === 'spot' || msg.e === 'uav' || msg.e === 'plane') return tactics.receive(id, msg);
     if (msg.e === 'chaos' || msg.e === 'infect') return match.party.receive(msg);
     if (msg.e === 'round') return rounds.receive(msg);
+    if (msg.e === 'bridge') return match.express.start();
     if (msg.e === 'convoy') return match.convoy.receive(msg);
     if (msg.e === 'drum') return Number.isInteger(msg.n) && match.hazards.receive(id, msg);
     if (msg.e === 'charge') return charge.receive(id, msg);
@@ -709,7 +710,7 @@
   });
 
   const artillery = new FPS.Artillery({ scene, world, player, net, match, bots: () => bots, explosions, smoke, sound, hud, rig, weapons, camera });
-  const projectiles = new FPS.Projectiles({ scene, world, net, match, player, bots: () => bots, explosions, smoke, debris, sound, rig, camera, covered: (from, to) => world.space.blocked(from, to) });
+  const projectiles = new FPS.Projectiles({ scene, world, net, match, player, bots: () => bots, explosions, smoke, debris, sound, rig, camera, grid: () => ballistics.grid, covered: (from, to) => world.space.blocked(from, to) });
   const vehicles = match.vehicles = new FPS.Vehicles({
     scene, world, net, match, player, bots: () => bots, projectiles, explosions, smoke, debris, sound, hud, rig, camera, weapons,
     shootMg: (origin, start, direction, vehicle) => {

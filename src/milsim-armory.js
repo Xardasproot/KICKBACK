@@ -1,7 +1,7 @@
 // Ego-Modelle, dritter Teil: Barrett M107, AS VAL, AA-12 und MG 42 (REALISTIC),
 // dazu Kuhkanone, Feuerwerkswerfer und Laubbläser (nur MAYHEM). Lauf zeigt nach -Z.
 (() => {
-  const { segment } = FPS.util;
+  const { segment, flat } = FPS.util;
   const { box, tube, anchor, arm } = FPS.viewmodelKit;
   const { irons, curvedMag } = FPS.milsimKit;
   const STEEL = 0x3a404b, DARK = 0x262a31, BLACK = 0x17191e, WOOD = 0x7a4528, TAN = 0xa8936a, OLIVE = 0x4c5a35, BRASS = 0xe0b04a;
@@ -133,6 +133,75 @@
       group, parts: {}, muzzle: anchor(group, 0, 0, -0.42), ejectPort: anchor(group, 0.1, 0, 0), hip: V(0.21, -0.2, -0.5), ads: V(0, -0.24, -0.42),
       reloadCues: [[0.1, 'moo'], [0.5, 'magIn'], [0.85, 'heavyLock']],
       animate({ reload, sinceShot }) { cow.visible = sinceShot > 0.35 && !(reload > 0 && reload < 0.5); cow.position.y = 0.19 - (1 - segment(sinceShot, 0.35, 0.7)) * 0.12; }
+    };
+  };
+
+  // ---------- Bowlingbahn für unterwegs: die nächste Kugel liegt in der Rinne ----------
+  FPS.viewmodels.bowling = () => {
+    const group = new THREE.Group();
+    box(group, WOOD, 0.2, 0.02, 0.56, 0, -0.04, -0.12);
+    for (const side of [-1, 1]) { box(group, WOOD, 0.022, 0.07, 0.56, side * 0.1, -0.01, -0.12); box(group, 0xff4fd8, 0.024, 0.012, 0.56, side * 0.1, 0.03, -0.12); }
+    for (const x of [-0.05, 0, 0.05]) box(group, 0xd9d2c0, 0.012, 0.004, 0.05, x, -0.028, -0.32);
+    box(group, STEEL, 0.2, 0.09, 0.03, 0, 0, 0.16);
+    const ball = new THREE.Group();
+    ball.add(new THREE.Mesh(new THREE.SphereGeometry(0.082, 16, 12), flat(0x35208f)));
+    ball.add(new THREE.Mesh(new THREE.SphereGeometry(0.0835, 16, 4, 0, Math.PI * 2, 1.4, 0.34), flat(0xff4fd8)));
+    for (const [x, z] of [[-0.02, 0.05], [0.02, 0.05], [0, 0.075]]) box(ball, 0x111111, 0.014, 0.01, 0.014, x, 0.064, z - 0.03);
+    group.add(ball);
+    box(group, WOOD, 0.044, 0.12, 0.05, 0, -0.11, 0.08, 0.25);
+    arm(group, [0.012, -0.12, 0.08], [0.24, -0.44, 0.36]);
+    arm(group, [-0.05, -0.07, -0.22], [-0.27, -0.44, 0.1]);
+    return {
+      group, parts: {}, muzzle: anchor(group, 0, 0.04, -0.42), ejectPort: anchor(group, 0.1, 0, 0), hip: V(0.21, -0.19, -0.5), ads: V(0, -0.2, -0.42),
+      reloadCues: [[0.15, 'bowl'], [0.5, 'bowl'], [0.85, 'heavyLock']],
+      animate({ reload, ammo, sinceShot }) {
+        const ready = segment(sinceShot, 0.3, 0.65);   // rollt von hinten nach
+        ball.visible = ammo > 0 && ready > 0 && !(reload > 0 && reload < 0.5);
+        ball.position.set(0, 0.055, 0.08 - ready * 0.16);
+        ball.rotation.x = 0.5 - ready * 2;
+      }
+    };
+  };
+
+  // ---------- Hornissennest am Stiel: je leerer, desto weniger schwirrt herum ----------
+  FPS.viewmodels.hornets = () => {
+    const group = new THREE.Group();
+    tube(group, WOOD, 0.017, 0.5, 0, -0.06, 0, 7);
+    const nest = new THREE.Group();
+    [[0.055, 0.1], [0.085, 0.05], [0.1, 0], [0.092, -0.05], [0.06, -0.095]].forEach(([r, y], i) => {
+      const layer = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.86, r, 0.055, 9), flat(i % 2 ? 0xb08d50 : 0xc9a86a));
+      layer.position.y = y;
+      nest.add(layer);
+    });
+    const hole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.02, 9).rotateX(Math.PI / 2), flat(0x17191e));
+    hole.position.set(0, -0.005, -0.094);
+    nest.add(hole);
+    nest.position.set(0, 0.03, -0.3);
+    group.add(nest);
+    const swarm = Array.from({ length: 6 }, () => {
+      const bee = new THREE.Group();
+      box(bee, 0xffc312, 0.012, 0.012, 0.022, 0, 0, 0);
+      box(bee, 0x17191e, 0.013, 0.013, 0.006, 0, 0, 0.003);
+      box(bee, 0xe8f4ff, 0.036, 0.002, 0.01, 0, 0.009, 0);
+      group.add(bee);
+      return bee;
+    });
+    arm(group, [0.012, -0.08, 0.12], [0.24, -0.42, 0.4]);
+    arm(group, [-0.012, -0.07, -0.08], [-0.27, -0.44, 0.12]);
+    let t = 0;
+    return {
+      group, parts: {}, muzzle: anchor(group, 0, 0.02, -0.42), ejectPort: anchor(group, 0.1, 0, 0), hip: V(0.2, -0.17, -0.44), ads: V(0, -0.2, -0.38),
+      reloadCues: [[0.2, 'buzz'], [0.45, 'buzz'], [0.7, 'buzz'], [0.85, 'breakClose']],
+      animate({ ammo, sinceShot }) {
+        t += 0.05;
+        nest.rotation.z = Math.sin(t * 9) * 0.05 * (1 - segment(sinceShot, 0, 0.4));
+        swarm.forEach((bee, i) => {
+          bee.visible = i * 3 < ammo;
+          const a = t * (1.6 + i * 0.23) + i * 1.05;
+          bee.position.set(Math.cos(a) * 0.15, 0.04 + Math.sin(a * 1.7 + i) * 0.09, -0.3 + Math.sin(a) * 0.13);
+          bee.rotation.y = -a;
+        });
+      }
     };
   };
 

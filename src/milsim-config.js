@@ -373,6 +373,20 @@
       spread: { base: 0.02, ads: 0.008, perShot: 0, max: 0.01, recover: 0.05, move: 0.01, air: 0.04 },
       recoil: { pitch: 0.07, yaw: 0.02, escalation: 0, permanent: 0.2, recover: 5, shake: 0.8, fovKick: 5, knockback: 5 }, pattern: [[1, 0.2]]
     },
+    bowling: {
+      sound: 'bowl', near: 8, reach: 45, name: 'STRIKE!', kind: 'SPORTING GOODS', caliber: '16 LBS', velocity: 24, drag: 0, pen: 0, wall: 0, projectile: 'bowling', modes: ['semi'], mags: 20, weight: 7, zero: 0, damage: 190,
+      info: 'A bowling ball that never stops rolling. Trenches and hallways are lanes, soldiers are pins.',
+      fireInterval: 0.7, reloadTime: 2.4, reloadEmpty: 2.4, adsTime: 0.25, adsFov: 64, magSize: 3, handling: 1.05, flash: 0.01, loud: 0.6,
+      spread: { base: 0.02, ads: 0.006, perShot: 0, max: 0.01, recover: 0.05, move: 0.01, air: 0.04 },
+      recoil: { pitch: 0.05, yaw: 0.015, escalation: 0, permanent: 0.2, recover: 5, shake: 0.6, fovKick: 4 }, pattern: [[1, 0.2]]
+    },
+    hornets: {
+      sound: 'buzz', reach: 40, name: 'HORNET\'S NEST', kind: 'WILDLIFE', caliber: '20 HORNETS', velocity: 16, drag: 0, pen: 0, wall: 0, projectile: 'hornet', modes: ['auto'], mags: 9, weight: 2, zero: 0, damage: 34,
+      info: 'Shake it and point it away from you. Hornets find soldiers on their own, even around corners.',
+      fireInterval: 0.15, reloadTime: 2.4, reloadEmpty: 2.4, adsTime: 0.2, adsFov: 68, magSize: 20, handling: 0.8, flash: 0.01, loud: 0.4,
+      spread: { base: 0.12, ads: 0.07, perShot: 0, max: 0.05, recover: 0.05, move: 0.01, air: 0.04 },
+      recoil: { pitch: 0.006, yaw: 0.008, escalation: 0, permanent: 0.2, recover: 8, shake: 0.12, fovKick: 0.6 }, pattern: [[1, 0.6], [1, -0.6]]
+    },
     firework: {
       sound: 'whizz', near: 10, reach: 90, name: 'NEW YEAR\'S EVE', kind: 'PYROTECHNICS', caliber: '6 ROCKETS', velocity: 34, drag: 0, pen: 0, wall: 0, projectile: 'firework', modes: ['auto'], mags: 20, weight: 4, zero: 0, damage: 120,
       info: 'Six rockets that fly wherever they like. Very pretty, very illegal.',
@@ -420,6 +434,9 @@
     davy: { speed: 44, gravity: 9, radius: 26, damage: 320, vehicle: 900, life: 12, atom: 1, launchSpeed: 40, launchLift: 26, shockwaveTime: 1.2, debris: 160 },
     cowgun: { speed: 38, gravity: 13, radius: 7, damage: 230, vehicle: 500, life: 10, launchSpeed: 30, launchLift: 19, shockwaveTime: 0.45, debris: 60 },
     firework: { speed: 34, gravity: 0.5, radius: 6, damage: 120, vehicle: 120, life: 2.2, trail: true, wobble: 7, sparks: true, launchSpeed: 22, launchLift: 15, shockwaveTime: 0.4, debris: 20 },
+    // keep: rollt fast ohne Verlust, arm: ab wann trip gilt, seek: so schnell dreht es auf Gegner ein, sting: kein Knall
+    bowling: { speed: 24, gravity: 16, radius: 3.6, damage: 190, vehicle: 200, fuse: 9, keep: 0.998, trip: 1.7, arm: 0.2, launchSpeed: 26, launchLift: 15, shockwaveTime: 0.3, debris: 20 },
+    hornet: { speed: 16, gravity: 0, radius: 1.5, damage: 34, vehicle: 4, life: 5, seek: 4, wobble: 1.6, sting: true, launchSpeed: 3, launchLift: 1.5, shockwaveTime: 0.2, debris: 0 },
     // Rufe des Modus MAYHEM
     piano: { speed: 0, gravity: 16, radius: 7, damage: 260, vehicle: 500, life: 12, launchSpeed: 24, launchLift: 16, shockwaveTime: 0.5, debris: 90 },
     napalm: { speed: 0, gravity: 14, radius: 4.5, damage: 60, vehicle: 60, life: 12, launchSpeed: 6, launchLift: 4, shockwaveTime: 0.4, debris: 20, burn: true },

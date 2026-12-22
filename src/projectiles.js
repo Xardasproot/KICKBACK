@@ -17,6 +17,8 @@
     claymore: () => [[new THREE.BoxGeometry(0.3, 0.17, 0.06).translate(0, 0.14, 0), 0x4c5a35, 0], [new THREE.BoxGeometry(0.02, 0.12, 0.02).translate(-0.1, 0.05, 0), 0x3a404b, 0], [new THREE.BoxGeometry(0.02, 0.12, 0.02).translate(0.1, 0.05, 0), 0x3a404b, 0], [new THREE.BoxGeometry(0.03, 0.03, 0.03).translate(0, 0.24, 0), 0xff3b2f, 1]],
     chicken: () => [[new THREE.IcosahedronGeometry(0.24, 1), 0xf4f0e6, 0], [new THREE.IcosahedronGeometry(0.13, 1).translate(0, 0.26, -0.14), 0xf4f0e6, 0], [new THREE.ConeGeometry(0.05, 0.12, 5).rotateX(-Math.PI / 2).translate(0, 0.25, -0.32), 0xffa62b, 0], [new THREE.BoxGeometry(0.03, 0.1, 0.12).translate(0, 0.42, -0.13), 0xd93636, 0], [new THREE.BoxGeometry(0.06, 0.18, 0.22).translate(0, 0.14, 0.24), 0xd9d2c0, 0], [new THREE.BoxGeometry(0.03, 0.2, 0.03).translate(-0.08, -0.28, 0), 0xffa62b, 0], [new THREE.BoxGeometry(0.03, 0.2, 0.03).translate(0.08, -0.28, 0), 0xffa62b, 0]],
     cowgun: () => [[0.9, 0.95, 1.9, 0xf4f0e6, 0, 0, 0], [0.92, 0.5, 0.5, 0x2a2622, 0.02, 0.2, 0.4], [0.5, 0.3, 0.6, 0x2a2622, -0.22, 0.34, -0.5], [0.55, 0.55, 0.6, 0xf4f0e6, 0, 0.45, -1.2], [0.5, 0.26, 0.2, 0xe8a0a0, 0, 0.32, -1.55], [0.75, 0.1, 0.1, 0xd9d2c0, 0, 0.78, -1.15], ...[-0.3, 0.3].flatMap((x) => [-0.7, 0.7].map((z) => [0.2, 0.7, 0.2, 0x2a2622, x, -0.75, z]))].map(([w, h, d, color, x, y, z]) => [new THREE.BoxGeometry(w * 0.8, h * 0.8, d * 0.8).translate(x * 0.8, y * 0.8, z * 0.8), color, 0]),
+    bowling: () => [[new THREE.SphereGeometry(0.24, 14, 10), 0x35208f, 0], [new THREE.SphereGeometry(0.243, 14, 4, 0, Math.PI * 2, 1.4, 0.34), 0xff4fd8, 0], ...[[-0.06, -0.05], [0.06, -0.05], [0, 0.07]].map(([x, z]) => [new THREE.CylinderGeometry(0.03, 0.03, 0.02, 7).translate(x, 0.235, z), 0x111111, 0])],
+    hornet: () => [[new THREE.SphereGeometry(0.06, 7, 5).scale(1, 1, 1.7), 0xffc312, 1], [new THREE.CylinderGeometry(0.063, 0.063, 0.035, 7).rotateX(Math.PI / 2).translate(0, 0, 0.02), 0x17191e, 0], [new THREE.BoxGeometry(0.26, 0.01, 0.07).translate(0, 0.06, 0), 0xe8f4ff, 0]],
     firework: () => [[new THREE.CylinderGeometry(0.06, 0.06, 0.34, 8).rotateX(Math.PI / 2), 0xff4757, 0], [new THREE.ConeGeometry(0.08, 0.16, 8).rotateX(-Math.PI / 2).translate(0, 0, -0.25), 0xffd32a, 1], [new THREE.BoxGeometry(0.02, 0.02, 0.7).translate(0.05, 0, 0.3), 0xc9a13b, 0]],
     davy: () => [[new THREE.SphereGeometry(0.28, 12, 9).scale(1, 1, 1.5), 0xd9b72c, 0], [new THREE.BoxGeometry(0.03, 0.6, 0.3).translate(0, 0, 0.45), 0x17191e, 0], [new THREE.BoxGeometry(0.6, 0.03, 0.3).translate(0, 0, 0.45), 0x17191e, 0]],
     piano: () => [[new THREE.BoxGeometry(2.6, 0.7, 1.6), 0x1b1613, 0], [new THREE.BoxGeometry(2.3, 0.1, 0.5).translate(0, 0.05, -1), 0xf4f0e6, 0], [new THREE.BoxGeometry(2.4, 0.08, 1.5).rotateX(-0.6).translate(0, 0.75, 0.25), 0x2a221d, 0], ...[[-1.1, -0.6], [1.1, -0.6], [0, 0.6]].map(([x, z]) => [new THREE.BoxGeometry(0.16, 0.9, 0.16).translate(x, -0.75, z), 0x1b1613, 0])],
@@ -106,6 +108,12 @@
         sound.boing(distance);
         return;
       }
+      if (cfg.sting) {
+        for (let i = 0; i < 5; i++) smoke.spawn(at, new THREE.Vector3(rand(-2, 2), rand(0, 2), rand(-2, 2)), { size: rand(0.06, 0.14), life: rand(0.2, 0.4), color: 0xffc312 });
+        sound.place(at, () => sound.buzz(distance));
+        return;
+      }
+      if (kind === 'bowling') sound.place(at, () => sound.pins(distance));
       if (cfg.atom) this.ctx.match.mayhem.atom(at, cfg.atom);
       if (cfg.burn) for (let i = 0; i < 3; i++) this.ctx.fire.add(at.clone().add(new THREE.Vector3(rand(-3, 3), 0, rand(-3, 3))), by, rand(9, 13));
       if (kind === 'chicken') sound.cluck(distance);
@@ -197,7 +205,8 @@
         return;
       }
       if (cfg.walk) this.hunt(p, dt);
-      if (cfg.trip && p.by && p.age > 1.5 && this.prey(p, cfg.trip)) return this.explode(p);
+      if (cfg.trip && p.by && p.age > (cfg.arm || 1.5) && this.prey(p, cfg.trip)) return this.explode(p);
+      if (cfg.seek) this.seek(p, dt);
       p.v.y -= cfg.gravity * dt;
       if (cfg.wobble) p.v.add(new THREE.Vector3(rand(-1, 1), rand(-0.8, 1), rand(-1, 1)).multiplyScalar(cfg.wobble * dt * 9)).setLength(cfg.speed);   // fliegt, wohin sie will
       const step = p.v.clone().multiplyScalar(dt);
@@ -215,13 +224,16 @@
         p.at.addScaledVector(dir, Math.max(0, hit.distance - 0.02));
         const n = hit.normal;
         p.landed = n;   // für laufende Hühner und Minen
-        if (n) p.v.addScaledVector(n, -1.4 * Math.min(0, p.v.dot(n))).multiplyScalar(0.55);
+        if (n) p.v.addScaledVector(n, -1.4 * Math.min(0, p.v.dot(n))).multiplyScalar(cfg.keep || 0.55);
         else p.v.multiplyScalar(-0.2);
         if (n) p.at.addScaledVector(n, 0.03);
-        if (length / dt > 3) this.ctx.sound.clink(p.at.distanceTo(this.ctx.camera.position));
+        if (cfg.keep) {
+          if (length / dt > 3 && p.age - p.trail > 0.16) { p.trail = p.age; this.ctx.sound.trainRoll(p.at.distanceTo(this.ctx.camera.position) + 45); }
+        } else if (length / dt > 3) this.ctx.sound.clink(p.at.distanceTo(this.ctx.camera.position));
       } else p.at.add(step);
       p.mesh.position.copy(p.at);
-      if (cfg.walk || cfg.trip) { p.mesh.rotation.set(0, p.yaw || 0, cfg.walk ? Math.sin(p.age * 16) * 0.2 : 0); }
+      if (cfg.keep) p.mesh.rotation.set(-p.age * cfg.speed / 0.5, Math.atan2(-p.v.x, -p.v.z), 0, 'YXZ');
+      else if (cfg.walk || cfg.trip) { p.mesh.rotation.set(0, p.yaw || 0, cfg.walk ? Math.sin(p.age * 16) * 0.2 : 0); }
       else if (cfg.fuse) { p.mesh.rotation.x += dt * Math.min(12, p.v.length()); p.mesh.rotation.z += dt * 3; }
       else if (length > 1e-4) p.mesh.lookAt(p.at.clone().sub(dir));
       if (cfg.trail && (p.trail -= dt) <= 0) {
@@ -247,6 +259,12 @@
       return best;
     }
 
+    /** Hornisse: dreht im Flug auf den nächsten Gegner ein. */
+    seek(p, dt) {
+      if ((p.look = (p.look || 0) - dt) <= 0) { p.look = 0.25; p.to = this.prey(p, 45); if (Math.random() < 0.15) this.ctx.sound.buzz(p.at.distanceTo(this.ctx.camera.position)); }
+      if (p.to) p.v.lerp(p.to.clone().setY(p.to.y + 1.1).sub(p.at).setLength(p.cfg.speed), 1 - Math.exp(-p.cfg.seek * dt));
+    }
+
     /** Huhn: hüpft auf den nächsten Gegner zu und geht bei ihm hoch. */
     hunt(p, dt) {
       const n = p.landed;
@@ -268,7 +286,13 @@
       const { world, net } = this.ctx;
       this.ray.set(p.at, dir);
       this.ray.far = length;
-      const solids = p.skip ? world.solids.filter((o) => o.userData.vehicle !== p.skip) : world.solids;
+      let { solids } = world;
+      if (FPS.sim) {   // Simulation: nur, was auf dem nächsten Stück liegt (Raster der Kugeln), dazu das Gelände in Bodennähe
+        const grid = this.ctx.grid();
+        solids = grid.along(p.at, p.at.clone().addScaledVector(dir, length));
+        if (grid.ground && p.at.y - world.terrain.height(p.at.x, p.at.z) < length + 2) solids.push(...grid.under(p.at, length));
+      }
+      if (p.skip) solids = solids.filter((o) => o.userData.vehicle !== p.skip);
       const found = this.ray.intersectObjects(p.by === 'me' ? solids.concat(net.hittables()) : solids, false)[0];
       let best = found ? { distance: found.distance, normal: found.face.normal.clone().transformDirection(found.object.matrixWorld), vehicle: found.object.userData.vehicle || null } : null;
       if (p.by && typeof p.by === 'object') {

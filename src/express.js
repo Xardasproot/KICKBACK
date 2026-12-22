@@ -149,13 +149,16 @@
     w.express = { strip, bridge };
   }
 
-  /** Wo steht die Brücke t Sekunden nach Matchbeginn? null = gerade keine unterwegs. */
-  const bridgeAt = (t) => { const z = BRIDGE.from + (t % BRIDGE.every) * SPEED; return t > BRIDGE.every && z < 170 ? z : null; };
-  console.assert(bridgeAt(5) === null && Math.abs(bridgeAt(BRIDGE.every * 2 + 1) - (BRIDGE.from + SPEED)) < 1e-6 && bridgeAt(BRIDGE.every * 2 + 39) === null, 'express: bridge');
+  /** Wo steht die Brücke t Sekunden nach ihrem Auftauchen? null = gerade keine unterwegs. */
+  const bridgeAt = (t) => { const z = BRIDGE.from + t * SPEED; return t >= 0 && z < 170 ? z : null; };
+  console.assert(Math.abs(bridgeAt(1) - (BRIDGE.from + SPEED)) < 1e-6 && bridgeAt(-1) === null && bridgeAt(39) === null, 'express: bridge');
 
   class Express {
     /** ctx: { world, match, net, player, bots(), smoke, sound, rig } */
-    constructor(ctx) { this.ctx = ctx; this.way = 0; this.clack = 0; this.puff = 0; this.last = null; }
+    constructor(ctx) { this.ctx = ctx; this.way = 0; this.clack = 0; this.puff = 0; this.last = null; this.t = -1; this.count = 0; }
+
+    /** Die Brücke taucht auf. Den Takt gibt der Host vor, damit sie bei allen gleichzeitig kommt. */
+    start() { this.t = 0; }
 
     get on() { return this.ctx.world.mapId === 'train'; }
 
@@ -176,7 +179,12 @@
         this.clack = 0.62;
         for (const delay of [0, 0.13]) sound.noise({ duration: 0.05, gain: 0.05, type: 'bandpass', from: 700, to: 260, delay });
       }
-      const z = match.mode && !(match.ending > 0) ? bridgeAt(match.since) : null, before = this.last;
+      if (!match.mode || match.ending > 0 || match.since < 1) this.t = -1;
+      else if (this.t >= 0) this.t += dt;
+      const count = Math.floor(match.since / BRIDGE.every);
+      if (net.session && net.session.mode !== 'join' && count > this.count && match.mode) { this.start(); net.event({ e: 'bridge' }); }
+      this.count = count;
+      const z = this.t < 0 ? null : bridgeAt(this.t), before = this.last;
       this.last = z;
       bridge.visible = z !== null;
       if (z === null) return;

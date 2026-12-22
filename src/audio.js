@@ -73,6 +73,9 @@
       if (g < 0.05) return;
       for (let i = 0; i < 3; i++) this.tone({ wave: 'sawtooth', from: 620 + i * 60, to: i === 2 ? 1150 : 430, duration: i === 2 ? 0.2 : 0.07, gain: 0.2 * g, delay: i * 0.1 });
     }
+    bowl() { this.tone({ from: 150, to: 55, duration: 0.25, gain: 0.9 }); this.click(420, 0, 0.6); }
+    pins(distance) { const g = Math.max(0, 1 - distance / 110); if (g > 0.04) for (let i = 0; i < 10; i++) this.click(900 + Math.random() * 1500, Math.random() * 0.4, 0.7 * g); }
+    buzz(distance = 0) { const g = Math.max(0, 1 - distance / 35); if (g > 0.05) this.tone({ wave: 'sawtooth', from: 210 + Math.random() * 70, to: 170, duration: 0.22, gain: 0.11 * g }); }
     moo(distance) { const g = Math.max(0, 1 - distance / 130); if (g > 0.05) { this.tone({ wave: 'sawtooth', from: 150, to: 105, duration: 1.1, gain: 0.3 * g, wet: 0.4 }); this.tone({ wave: 'square', from: 76, to: 54, duration: 1.1, gain: 0.12 * g }); } }
     siren() { for (const [from, to, delay] of [[280, 620, 0], [620, 280, 1.5]]) this.tone({ wave: 'sawtooth', from, to, duration: 1.6, gain: 0.22, delay, wet: 0.5 }); }
     doom(distance) { const g = 1 / (1 + distance / 160); this.noise({ duration: 5, gain: 1.3 * g, from: 300, to: 30, delay: 0.2, long: 1 }); this.tone({ from: 52, to: 18, duration: 4, gain: 1.4 * g, delay: 0.1 }); }

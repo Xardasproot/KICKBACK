@@ -17,13 +17,13 @@
       const { solids } = this.world;
       const last = solids[solids.length - 1];
       if (this.count === solids.length && this.last === last && this.root === this.world.root) return;
-      Object.assign(this, { count: solids.length, last, root: this.world.root, moving: [], ground: null, run: 0 });
+      Object.assign(this, { count: solids.length, last, root: this.world.root, moving: [], ground: null, floors: [], run: 0 });
       this.half = Math.ceil(FPS.CONFIG.arena.half) + 16;
       this.size = Math.ceil(this.half * 2 / CELL);
       this.cells = Array.from({ length: this.size * this.size }, () => []);
       for (const mesh of solids) {
         if (mesh.userData.turret || mesh.userData.vehicle || mesh.userData.roll) { this.moving.push(mesh); continue; }
-        if (this.world.terrain && mesh.material.vertexColors) { this.ground = mesh; continue; }   // Gelände geht über die Höhenfunktion
+        if (this.world.terrain && mesh.material.vertexColors) { this.ground = mesh; this.floors.push({ mesh, box: new THREE.Box3().setFromObject(mesh) }); continue; }   // für Kugeln zählt die Höhenfunktion
         mesh.updateWorldMatrix(true, false);
         const item = { mesh, box: new THREE.Box3().setFromObject(mesh), run: 0 };
         for (let j = this.index(item.box.min.z); j <= this.index(item.box.max.z); j++) {
@@ -35,6 +35,9 @@
     index(v) {
       return clamp(Math.floor((v + this.half) / CELL), 0, this.size - 1);
     }
+
+    /** Geländekacheln unter einem Punkt (für Geschosse, die am echten Boden abprallen). */
+    under(at, margin) { return this.floors.filter(({ box: { min, max } }) => at.x >= min.x - margin && at.x <= max.x + margin && at.z >= min.z - margin && at.z <= max.z + margin).map((f) => f.mesh); }
 
     /** Bauteile, deren Hülle die Strecke berührt. */
     along(a, b) {

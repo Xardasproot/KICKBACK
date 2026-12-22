@@ -96,3 +96,6 @@ CONQUEST und BREAKTHROUGH sind eigene Modi und bleiben, wie sie sind. Alles Neue
 - [x] LAST EXPRESS: Gefecht auf zwei fahrenden Panzerzügen, mit Dächern, Planken und niedrigen Brücken
 - [x] ARMS RACE: jeder gegen jeden durch 13 Waffen, Messerkill wirft das Opfer eine Stufe zurück
 - [x] MAYHEM: Fallschirmabsprung, Magnet und Wodka (27 Ereignisse)
+- [x] MAYHEM: Bowlingkugel und Hornissennest
+- [x] LAST EXPRESS: Host gibt den Takt der Brücke vor, damit sie bei allen gleichzeitig kommt
+- [x] Geschosse suchen Treffer im Raster der Kugeln (30 Hühner: 7,2 → 0,8 ms pro Bild)

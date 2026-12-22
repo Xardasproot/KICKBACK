@@ -178,7 +178,7 @@
       if (!id || id === this.peer.id) return;
       if (typeof msg.e === 'string') {
         // Start und Ende eines Matches nur vom Host; der stempelt weitergeleitete Nachrichten mit der echten Absender-ID.
-        const hostOnly = ['start', 'end', 'bomb', 'boom', 'flag', 'vh', 'broke', 'chaos', 'infect', 'round', 'convoy'].includes(msg.e);
+        const hostOnly = ['start', 'end', 'bomb', 'boom', 'flag', 'vh', 'broke', 'chaos', 'infect', 'round', 'convoy', 'bridge'].includes(msg.e);
         if (hostOnly && (isHost || id !== roomId(this.session.room))) return;
         if (this.onEvent) this.onEvent(id, msg);
         if (isHost) this.broadcast({ id, e: msg.e, to: msg.to, d: msg.d, by: msg.by, k: msg.k, a: msg.a, w: msg.w, n: msg.n, p: msg.p }, from);
