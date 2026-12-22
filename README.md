@@ -236,7 +236,7 @@ Pick the map in the lobby, for a practice run on the start screen (in a room the
 - **Football** in no man's land: run into the ball or kick it with **V**. A goal is worth +3 points in MAYHEM and gives the scoring team ammo and health
 - **Gramophone** (♫): **F** plays the Can-Can, everybody nearby dances, dancing bots don't shoot
 
-**FRONTLINE** – 240 × 240 m: zigzag front trenches with fire steps and sandbags, a second line and communication trenches, no man's land with craters, wire and tank wrecks, a sunken road and a ruined village on each flank. Per side two fixed **MGs** (F, no time limit) and two **artillery guns** (F): seen from above, the mouse moves the target, left click fires, the shell lands 3.4 s later (6 shells, then the crew brings more), 7 s reload, at least 45 m away. Walls, dugout roofs and other trenches protect from the blast. Teams start on fixed sides.
+**FRONTLINE** – 240 × 240 m: zigzag front trenches with fire steps and sandbags, a second line and communication trenches, no man's land with craters, wire and tank wrecks, a sunken road and a ruined village on each flank. Per side two fixed **MGs** (F, no time limit) and two **artillery guns** (F): seen from above, the mouse moves the target, left click fires, the shell lands 3.4 s later (6 shells, then the crew brings more), 11 s reload, at least 45 m away. Walls, dugout roofs and other trenches protect from the blast. Teams start on fixed sides.
 
 **IRON VALLEY** – 400 × 400 m: two radio hills, a village with houses you can enter and blow up, two farms, forest, roads, and an HQ with vehicles and artillery on each end.
 
