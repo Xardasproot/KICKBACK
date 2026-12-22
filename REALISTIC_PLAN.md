@@ -33,36 +33,60 @@ CONQUEST und BREAKTHROUGH sind eigene Modi und bleiben, wie sie sind. Alles Neue
 ## 2. Roadmap
 
 ### A. Waffen-Arsenal
-- [ ] Eigene Werte im Modus: Kaliber, Mündungsgeschwindigkeit, Durchschlag, Gewicht, Feuermodi, Rückstoßmuster, Nachladen taktisch / leer
-- [ ] Neu: AKM, MP5, FAMAS, MK14 (DMR), M590 (Pump), M17 (Pistole), jeweils mit Modell, Figur und Karte in der Waffenwahl
-- [ ] Umgebaut: M4A1, M249, AWM, AT4, Deagle
-- [ ] Zweitwaffe wählbar, Aufsätze gelten weiter
+- [x] Eigene Werte im Modus: Kaliber, Mündungsgeschwindigkeit, Durchschlag, Gewicht, Feuermodi, Rückstoßmuster, Nachladen taktisch / leer
+- [x] Neu: AKM, MP5, FAMAS, MK14 (DMR), M590 (Pump), M17 (Pistole), jeweils mit Modell, Figur und Karte in der Waffenwahl
+- [x] Umgebaut: M4A1, M249, AWM, AT4, Deagle
+- [x] Zweitwaffe wählbar, Aufsätze gelten weiter
 
 ### B. Ballistik und Gunplay
-- [ ] Geschosse mit Flugzeit, Luftwiderstand, Fall und Nullpunkt der Visierung
-- [ ] Trefferzonen Kopf, Brust (Platte), Bauch, Arme, Beine; Helm und Platte verschleißen
-- [ ] Durchschlag durch Holz, Putz, Sandsäcke, Blech; Querschläger
-- [ ] Feuermodi Einzel / Feuerstoß / Dauerfeuer, feste Rückstoßmuster, Haltung und Zweibein dämpfen
-- [ ] Schwanken nach Haltung, Gewicht, Ausdauer, Verletzung; Luft anhalten
-- [ ] Magazine einzeln gezählt, Patrone im Lauf, Magazin prüfen statt Zähler
-- [ ] Beschuss unterdrückt: Tunnelblick, Zittern
+- [x] Geschosse mit Flugzeit, Luftwiderstand, Fall und Nullpunkt der Visierung
+- [x] Trefferzonen Kopf, Brust (Platte), Bauch, Arme, Beine; Helm und Platte verschleißen
+- [x] Durchschlag durch Holz, Putz, Sandsäcke, Blech; Querschläger
+- [x] Feuermodi Einzel / Feuerstoß / Dauerfeuer, feste Rückstoßmuster, Haltung und Zweibein dämpfen
+- [x] Schwanken nach Haltung, Gewicht, Ausdauer, Verletzung; Luft anhalten
+- [x] Magazine einzeln gezählt, Patrone im Lauf, Magazin prüfen statt Zähler
+- [x] Beschuss unterdrückt: Tunnelblick, Zittern
 
 ### C. Kriegs-Simulation
-- [ ] Hinlegen, Lehnen, Ausdauer
-- [ ] Blutung, verletzte Arme und Beine, Verband und Verbandskasten
-- [ ] Reduzierte Anzeige: Kompass, Körperzustand, keine Trefferbestätigung
-- [ ] Meldung „CONTACT“ mit Peilung statt Dreieck über dem Gegner
-- [ ] Versorgungskisten statt Medipacks
-- [ ] Ton: Überschallknall, Schuss kommt je nach Entfernung später, Taubheit nach Explosionen
-- [ ] Gedeckte Uniformen, keine Hüte
-- [ ] Bots: Entdecken braucht Zeit, Deckung suchen, abwechselnd feuern, Niederhalten, Flankieren, Verbinden, Rückzug
+- [x] Hinlegen, Lehnen, Ausdauer
+- [x] Blutung, verletzte Arme und Beine, Verband und Verbandskasten
+- [x] Reduzierte Anzeige: Kompass, Körperzustand, keine Trefferbestätigung
+- [x] Meldung „CONTACT“ mit Peilung statt Dreieck über dem Gegner
+- [x] Versorgungskisten statt Medipacks
+- [x] Ton: Überschallknall, Schuss kommt je nach Entfernung später, Taubheit nach Explosionen
+- [x] Gedeckte Uniformen, keine Hüte
+- [x] Bots: Entdecken braucht Zeit, Deckung suchen, abwechselnd feuern, Niederhalten, Flankieren, Verbinden, Rückzug
 
 ### D. Balance und Leistung
-- [ ] Treffer bis zum Kill je Waffe gemessen, Bots gegen Bots ausgemessen
-- [ ] Bildzeit vor und nach dem Umbau verglichen
-- [ ] Alle anderen Modi laufen mit unveränderten Werten (automatischer Vergleich)
+- [x] Treffer bis zum Kill je Waffe gemessen, Bots gegen Bots ausgemessen
+- [x] Bildzeit vor und nach dem Umbau verglichen
+- [x] Alle anderen Modi laufen mit unveränderten Werten (automatischer Vergleich)
 
 ## 3. Zweiter Durchlauf
-- [ ] Randfälle: leeres Magazin + Sprint + Verletzung, Tod beim Verbinden, Waffenwechsel beim Nachladen
-- [ ] Zwei Tabs: Host und Gast
+- [x] Randfälle: leeres Magazin + Sprint + Verletzung, Tod beim Verbinden, Waffenwechsel beim Nachladen
+- [x] Zwei Tabs: Host und Gast
 - [ ] README, `SCHOOL_REPORT.md`
+
+## 4. Dritter Durchlauf: mehr Inhalt und Spaß
+
+### Waffen
+- [x] Moderne Waffen: SCAR, Kar98k, P90, AMR, AS VAL, AA-12, MG 42, M79, Revolver, Glock 18
+- [x] Zweiter Weltkrieg: M1 Garand (Ladestreifen springt mit „Ping“ heraus), StG 44, BAR, MP 40, Thompson, P08
+- [x] Osten und leise: PPSh-41, SVD, PKM, Armbrust, abgesägte Flinte als Zweitwaffe
+- [x] Messer mit Rücken- und Sturmstich, Rohr wird heiß und klemmt
+
+### Modi (alle mit den Regeln der Simulation)
+- [x] MAYHEM: alle Waffen frei, eigene Spaßwaffen, alle 30 Sekunden ein Kriegsereignis
+- [x] LAST STAND: Stellung gegen acht Wellen halten
+- [x] NIGHT OF THE DEAD: zehn Wellen Untote
+- [x] ONE LIFE: Runden ohne Wiedereinstieg
+- [x] SABOTAGE: Ladung legen oder entschärfen
+- [x] CONVOY: Lastwagen begleiten oder aufhalten
+- [x] FIRING RANGE: alle Waffen in Ruhe ausprobieren
+
+### Maps und Leben auf den Maps
+- [x] Neu: Stadt, Landungsstrand, Schneemap, Dschungel (GREEN HELL), Bohrinsel (BLACK GOLD), U-Bahn (LAST STOP)
+- [x] IRON VALLEY und FRONTLINE mit mehr Kulisse, Treibstofffässer
+- [x] Krähen und Möwen fliegen bei Schüssen auf und verraten Stellungen
+- [x] Rollen, Trupp mit Befehlen und Funk, Claymores, FPV-Drohne, Nacht und Nebel als Regeln
+- [x] Todesbericht: Schütze, Körperstelle, Kaliber, Entfernung
