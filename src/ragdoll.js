@@ -126,7 +126,7 @@
     spawn(source, { velocity = new THREE.Vector3(), head = false, material = source.tint[0].material, at = null } = {}) {
       const figure = new FPS.Figure(0xffffff, { dummy: source.dummy });
       figure.setMain(material);
-      if (source.gunId) figure.setGun(source.gunId);
+      if (source.gunId) figure.setGun(source.gunId, source.gunPaint);
       if (source.hatId) figure.setHat(source.hatId);
       figure.hips.position.copy(source.hips.position);
       figure.head.scale.copy(source.head.scale);

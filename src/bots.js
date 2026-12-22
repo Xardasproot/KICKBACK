@@ -176,9 +176,10 @@
       const p = bot.player;
       const pose = p.prone ? 4 : p.sliding ? 2 : p.crouchBlend > 0.5 ? 1 : !p.onGround && !bot.turret ? 3 : 0;
       p.torch = bot.color % 3 === 0 && this.ctx.match.sim && !this.ctx.match.undead.is(bot.id) && !!this.ctx.world.space.cave(p.position.x, p.position.z, p.position.y + 0.5);   // im Stollen leuchtet jeder dritte
+      const winter = this.ctx.match.sim && bot.color % 2 === 0 && FPS.MAPS[this.ctx.net.map].step === 'snow' ? 'winter' : undefined;
       this.ctx.net.receive(bot.id, {
         name: bot.name, p: [p.position.x, bot.dead > 0 ? -60 : p.position.y, p.position.z, p.yaw],
-        s: Math.max(0, bot.score), w: bot.weapon, c: pose + (p.torch ? 8 : 0), f: bot.reload > 0 ? 1 : undefined, u: round(p.pitch), h: bot.hat, o: bot.color
+        s: Math.max(0, bot.score), w: bot.weapon, k: winter, c: pose + (p.torch ? 8 : 0), f: bot.reload > 0 ? 1 : undefined, u: round(p.pitch), h: bot.hat, o: bot.color
       });
     }
 

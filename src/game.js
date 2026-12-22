@@ -514,7 +514,7 @@
 
   const match = new FPS.Match({ net, player, hud, sound, scene });
   match.onDeath = ({ at, velocity, head }) => {
-    mirror.setGun(mirrorGun = weapons.current ? weapons.current.cfg.id : 'ar15');
+    mirror.setGun(mirrorGun = weapons.current ? weapons.current.cfg.id : 'ar15', net.paint);
     const doll = ragdolls.spawn(mirror, { at, head, velocity: vec(...velocity), material: match.bodyMaterial(net.peer.id) || undefined });
     medic.fell(net.peer.id, at, doll);
     return doll;
@@ -1134,6 +1134,7 @@
     targets.update(dt, player.position);
     if (weapons.current) {   // vor der ersten Waffenwahl gibt es noch keine
       net.weapon = weapons.current.cfg.id;
+      net.paint = (FPS.sim && FPS.attachments.paint(net.weapon)) || undefined;
       net.loading = weapons.current.reloading > 0;
     }
     if (!paused) {

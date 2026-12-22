@@ -149,7 +149,7 @@ Numbers of all weapons: `SCHOOL_REPORT.md`.
 | `src/gun-pictures.js` | Weapon pictures in the war menu, taken from the real models |
 | `src/avalanche.js` | Avalanches: a shell on a marked slope releases them |
 | `src/projectiles.js` | Shells, rockets, grenades, smoke |
-| `src/vehicles.js` | Tanks and jeeps: driving, seats, guns, damage |
+| `src/vehicles.js` | Tanks, jeeps, helicopters and snowmobiles: driving, seats, guns, damage |
 | `src/conquest.js` | Conquest and Breakthrough: flags, sectors, tickets, deploying |
 | `src/tactics.js` | Spotting, grenades, recon, barrage, air strike |
 | `src/medic.js` | Reviving fallen team mates in the realistic modes |
@@ -243,7 +243,7 @@ Pick the map in the lobby, for a practice run on the start screen (in a room the
 
 **IRON VALLEY** – 400 × 400 m: two radio hills, a village with houses you can enter and blow up, two farms, forest, roads, and an HQ with vehicles and artillery on each end.
 
-**COLD SUMMIT** – 640 × 640 m, the biggest map: jagged mountains with a fortress inside. The tunnels wind through the rock on four levels: a sap at −6 m that comes out behind the front line, the main tunnels with a 40 m hall at 0 m, a gallery at 12 m and an upper gallery at 24 m, plus a stairwell to the summit at 46 m. **Casemates** in the rock face hold 75 mm fortress guns, flak and MGs that fire out over the valley and both passes. Per side: two howitzers, three mortars, a tank, three jeeps and a helicopter. **Cable cars** run between the valley and the summit and **lifts** in the hall (**F**). A **blizzard** comes every few minutes and cuts the view to about 85 m. A shell near the snow cornices starts an **avalanche**; in the tunnels only dust falls and the lamps flicker. Underground the map (**M**) shows the plan of your level. In team modes a marked hot spot moves every 100 seconds, and most bots go there.
+**COLD SUMMIT** – 640 × 640 m, the biggest map: jagged mountains with a fortress inside. The tunnels wind through the rock on four levels: a sap at −6 m that comes out behind the front line, the main tunnels with a 40 m hall at 0 m, a gallery at 12 m and an upper gallery at 24 m, plus a stairwell to the summit at 46 m. **Casemates** in the rock face hold 75 mm fortress guns, flak and MGs that fire out over the valley and both passes. Per side: two howitzers, three mortars, a tank, three jeeps, three snowmobiles and a helicopter. **Snowmobiles** climb steep slopes and take off over ridges – hard landings hurt; two wait on the summit for the ride down. **Cable cars** run between the valley and the summit, **lifts** in the hall and **ropes** from the summit down to the valley (**F**). A teammate on the summit spots for the guns: howitzers and mortars then scatter only a third as much. A **blizzard** comes every few minutes and cuts the view to about 85 m. A shell near the snow cornices starts an **avalanche**; in the tunnels only dust falls and the lamps flicker. The big map (**M**) names every place and shows fixed weapons with their field of fire; underground it shows the plan of your level. In team modes a marked hot spot moves every 100 seconds, and most bots go there.
 
 ### TEST PLACE
 

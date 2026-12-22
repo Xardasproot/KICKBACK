@@ -85,10 +85,10 @@
       const at = bot.player.position;
       const team = match.teamOf(bot.id);
       const human = match.teams && team === match.teamOf(net.peer.id);
-      const free = vehicles.list.filter((v) => v.dead <= 0 && v.seats[0] === null && v.seats[1] === null && (v.team === team || v.team === 2) && v.position.distanceTo(at) < 45 && !this.bots.list.some((b) => b.goal && b.goal.ride === v));
+      const free = vehicles.list.filter((v) => v.dead <= 0 && v.seats[0] === null && v.seats[1] === null && (v.team === team || (v.team === 2 && v.kind !== 'sled')) && /* Gipfelschlitten: das Wegenetz reicht nicht hinauf */ v.position.distanceTo(at) < 45 && !this.bots.list.some((b) => b.goal && b.goal.ride === v));
       // Dem Spieler bleibt von jeder Sorte eins am Hauptquartier
       const allowed = free.filter((v) => !human || v.team === 2 || free.filter((o) => o.kind === v.kind).length > 1);
-      const rank = { tank: 1, heli: Math.random() < 0.5 ? 0 : 2, jeep: 3 };
+      const rank = { tank: 1, heli: Math.random() < 0.5 ? 0 : 2, jeep: 3, sled: 4 };
       return allowed.sort((a, b) => rank[a.kind] - rank[b.kind])[0] || null;
     }
 
@@ -122,7 +122,7 @@
       const { vehicles } = this.ctx;
       const { bots } = this;
       const list = [];
-      if (bot.ride.v.kind !== 'jeep') for (const v of vehicles.list) {
+      if (bot.ride.v.kind === 'tank' || bot.ride.v.kind === 'heli') for (const v of vehicles.list) {
         if (v === bot.ride.v || v.dead > 0 || !vehicles.hostile(v, bot.id) || (v.kind === 'heli' && bot.ride.v.kind === 'tank')) continue;   // so steil kommt das Rohr nicht hoch
         list.push({ v, at: v.position, height: 2, d: v.position.distanceTo(from) * 0.6 });
       }

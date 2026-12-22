@@ -47,13 +47,14 @@
   }
 
   /** Figur, Waffe, Hut und Farbe eines Mitspielers auf den Stand des Pakets bringen. */
-  function dress(remote, id, { w, h, o }) {
+  function dress(remote, id, { w, h, o, k }) {
     const figure = remote.figure;
     const gun = FPS.GUN_IDS.includes(w) ? w : remote.weapon;
+    const paint = typeof k === 'string' && Object.hasOwn(FPS.attachments.PAINTS, k) ? k : null;
     const hat = FPS.HAT_IDS[Number.isInteger(h) ? h : 0] || 'none';
     const color = Number.isInteger(o) && FPS.PLAYER_COLORS[o] !== undefined ? o : hashColor(id);
-    if (gun === remote.weapon && hat === remote.hat && color === remote.color) return;
-    if (gun !== remote.weapon) figure.setGun(remote.weapon = gun);
+    if (gun === remote.weapon && paint === (remote.paint || null) && hat === remote.hat && color === remote.color) return;
+    if (gun !== remote.weapon || paint !== (remote.paint || null)) figure.setGun(remote.weapon = gun, remote.paint = paint);
     if (hat !== remote.hat) figure.setHat(remote.hat = hat);
     if (color !== remote.color) figure.setMain(remote.mainMat = FPS.util.flat(FPS.PLAYER_COLORS[remote.color = color]));
     remote.wantMat = null;   // Match setzt danach die Teamfarbe neu
@@ -151,7 +152,7 @@
       const pl = this.player;
       const pose = pl.prone ? 4 : pl.sliding ? 2 : pl.crouchBlend > 0.5 ? 1 : !pl.onGround ? 3 : 0;   // Haltung der Figur
       const host = this.session.mode === 'host';
-      this.broadcast({ id: this.peer.id, name: this.session.name, p: [p.x, p.y, p.z, this.player.yaw], s: this.score, w: this.weapon, c: pose + (pl.torch ? 8 : 0), l: pl.lean ? Math.round(pl.lean * 100) / 100 : undefined, f: this.loading ? 1 : undefined, u: Math.round(pl.pitch * 100) / 100, h: this.hat, o: this.color, m: host ? this.map : undefined, g: host ? this.gameMode : undefined, r: host ? this.rules : undefined });
+      this.broadcast({ id: this.peer.id, name: this.session.name, p: [p.x, p.y, p.z, this.player.yaw], s: this.score, w: this.weapon, k: this.paint, c: pose + (pl.torch ? 8 : 0), l: pl.lean ? Math.round(pl.lean * 100) / 100 : undefined, f: this.loading ? 1 : undefined, u: Math.round(pl.pitch * 100) / 100, h: this.hat, o: this.color, m: host ? this.map : undefined, g: host ? this.gameMode : undefined, r: host ? this.rules : undefined });
     }
 
     attach(conn) {

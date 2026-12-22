@@ -65,7 +65,7 @@
   const BOMB_PAUSE = 3;
 
   // Womit jemand getroffen wurde, für Killfeed und Todesbildschirm
-  const CAUSES = { kick: 'KICK', knife: 'KNIFE', bayonet: 'BAYONET', hook: 'HOOK', slam: 'SLAM', gunship: 'GUNSHIP', missile: 'MISSILE', mg: 'HEAVY MG', flak: 'FLAK', fort: 'FORTRESS GUN', slide: 'AVALANCHE', arty: 'ARTILLERY', cannon: 'HUMAN CANNONBALL', umine: 'UNDERGROUND MINE', zep: 'FALLING ZEPPELIN', bomb: 'BOMB', shell: 'TANK SHELL', frag: 'GRENADE', boing: 'BOING', tank: 'TANK', jeep: 'JEEP', heli: 'HELICOPTER', veh: 'WRECK', fall: 'GRAVITY', infect: 'CLAWS', hot: 'HOT FEET', bleed: 'BLED OUT',
+  const CAUSES = { kick: 'KICK', knife: 'KNIFE', bayonet: 'BAYONET', hook: 'HOOK', slam: 'SLAM', gunship: 'GUNSHIP', missile: 'MISSILE', mg: 'HEAVY MG', flak: 'FLAK', fort: 'FORTRESS GUN', slide: 'AVALANCHE', arty: 'ARTILLERY', cannon: 'HUMAN CANNONBALL', umine: 'UNDERGROUND MINE', zep: 'FALLING ZEPPELIN', bomb: 'BOMB', shell: 'TANK SHELL', frag: 'GRENADE', boing: 'BOING', tank: 'TANK', jeep: 'JEEP', sled: 'SNOWMOBILE', heli: 'HELICOPTER', veh: 'WRECK', fall: 'GRAVITY', infect: 'CLAWS', hot: 'HOT FEET', bleed: 'BLED OUT',
     fire: 'FIRE', cow: 'FALLING COW', barrel: 'FUEL DRUM', bloater: 'BLOATER', train: 'GHOST TRAIN', twister: 'TORNADO', nuke: 'NUCLEAR BLAST', water: 'DROWNED', left: 'LEFT BEHIND', bridge: 'LOW BRIDGE', piano: 'PIANO', napalm: 'NAPALM', fatman: 'NUCLEAR BLAST', grenade40: '40 MM GRENADE', claymore: 'CLAYMORE', drone: 'KAMIKAZE DRONE' };
   // Schwung des Ragdolls je nach Todesursache (m/s)
   const PUNCH = { ar15: 4.5, lmg: 5, deagle: 7, sniper: 12, mg: 8, shotgun: 6, kick: 3, hook: 3 };
@@ -74,7 +74,10 @@
 
   const TEAMS = [{ name: 'RED', color: 0xff4757 }, { name: 'BLUE', color: 0x1e90ff }];
   const TEAM_MATS = TEAMS.map((t) => FPS.util.flat(t.color));
-  const FIELD_MATS = [0x8a5f45, 0x4f6272].map((color) => FPS.util.flat(color));   // REALISTIC: gedeckte Uniformen
+  const FIELD = [0x8a5f45, 0x4f6272];
+  const FIELD_MATS = FIELD.map((color) => FPS.util.flat(color));   // REALISTIC: gedeckte Uniformen
+  /** Auf Schneemaps weiß gefleckt; die Teamfarbe bleibt in den Flecken. */
+  const snowSuit = (team) => FPS.viewmodelKit.camo([0xd3dade, FIELD[team], FIELD[team]], FIELD_MATS[team]);
   const INFECTED_MAT = FPS.util.flat(0x6fe03a, { emissive: 0x2c7a10 });
 
   // Wallhack-Killstreak: rote Silhouette ohne Tiefentest, liegt also über jeder Wand
@@ -230,7 +233,7 @@
 
     /** Körperfarbe im Teammodus, sonst null (eigene Farbe). */
     bodyMaterial(id) {
-      return this.party.infected(id) ? INFECTED_MAT : this.undead.is(id) ? this.undead.kind(id).mat : this.teams ? (this.sim ? FIELD_MATS : TEAM_MATS)[this.teamOf(id)] : null;
+      return this.party.infected(id) ? INFECTED_MAT : this.undead.is(id) ? this.undead.kind(id).mat : this.teams ? this.sim && FPS.MAPS[this.net.map].step === 'snow' ? snowSuit(this.teamOf(id)) : (this.sim ? FIELD_MATS : TEAM_MATS)[this.teamOf(id)] : null;
     }
 
     /** Schadensfaktor beim Getroffenen (id). */

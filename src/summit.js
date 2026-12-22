@@ -400,7 +400,8 @@
         for (const e of [-1, 1]) { k.prop(k.B(3.3, 0.1, 5.4), 0xb9c1c6, x * s + e * 1.25, 1.35, 250 * s, [0, 0, -e * 0.95], true); k.collider(x * s + e * 2.1, -0.3, 250 * s, 0.4, 1.4, 5.4); }
       }
       k.tower(16 * s, 226 * s, s, 0);
-      w.vehicles.push(['jeep', -7 * s, 206 * s, yaw, side], ['jeep', 7 * s, 206 * s, yaw, side], ['jeep', 60 * s, 182 * s, yaw, side], ['tank', 0, 214 * s, yaw, side], ['heli', 0, 236 * s, yaw, side]);
+      w.vehicles.push(['jeep', -7 * s, 206 * s, yaw, side], ['jeep', 7 * s, 206 * s, yaw, side], ['jeep', 60 * s, 182 * s, yaw, side], ['sled', -12 * s, 204 * s, yaw, side], ['sled', 12 * s, 204 * s, yaw, side], ['sled', 15 * s, 204 * s, yaw, side], ['tank', 0, 214 * s, yaw, side], ['heli', 0, 236 * s, yaw, side]);
+      w.vehicles.push(['sled', -4 * s, 24 * s, 0.52 + (s < 0 ? Math.PI : 0), 2]);   // Abfahrt vom Gipfel; nicht an erster Stelle: von dort aus misst bot-drivers das Wegenetz
 
       // Lawinenhänge: oben der Schneeüberhang, unten der Weg
       const slides = [[[[-168, 128], [-146, 118], [-118, 112]], 26], [[[104, 206], [92, 190], [72, 176]], 24], [[[-150, 40], [-138, 62], [-131, 96]], 20]];
@@ -423,6 +424,7 @@
       || [...GATES, ...PORTS].some((p) => { const a = x * s - p.x, b = z * s - p.z, v = a * p.dx + b * p.dz, u = Math.abs(a * p.dz - b * p.dx); return v > -6 && v < 34 && u < p.half + 4 + r + v * 0.5; })
       || gap(x * s, z * s, ...CABLE)[0] < 5 + r || ROPES.some((q) => gap(x * s, z * s, ...q)[0] < 2.5 + r)
       || DITCHES.some((d) => gap(x * s, z * s, ...d)[0] < 5 + r))
+      || w.vehicles.some(([, vx, vz]) => Math.hypot(x - vx, z - vz) < 6 + r)
       || w.slides.some(({ path: p }) => p.slice(1).some((q, i) => gap(x, z, ...p[i], ...q)[0] < 9));
     const busy = (x, z, r) => w.colliders.some((b) => x > b.min.x - r && x < b.max.x + r && z > b.min.z - r && z < b.max.z + r && b.max.y > ground(x, z) + 0.2);
     const free = (x, z, r) => path(x, z)[0] > 3.5 + r && !near(x, z, r) && T.slope(x, z) < 1.15 && !busy(x, z, r);

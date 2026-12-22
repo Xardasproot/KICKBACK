@@ -290,5 +290,5 @@
   }
 
   FPS.viewmodels = { ar15: buildAR15, sniper: buildSniper };
-  FPS.viewmodelKit = { box, tube, anchor, arm, tone, studio };
+  FPS.viewmodelKit = { box, tube, anchor, arm, tone, studio, camo, painted };
 })();

@@ -243,12 +243,15 @@
       this.cone.visible = on;
     }
 
-    setGun(id) {
+    /** paint: Anstrich aus dem Aufsatz-Menü (nur Kriegsmodi) */
+    setGun(id, paint = null) {
       this.clear(this.gun);
       this.gunId = id;
+      this.gunPaint = paint;
       this.swap = 1;
       this.gun = joint(this.aim, 0.16, -0.12, -0.34);
       for (const [w, h, l, x, y, z, color, lit] of GUNS[id]) add(this.gun, B(w, h, l), flat(color, lit ? { emissive: color, emissiveIntensity: 0.9 } : undefined), x, y, z);
+      if (paint) for (const mesh of this.gun.children) if (!mesh.material.emissive.getHex() && FPS.viewmodelKit.painted(mesh)) mesh.material = FPS.viewmodelKit.camo(FPS.attachments.PAINTS[paint].colors, mesh.material);
       // beide Hände an die Waffe
       this.arms[1].rotation.set(0.35, 0, -0.25);
       this.elbows[1].rotation.set(1.25, 0, 0.1);
