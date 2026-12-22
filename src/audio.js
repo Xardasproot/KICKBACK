@@ -521,6 +521,20 @@
       this.tone({ from: 2400, to: 260, duration: 0.95, gain: 0.12 * near + 0.04, attack: 0.2 });
     }
 
+    /** Der Mond fällt: Sirenen und ein Grollen, das bis zum Einschlag anschwillt. */
+    moonfall(duration) {
+      this.siren();
+      this.tone({ wave: 'sawtooth', from: 26, to: 70, duration, gain: 0.8, attack: duration * 0.8, long: 0.5 });
+      this.tone({ from: 520, to: 90, duration, gain: 0.25, attack: duration * 0.7 });
+      this.noise({ duration, gain: 1.1, from: 120, to: 1500, attack: duration * 0.9, long: 0.5 });
+    }
+
+    /** Einschlag: Glockenschlag über dem Donner. */
+    moonImpact() {
+      for (const [from, gain] of [[62, 1.6], [93, 0.7], [148, 0.35]]) this.tone({ from, to: from * 0.97, duration: 7, gain, long: 1 });
+      this.noise({ duration: 3.5, gain: 1.3, from: 2400, to: 40, long: 1 });
+    }
+
     /** Vor dem Finale: Stille, dann ein schriller, steigender Ton. */
     finaleWhine() {
       this.tone({ from: 300, to: 11000, duration: 0.7, gain: 0.3, attack: 0.3 });
@@ -630,7 +644,7 @@
         this.noise({ duration: 0.05, gain: 0.7, type: 'highpass', from: 1900 });
         this.noise({ duration: 0.2, gain: 1, from: 3000, to: 200, wet: 0.35, drive: true });
         this.tone({ from: 135, to: 42, duration: 0.13, gain: 1.05 });
-      } else if (id === 'ragnarok') {
+      } else if (id === 'ragnarok' || id === 'moon') {
         this.ragnarokShot();
       } else if (id === 'nova') {
         this.novaShot();

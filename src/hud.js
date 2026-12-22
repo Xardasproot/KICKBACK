@@ -123,13 +123,14 @@
       // Supernova: Ladebalken und Sog-Vignette (Aufladen oder fremde Singularität in der Nähe).
       const charge = weapons.chargeFraction;
       const charging = !!weapon.charging;
-      const orbital = !!weapon.cfg.orbital;
+      const moon = !!weapon.cfg.moon;
+      const orbital = !!weapon.cfg.orbital || moon;
       this.chargeBox.classList.toggle('hidden', !charging);
       this.chargeBox.classList.toggle('full', charge >= 1);
       this.chargeBox.classList.toggle('red', orbital);
       if (charging) {
         this.chargeBar.style.width = `${charge * 100}%`;
-        const label = orbital ? (charge >= 1 ? 'TARGET LOCKED – RELEASE' : 'ACQUIRING TARGET') : 'SINGULARITY CHARGING';
+        const label = moon ? (charge >= 1 ? 'MOON IN REACH – RELEASE' : 'REACHING FOR THE MOON') : orbital ? (charge >= 1 ? 'TARGET LOCKED – RELEASE' : 'ACQUIRING TARGET') : 'SINGULARITY CHARGING';
         if (this.chargeLabel !== label) this.chargeBox.firstElementChild.textContent = this.chargeLabel = label;
       }
       const pull = Math.max(charge * charge * 0.9, this.pull);
@@ -181,9 +182,9 @@
 
       const progress = weapons.reloadProgress;
       // Solange der Orbitalschlag läuft, ist "leer" kein Hinweis wert.
-      const empty = weapon.ammo === 0 && progress === 0 && !(weapon.cfg.orbital && status);
+      const empty = weapon.ammo === 0 && progress === 0 && !(orbital && status);
       this.reload.classList.toggle('hidden', progress === 0 && !empty);
-      const loading = { rail: 'LOADING ENERGY CORES', nova: 'LOADING SINGULARITY CELL', ragnarok: 'SWAPPING TARGET MODULE' }[weapon.cfg.id] || 'RELOADING';
+      const loading = { rail: 'LOADING ENERGY CORES', nova: 'LOADING SINGULARITY CELL', ragnarok: 'SWAPPING TARGET MODULE', moon: 'GROWING A NEW MOON' }[weapon.cfg.id] || 'RELOADING';
       this.reload.firstElementChild.textContent = empty ? 'EMPTY – PRESS R' : loading;
       this.reloadBar.style.width = `${progress * 100}%`;
     }

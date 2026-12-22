@@ -545,6 +545,40 @@ FPS.CONFIG = {
           playerMaxRise: 34
         }
       }
+    },
+
+    moon: {
+      id: 'moon',
+      name: 'MOONFALL',
+      auto: false,
+      magSize: 1,
+      fireInterval: 1.5,
+      reloadTime: 11,
+      autoReloadDelay: 12,   // lädt erst nach, wenn der Staub sich legt
+      moveSpeedFactor: 0.5,
+      damage: 99999,
+      headMultiplier: 1,
+      adsFov: 58,
+      adsTime: 0.5,
+      breath: 0.005,
+      vignette: 0.35,
+      charge: { time: 3, hold: 1.6, minimum: 0.97, minPower: 1, slow: 0.45, shake: 0.8, fovPull: 16 },   // nur voll geladen
+      spread: { base: 0.01, ads: 0.0005, perShot: 0.2, max: 0.22, recover: 0.1, move: 0.04, air: 0.02 },
+      recoil: { pitch: 0.7, yaw: 0.16, escalation: 0, maxHeat: 0, permanent: 0.08, recover: 1.9, shake: 2, fovKick: 48, fovRecover: 3.2, roll: 0.35, knockback: 0 },
+      viewKick: { back: 0.3, up: 0.12, rise: 0.8, roll: 0.4, side: 0.1, tempo: 0.5 },
+      launch: { impulse: 20, lift: 12, maxRise: 28 },
+      moon: {
+        radius: 26,          // Größe des Mondes in Metern
+        hookTime: 0.9,       // so lange braucht die Kette hinauf
+        fallTime: 6,
+        lift: 0.7,           // Anteil der Schwerkraft, den der Mond kurz vor dem Einschlag aufhebt
+        core: 66,            // in diesem Umkreis stirbt jeder
+        reach: 140,          // so weit läuft die Bodenwelle (größte Arena: 127 m bis in die Ecke)
+        waveHeight: 6,       // wer mit der Körpermitte höher ist, überlebt sie
+        waveTime: 1.5,
+        launchSpeed: 60,
+        launchLift: 32
+      }
     }
   }
 };

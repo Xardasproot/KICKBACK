@@ -244,6 +244,16 @@
           <p>The end. Mark a target, call the orbital lance, drag it through the arena with your mouse – then it rains meteors.</p>
           <ul><li>Target laser</li><li>Orbital lance</li><li>Meteors</li><li>Slow motion</li></ul>
         </button>
+        <button class="card moon" data-weapon="moon">
+          <svg viewBox="0 0 200 70" aria-hidden="true">
+            <path d="M2 28h30v-8h12v-6h44v6h12l40-10v10l-32 12v14l32 12v10L100 58H72v2l-6 10-14-3 4-9H36l-6 4H2z"/>
+            <circle class="disc" cx="160" cy="35" r="27"/>
+            <circle class="crater" cx="151" cy="26" r="5"/><circle class="crater" cx="170" cy="28" r="4"/><circle class="crater" cx="160" cy="46" r="7"/>
+          </svg>
+          <h2>MOONFALL</h2>
+          <p>Harpoon the moon and pull it down on everyone. The strongest weapon in the game – only those high in the air can survive.</p>
+          <ul><li>The actual moon</li><li>Whole arena</li><li>Low gravity</li><li>11 s reload</li></ul>
+        </button>
       </div>
       <div id="parts" data-panel="parts" aria-label="Attachments"></div>
       <button id="start" disabled>Pick a weapon first</button>
@@ -264,7 +274,7 @@
     // Klassische Skripte statt ES-Module, damit ein Doppelklick auf index.html genügt.
     const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
     const FILES = [
-      'config', 'milsim-config', 'body', 'util', 'audio', 'input', 'glass', 'figure', 'ragdoll', 'space', 'terrain', 'breakables', 'world', 'frontline', 'valley', 'maps', 'warkit', 'warmaps', 'warmap-details', 'jungle', 'rig', 'metro', 'castle', 'express', 'effects', 'viewmodels', 'scope-optic', 'shotgun', 'deagle', 'heavy-weapons', 'milsim-guns', 'milsim-arsenal', 'milsim-armory', 'milsim-ww2', 'milsim-east', 'rail-cannon', 'supernova', 'ragnarok', 'attachments', 'explosion', 'singularity', 'orbital', 'gunship', 'missile', 'turret', 'projectiles', 'vehicles', 'conquest', 'tactics', 'medic', 'tacmap',
+      'config', 'milsim-config', 'body', 'util', 'audio', 'input', 'glass', 'figure', 'ragdoll', 'space', 'terrain', 'breakables', 'world', 'frontline', 'valley', 'maps', 'warkit', 'warmaps', 'warmap-details', 'jungle', 'rig', 'metro', 'castle', 'express', 'effects', 'viewmodels', 'scope-optic', 'shotgun', 'deagle', 'heavy-weapons', 'milsim-guns', 'milsim-arsenal', 'milsim-armory', 'milsim-ww2', 'milsim-east', 'rail-cannon', 'supernova', 'ragnarok', 'attachments', 'explosion', 'singularity', 'orbital', 'moonfall', 'gunship', 'missile', 'turret', 'projectiles', 'vehicles', 'conquest', 'tactics', 'medic', 'tacmap',
       'camera-rig', 'player', 'weapons', 'targets', 'hud', 'net', 'party', 'fire', 'mayhem', 'equipment', 'squad', 'missions', 'undead', 'laststand', 'onelife', 'sabotage', 'convoy', 'hazards', 'frontline-fun', 'crows', 'range', 'senses', 'night', 'career', 'weather', 'ballistics', 'soldier', 'match', 'gadgets', 'artillery', 'nav', 'bot-drivers', 'bot-tactics', 'bots', 'chat', 'cheats', 'menu', 'game'
     ];
     if (new URLSearchParams(location.search).has('debug')) FILES.splice(1, 0, 'selftest');

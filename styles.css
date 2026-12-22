@@ -258,11 +258,17 @@ h1 span { color: #ff7a3d; }
 .card.ragnarok.selected { border-color: #ff3b1f; background: rgba(70, 14, 10, .94); }
 .card.ragnarok.selected svg { fill: #ff7a5d; }
 .card.ragnarok.selected svg .beam { fill: #fff; }
+.card.moon { border-color: #6d6036; }
+.card.moon h2 { color: #ffd98a; }
+.card.moon .disc { fill: #d9d5c6; }
+.card.moon .crater { fill: #a59f8c; }
+.card.moon.selected { border-color: #ffd98a; background: rgba(34, 36, 66, .95); }
+.card.moon.selected svg { fill: #ffd98a; }
 #pull.red { background: radial-gradient(ellipse at center, transparent 30%, rgba(190, 30, 16, .5) 70%, rgba(40, 4, 2, .9) 100%); }
 #charge.red { color: #ffb4a6; }
 #charge.red b { background: linear-gradient(90deg, #8a0f08, #ff5a3d); }
 #charge.red.full b { background: #fff; }
-#uplink { position: absolute; left: 50%; top: 14%; transform: translateX(-50%); text-align: center; font-size: 15px; letter-spacing: 4px; color: #ffcfc4; text-shadow: 0 0 12px #ff2a1a; }
+#uplink { position: absolute; left: 50%; top: 31%; transform: translateX(-50%); text-align: center; font-size: 15px; letter-spacing: 4px; color: #ffcfc4; text-shadow: 0 0 12px #ff2a1a; }
 #uplink .bar { width: 320px; height: 6px; margin: 6px auto 0; background: rgba(0, 0, 0, .55); }
 /* ---------- Gunship-Killstreak ---------- */
 #streak { margin-top: 10px; font-size: 11px; letter-spacing: 3px; opacity: .85; }

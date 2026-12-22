@@ -141,7 +141,6 @@
     slowmo: (seconds, scale) => { slowTime = slowTotal = seconds; slowScale = scale; },
     aimPoint: () => (playing ? aimPoint() : null)
   });
-  weapons.isBusy = (w) => !!w.cfg.orbital && orbital.active;
 
   // Supernova und Ragnarök der Mitspieler: dieselben Effekte noch einmal bei allen, ohne eigenen Schaden
   // (den Schaden macht der Schütze). Himmel-Abdunkeln und Rotfärbung mischt die Schleife selbst.
@@ -154,6 +153,18 @@
   let lanceAim = null;   // Lanzenposition, die der Schütze laufend schickt
   const remoteOrbital = new FPS.Orbital({ ...orbital.ctx, blast: showOnly, world: quietWorld, aimPoint: () => lanceAim });
   let lanceTimer = 0;
+
+  // MOONFALL: eigener Mond und die Kopie für den eines Mitspielers. Es gibt nur einen Mond zur Zeit.
+  const moonfall = new FPS.Moonfall({
+    ...orbital.ctx,
+    warn: (text) => match.announce(text),
+    blast: (point, dir, cfg, covered) => {
+      match.blast(point, cfg, 400, 'moon', covered);
+      return targets.blast(point, dir, cfg);
+    }
+  });
+  const remoteMoon = new FPS.Moonfall({ ...moonfall.ctx, blast: showOnly });
+  weapons.isBusy = (w) => (!!w.cfg.orbital && orbital.active) || (!!w.cfg.moon && (moonfall.active || remoteMoon.active));
 
   // ---------- Gunship-Killstreak ----------
   const gunship = new FPS.Gunship({ scene, camera, canvas, targets, world, debris, smoke, decals, explosions, tracers, sound, hud, player, hot: () => net.hittables() });
@@ -263,6 +274,8 @@
     } else if (cfg.orbital) {
       // RAGNARÖK: Uplink in den Himmel, die Lanze kommt am markierten Punkt herunter.
       orbital.fire(origin, aimPoint(), cfg.orbital, weapon.power);
+    } else if (cfg.moon) {
+      moonfall.fire(origin, aimPoint(), cfg.moon);
     } else if (cfg.singularity) {
       // Die Supernova verschießt ein fliegendes schwarzes Loch statt eines Strahls.
       singularities.fire(origin.clone().addScaledVector(direction, 1.8), direction, cfg.singularity, weapon.power);
@@ -285,8 +298,8 @@
     const shotgun = cfg.id === 'shotgun';
     const rail = cfg.id === 'rail';
     const nova = cfg.id === 'nova';
-    const ragnarok = !!cfg.orbital;
-    worldFlash.color.set(ragnarok ? 0xff3b1f : nova ? 0xb48cff : rail ? 0x6fe6ff : 0xffb347);
+    const ragnarok = !!cfg.orbital || !!cfg.moon;
+    worldFlash.color.set(cfg.moon ? 0xffd98a : ragnarok ? 0xff3b1f : nova ? 0xb48cff : rail ? 0x6fe6ff : 0xffb347);
     viewFlash.color.copy(worldFlash.color);
     worldFlash.position.copy(origin).addScaledVector(direction, 1.2);
     worldFlash.intensity = cfg.quiet ? 8 : ragnarok ? 520 : nova ? 420 : rail ? 220 : sniper || shotgun ? 90 : 45;
@@ -566,6 +579,8 @@
     } else if (cfg.orbital) {
       lanceAim = null;
       remoteOrbital.fire(start, end, cfg.orbital, power);
+    } else if (cfg.moon) {
+      remoteMoon.fire(start, end, cfg.moon);
     } else if (cfg.explosion) {
       tracers.spawn(start, end, 0.2, 0.4, 0x35e8ff);
       explosions.spawn(end, vec(0, 1, 0), cfg.explosion);
@@ -620,6 +635,8 @@
     match.toys.clear();
     match.toys.solid(world.mapId === 'frontline');
     match.toys.hello();
+    moonfall.reset();
+    remoteMoon.reset();
     ragdolls.clear();
     streak = 0;
     missileUsed = mgUsed = false;
@@ -1076,9 +1093,11 @@
     orbital.update(dt);
     remoteNova.update(dt);
     remoteOrbital.update(dt);
+    moonfall.update(dt);
+    remoteMoon.update(dt);
     night.update(dt, playing);
-    world.setDim(Math.max(singularities.dim, remoteNova.dim, night.dim));
-    world.setTint(Math.max(orbital.tint, remoteOrbital.tint));
+    world.setDim(Math.max(singularities.dim, remoteNova.dim, night.dim, moonfall.dim, remoteMoon.dim));
+    world.setTint(Math.max(orbital.tint, remoteOrbital.tint, moonfall.tint, remoteMoon.tint));
     // Eigene Lanze: Position an die Mitspieler, damit ihre Kopie mitzieht
     lanceTimer -= dt;
     if (orbital.state === 'beam' && lanceTimer <= 0) {
@@ -1086,7 +1105,7 @@
       net.event({ e: 'lance', a: orbital.point.toArray().map((v) => Math.round(v * 100) / 100) });
     }
     hud.pull = Math.max(singularities.pullAmount, remoteNova.pullAmount);
-    hud.orbital = orbital.status;
+    hud.orbital = moonfall.status || remoteMoon.status || orbital.status;
 
     if (playing && gunshipFrame(dt, realDt)) {
       // Das Gunship steuert die Kamera, der Spieler wartet am Boden.
@@ -1147,7 +1166,7 @@
       const pullFov = chargeCfg ? charge * charge * chargeCfg.fovPull : 0;
 
       // RAGNARÖK: beim Aufladen zeigt ein Laser auf das Ziel, der Himmel färbt sich rot.
-      if (weapons.current.cfg.orbital && weapons.current.charging) {
+      if ((weapons.current.cfg.orbital || weapons.current.cfg.moon) && weapons.current.charging) {
         rig.aimQuaternion(player, aim);
         const ads = weapons.ads;
         const from = eyePosition().add(new THREE.Vector3(0.16 * (1 - ads), -0.13 * (1 - ads) - 0.08, -0.9).applyQuaternion(aim));
@@ -1283,7 +1302,7 @@
   // Testzugang: index.html?debug startet ohne Pointer Lock.
   if (debug) {
     FPS.debug = {
-      input, player, weapons, rig, targets, camera, hud, world, singularities, orbital, net, match, menu,
+      input, player, weapons, rig, targets, camera, hud, world, singularities, orbital, moonfall, remoteMoon, net, match, menu,
       get slowTime() { return slowTime; },
       gunship,
       missile,
