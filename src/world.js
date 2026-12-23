@@ -70,6 +70,7 @@
       this.sun.shadow.camera.far = 130 * reach;
       [this.scene.fog.near, this.scene.fog.far] = FPS.MAPS[id].fog || [60 * scale, 170 * scale];
       this.dayColor.set(FPS.MAPS[id].sky || 0x8fcfff);
+      this.ambient = FPS.MAPS[id].ambient || 1;   // hellere Schatten für Maps mit vielen Innenräumen
       this.applySky();
       const span = this.shadowSpan || half + 17;
       Object.assign(this.sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span });
@@ -580,7 +581,7 @@
       }
       const sky = this.scene.background.copy(this.dayColor).lerp(this.nightColor, this.dim).lerp(this.redColor, tint);
       this.scene.fog.color.copy(sky);
-      this.hemi.intensity = THREE.MathUtils.lerp(1.35, 0.3, this.dim) * (1 - tint * 0.45) * (this.boost || 1);   // boost: Wärmebildvisier
+      this.hemi.intensity = THREE.MathUtils.lerp(1.35, 0.3, this.dim) * (1 - tint * 0.45) * this.ambient * (this.boost || 1);   // boost: Wärmebildvisier
       this.sun.intensity = THREE.MathUtils.lerp(2.4, 0.4, this.dim) * (1 - tint * 0.2);
       this.sun.color.copy(this.sunColor).lerp(this.sunRed, tint);
     }
