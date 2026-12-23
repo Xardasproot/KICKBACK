@@ -16,7 +16,7 @@
   ];
   const CHAOS_TIME = 35;
   const CHAOS_FIRST = 6;            // Sekunden bis zur ersten Regel
-  const ROUND = 180;                // INFECTED: so lange müssen die Überlebenden durchhalten
+  const ROUND = 300;                // INFECTED: so lange müssen die Überlebenden durchhalten
   const LIVES = 2;                  // INFECTED: beim wievielten Tod man die Seite wechselt
   const BOOM = { radius: 7, launchSpeed: 24, launchLift: 14 };
   const MELEE = ['kick', 'infect', 'hook', 'hot', 'bomb'];

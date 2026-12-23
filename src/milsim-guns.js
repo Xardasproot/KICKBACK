@@ -1,7 +1,7 @@
 // Ego-Modelle der Waffen, die es nur im Modus REALISTIC gibt: AKM, FAMAS, MP5, MK14, M590 und M17. Lauf zeigt nach -Z.
 (() => {
   const { segment } = FPS.util;
-  const { box, tube, plate, cone, bore, pin, hider, grip, guard, sweep, rail, rings, anchor, arm } = FPS.viewmodelKit;
+  const { box, tube, plate, cone, bore, pin, hider, grip, guard, sweep, rail, rings, anchor, sights, arm } = FPS.viewmodelKit;
 
   const STEEL = 0x3c4046;
   const DARK = 0x2a2d31;
@@ -16,9 +16,10 @@
 
   /** Offene Visierung: Kimme (zwei Backen) bei zr, Korn bei zf, beide auf Höhe y. from / front: Oberkante der Waffe darunter, darauf stehen sie. */
   function irons(group, y, zr, zf, { gap = 0.011, post = 0.005, from = 0.05, front = from, ears = true } = {}) {
-    for (const side of [-1, 1]) box(group, BLACK, 0.012, 0.018, 0.012, side * (gap + 0.006), y - 0.004, zr);
-    box(group, BLACK, 0.046, 0.012, 0.014, 0, y - 0.017, zr);
-    plate(group, BLACK, 0.022, [[zr - 0.028, from - 0.004], [zr - 0.007, y - 0.012], [zr + 0.007, y - 0.012], [zr + 0.018, from - 0.004]], { b: 0.003 });
+    const rear = sights(group);
+    for (const side of [-1, 1]) box(rear, BLACK, 0.012, 0.018, 0.012, side * (gap + 0.006), y - 0.004, zr);
+    box(rear, BLACK, 0.046, 0.012, 0.014, 0, y - 0.017, zr);
+    plate(rear, BLACK, 0.022, [[zr - 0.028, from - 0.004], [zr - 0.007, y - 0.012], [zr + 0.007, y - 0.012], [zr + 0.018, from - 0.004]], { b: 0.003 });
     box(group, BLACK, post, 0.03, 0.006, 0, y - 0.015, zf);
     if (ears) {   // Kornschutz
       for (const side of [-1, 1]) box(group, BLACK, 0.004, 0.034, 0.01, side * 0.019, y - 0.012, zf);
@@ -31,7 +32,7 @@
   function ring(group, y, z, radius) {
     const mesh = new THREE.Mesh(new THREE.TorusGeometry(radius, radius * 0.22, 6, 20), FPS.util.flat(BLACK));
     mesh.position.set(0, y, z);
-    group.add(mesh);
+    (z > -0.2 ? sights(group) : group).add(mesh);
   }
 
   /** Magazin als eigene Gruppe. */

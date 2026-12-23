@@ -1,6 +1,5 @@
-// Aufsätze: verändern die Werte einer Waffe (Faktoren auf Pfade in config.js) und bauen sichtbare Teile ans Modell.
+// Aufsätze: verändern die Werte einer Waffe (Faktoren auf Pfade in config.js). Wie sie aussehen, steht in attachment-models.js.
 (() => {
-  const { box, tube } = FPS.viewmodelKit;
   const SIM = ['ak', 'famas', 'smg', 'dmr', 'pistol', 'scar', 'kar', 'p90', 'revolver', 'g18', 'amr', 'val', 'aa12', 'mg42', 'garand', 'stg', 'bar', 'mp40', 'thompson', 'luger', 'ppsh', 'svd', 'pkm', 'crossbow', 'coach'];   // gibt es nur im Modus REALISTIC
   const LIGHT = ['ar15', 'sniper', 'deagle', 'lmg', ...SIM];
   const NORMAL = ['ar15', 'shotgun', 'sniper', 'deagle', 'lmg', 'rocket', ...SIM, 'pump', 'm79'];
@@ -114,166 +113,10 @@
       .sort((a, b) => b[1] - a[1]);
   }
 
-  // ---------- Sichtbare Teile ---------- (Lage je Waffe; Super-Waffen zeigen ihre Aufsätze nicht)
-  // mag: x, y, z, Breite, Tiefe, Neigung, Höhe des großen Magazins
-  const MOUNTS = {
-    ar15: { sight: [0, 0.122, -0.13, 0.06], mag: [0, -0.225, -0.155, 0.05, 0.075, 0.34], stock: [0, -0.03, 0.235, 0.066, 0.05, 0.1], side: [0.048, 0.004, -0.42] },
-    sniper: { sight: [0, 0.115, -0.075, 0.05], mag: [0, -0.165, -0.1, 0.052, 0.087, 0], stock: [0, -0.06, 0.24, 0.074, 0.06, 0.1], side: [0.045, -0.02, -0.3] },
-    deagle: { sight: [0, 0.112, -0.05, 0.043], mag: [0, -0.155, 0.061, 0.044, 0.07, 0], stock: [0, -0.112, 0.053, 0.05, 0.03, 0.07], side: [0, -0.034, -0.16] },
-    lmg: { sight: [0, 0.135, -0.1, 0.05], mag: [-0.035, -0.2, -0.1, 0.126, 0.156, 0], stock: [0, -0.02, 0.25, 0.068, 0.06, 0.12], side: [0.046, 0.0, -0.4] },
-    ak: { sight: [0, 0.092, -0.19, 0.045], mag: [0, -0.2, -0.165, 0.042, 0.078, 0.45], stock: [0, -0.04, 0.27, 0.06, 0.05, 0.1], side: [0.045, 0.0, -0.36] },
-    famas: { sight: [0, 0.118, 0.06, 0.04], mag: [0, -0.18, 0.126, 0.04, 0.072, -0.06], stock: [0, -0.02, 0.24, 0.07, 0.06, 0.1], side: [0.04, -0.01, -0.26] },
-    smg: { sight: [0, 0.102, 0.05, 0.036], mag: [0, -0.22, -0.16, 0.032, 0.05, 0.3], stock: [0, 0.012, 0.26, 0.056, 0.03, 0.08], side: [0.04, 0.0, -0.28] },
-    dmr: { sight: [0, 0.12, -0.075, 0.05], mag: [0, -0.16, -0.113, 0.048, 0.092, -0.06], stock: [0, -0.03, 0.27, 0.064, 0.06, 0.1], side: [0.045, 0.0, -0.42] },
-    pistol: { sight: [0, 0.058, 0.0, 0.026], mag: [0, -0.143, 0.057, 0.036, 0.06, 0], stock: [0, -0.1, 0.048, 0.04, 0.03, 0.06], side: [0, -0.036, -0.12] },
-    pump: { sight: [0, 0.076, 0.02, 0.032], stock: [0, -0.05, 0.26, 0.056, 0.05, 0.1], mag: [0, -0.03, 0.02, 0.05, 0.05, 0] },
-    scar: { sight: [0, 0.108, 0.0, 0.045], mag: [0, -0.18, -0.115, 0.044, 0.09, -0.08], stock: [0, -0.02, 0.25, 0.056, 0.05, 0.1], side: [0.045, 0.0, -0.3] },
-    kar: { sight: [0, 0.066, -0.18, 0.036], mag: [0, -0.034, -0.035, 0.04, 0.08, 0], stock: [0, -0.085, 0.27, 0.056, 0.06, 0.1], side: [0.04, 0.0, -0.44] },
-    p90: { sight: [0, 0.118, -0.12, 0.03], mag: [0, 0.05, 0.02, 0.044, 0.07, 0], stock: [0, -0.02, 0.21, 0.064, 0.05, 0.08], side: [0.038, -0.005, -0.22] },
-    amr: { sight: [0, 0.128, -0.075, 0.05], mag: [0, -0.2, -0.08, 0.056, 0.136, 0], stock: [0, -0.03, 0.27, 0.064, 0.06, 0.1], side: [0.045, 0.0, -0.4] },
-    val: { sight: [0, 0.096, -0.05, 0.045], mag: [0, -0.22, -0.13, 0.042, 0.076, 0.3], stock: [0, 0.012, 0.25, 0.056, 0.03, 0.08], side: [0.045, -0.02, -0.26] },
-    aa12: { sight: [0, 0.136, -0.05, 0.045], stock: [0, -0.02, 0.24, 0.074, 0.05, 0.08], mag: [0, -0.245, -0.06, 0.05, 0.05, 0] },
-    mg42: { sight: [0, 0.112, -0.14, 0.045], stock: [0, -0.03, 0.27, 0.056, 0.06, 0.1], side: [0.045, 0.0, -0.4], mag: [-0.075, -0.1, -0.02, 0.092, 0.09, 0] },
-    garand: { sight: [0, 0.076, 0.0, 0.036], mag: [0, -0.036, -0.035, 0.04, 0.08, 0], stock: [0, -0.085, 0.27, 0.056, 0.06, 0.1], side: [0.04, 0.0, -0.4] },
-    stg: { sight: [0, 0.098, -0.02, 0.045], mag: [0, -0.24, -0.16, 0.04, 0.072, 0.35], stock: [0, -0.03, 0.27, 0.056, 0.06, 0.1], side: [0.04, 0.0, -0.3] },
-    bar: { sight: [0, 0.1, 0.0, 0.045], mag: [0, -0.19, -0.1, 0.042, 0.09, 0], stock: [0, -0.04, 0.29, 0.056, 0.06, 0.1], side: [0.045, 0.0, -0.36] },
-    mp40: { sight: [0, 0.078, -0.02, 0.036], mag: [0, -0.23, -0.12, 0.032, 0.042, 0], stock: [0, -0.02, 0.27, 0.06, 0.03, 0.08], side: [0.04, 0.0, -0.22] },
-    thompson: { sight: [0, 0.09, 0.0, 0.036], mag: [0, -0.21, -0.08, 0.032, 0.056, 0], stock: [0, -0.045, 0.3, 0.056, 0.06, 0.1], side: [0.04, 0.0, -0.28] },
-    ppsh: { sight: [0, 0.076, 0.0, 0.036], mag: [0, -0.18, -0.13, 0.05, 0.05, 0], stock: [0, -0.065, 0.28, 0.056, 0.06, 0.1], side: [0.04, 0.0, -0.26] },
-    svd: { sight: [0, 0.112, -0.07, 0.05], mag: [0, -0.13, -0.113, 0.036, 0.082, 0.16], stock: [0, -0.06, 0.29, 0.056, 0.06, 0.1], side: [0.045, 0.0, -0.36] },
-    pkm: { sight: [0, 0.112, -0.02, 0.045], mag: [0.02, -0.19, -0.08, 0.094, 0.17, 0], stock: [0, -0.01, 0.28, 0.056, 0.06, 0.1], side: [0.045, 0.0, -0.36] },
-    crossbow: { sight: [0, 0.074, 0.0, 0.036], stock: [0, -0.03, 0.24, 0.056, 0.05, 0.1], mag: [0, -0.05, -0.1, 0.038, 0.06, 0], side: [0.04, -0.012, -0.24] },
-    coach: { sight: [0, 0.044, 0.0, 0.026], stock: [0, -0.1, 0.1, 0.042, 0.03, 0.058], mag: [0, -0.024, -0.11, 0.053, 0.05, 0, 0.022], side: [0.0, -0.04, -0.13] },
-    luger: { sight: [0, 0.054, 0.0, 0.026], mag: [0, -0.134, 0.08, 0.03, 0.044, -0.42], stock: [0, -0.1, 0.066, 0.042, 0.03, 0.058], side: [0, -0.02, -0.1] },
-    revolver: { sight: [0, 0.07, 0.02, 0.028], mag: [0, -0.018, 0.0, 0.066, 0.05, 0, 0.012], stock: [0, -0.1, 0.085, 0.044, 0.03, 0.056], side: [0, -0.012, -0.17] },
-    g18: { sight: [0, 0.056, 0.0, 0.026], mag: [0, -0.215, 0.082, 0.028, 0.044, -0.24], stock: [0, -0.1, 0.048, 0.04, 0.03, 0.06], side: [0, -0.034, -0.11] },
-    m79: { sight: [0, 0.085, -0.1, 0.036], stock: [0, -0.085, 0.28, 0.056, 0.06, 0.1], mag: [0, 0.015, -0.2, 0.08, 0.05, 0] },
-    rocket: { sight: [0, 0.15, -0.22, 0.056], stock: [0, -0.055, 0.2, 0.108, 0.055, 0.12], mag: [0, 0.02, -0.5, 0.05, 0.05, 0] },
-    shotgun: { sight: [0, 0.128, 0.03, 0.05], stock: [0, -0.05, 0.27, 0.07, 0.05, 0.1] }
-  };
-  const STEEL = 0x5b6472;
-  const BLACK = 0x15181f;
-  const BUILD = {
-    zoom: (kit, [x, y, z, r]) => {
-      const ring = (radius, depth, color) => {
-        const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, depth, 28, 1, true), FPS.util.flat(color, { side: THREE.DoubleSide }));
-        mesh.rotation.x = Math.PI / 2;
-        mesh.position.set(x, y, z);
-        kit.body.add(mesh);
-      };
-      ring(r, 0.045, BLACK);
-      ring(r + 0.004, 0.012, 0x35e8ff);
-      box(kit.body, BLACK, 0.024, 0.03, 0.035, x, y - r - 0.01, z);
-    },
-    quick: (kit, [x, y, z, r]) => { for (const side of [-1, 1]) box(kit.body, 0x3dff7a, 0.006, 0.03, 0.03, x + side * (r + 0.008), y, z - 0.05); },
-    silencer: (kit) => {
-      tube(kit.muzzle, BLACK, 0.031, 0.2, 0, 0, -0.08);
-      for (const z of [0, -0.16]) tube(kit.muzzle, STEEL, 0.033, 0.012, 0, 0, z);
-      return 0.19;
-    },
-    comp: (kit) => {
-      box(kit.muzzle, STEEL, 0.056, 0.05, 0.08, 0, 0, -0.03);
-      for (let i = 0; i < 3; i++) box(kit.muzzle, 0xff7a3d, 0.058, 0.03, 0.008, 0, 0.004, -0.008 - i * 0.022);
-      return 0.08;
-    },
-    barrel: (kit) => {
-      tube(kit.muzzle, STEEL, 0.018, 0.2, 0, 0, -0.08);
-      tube(kit.muzzle, BLACK, 0.024, 0.03, 0, 0, -0.175);
-      return 0.2;
-    },
-    choke: (kit) => {
-      box(kit.muzzle, BLACK, 0.118, 0.118, 0.05, 0, 0, 0.01);
-      box(kit.muzzle, 0xffb52e, 0.122, 0.122, 0.01, 0, 0, 0);
-      return 0.03;
-    },
-    ext: (kit, m) => box(kit.mag, 0x33373d, m[3], m[6] ?? 0.08, m[4], m[0], m[1] - 0.02, m[2], m[5]),
-    fast: (kit, m) => { for (const side of [-1, 1]) box(kit.mag, 0xff7a3d, 0.008, 0.06, 0.03, m[0] + side * 0.028, m[1], m[2], m[5]); },
-    magnum: (kit, m) => box(kit.mag, 0xd93636, m[3] + 0.002, 0.02, m[4] + 0.002, m[0], m[1] + 0.03, m[2], m[5]),
-    light: (kit, [x, y, z, w, h, d]) => box(kit.body, 0x35e8ff, w, 0.012, d, x, y, z),
-    heavy: (kit, [x, y, z, w, h, d]) => box(kit.body, BLACK, w + 0.012, h + 0.03, d, x, y, z),
-    finder: (kit, [x, y, z, r]) => {
-      box(kit.body, 0x4a4f3c, 0.05, 0.045, 0.1, x, y + r + 0.026, z);
-      for (const e of [-1, 1]) tube(kit.body, BLACK, 0.012, 0.012, x + e * 0.013, y + r + 0.026, z - 0.054);
-      box(kit.body, BLACK, 0.026, 0.02, 0.05, x, y + r, z);
-    },
-    thermal: (kit, [x, y, z, r]) => {
-      box(kit.body, 0x3d4233, 0.07, 0.075, 0.13, x, y + r + 0.02, z);
-      tube(kit.body, BLACK, 0.03, 0.03, x, y + r + 0.022, z - 0.08);
-      box(kit.body, 0x5c1f3a, 0.036, 0.036, 0.004, x, y + r + 0.022, z - 0.0965);
-      box(kit.body, BLACK, 0.05, 0.045, 0.03, x, y + r + 0.022, z + 0.075);
-      box(kit.body, STEEL, 0.02, 0.02, 0.03, x + 0.042, y + r + 0.03, z);
-    },
-    bayonet: (kit) => {
-      box(kit.muzzle, BLACK, 0.024, 0.04, 0.05, 0, -0.02, 0.01);
-      box(kit.muzzle, 0xb9c0c8, 0.007, 0.026, 0.2, 0, -0.032, -0.11);
-      box(kit.muzzle, 0xb9c0c8, 0.006, 0.014, 0.05, 0, -0.029, -0.23);
-      return 0;
-    },
-    slug: (kit, m) => box(kit.mag, 0x9aa3ad, m[3] + 0.002, 0.022, m[4] + 0.002, m[0], m[1] + 0.03, m[2], m[5]),
-    tracer: (kit, m) => box(kit.mag, 0xff6a2a, m[3] + 0.002, 0.014, m[4] + 0.002, m[0], m[1] + 0.03, m[2], m[5]),
-    hider: (kit) => {
-      tube(kit.muzzle, BLACK, 0.02, 0.05, 0, 0, -0.01);
-      for (let i = 0; i < 3; i++) box(kit.muzzle, BLACK, 0.007, 0.007, 0.055, Math.cos(i * 2.09 + 0.5) * 0.015, Math.sin(i * 2.09 + 0.5) * 0.015, -0.055);
-      return 0.075;
-    },
-    cheek: (kit, [x, y, z, w, h, d]) => {
-      box(kit.body, 0x3a3128, w * 0.8, 0.035, d * 1.5, x, y + h / 2 + 0.035, z - d * 0.2);
-      box(kit.body, BLACK, w * 0.84, 0.012, 0.02, x, y + h / 2 + 0.03, z - d * 0.2);
-    },
-    ap: (kit, m) => box(kit.mag, 0x20242c, m[3] + 0.002, 0.022, m[4] + 0.002, m[0], m[1] + 0.03, m[2], m[5]),
-    hollow: (kit, m) => box(kit.mag, 0xb8732e, m[3] + 0.002, 0.022, m[4] + 0.002, m[0], m[1] + 0.03, m[2], m[5]),
-    grip: (kit, m, side) => {
-      box(kit.body, BLACK, 0.034, 0.06, 0.06, 0, side[1] - 0.024, side[2] + 0.02);
-      box(kit.body, 0x24282f, 0.032, 0.1, 0.036, 0, side[1] - 0.1, side[2] + 0.024, -0.16);
-    },
-    bipod: (kit, m, side) => {
-      box(kit.body, BLACK, 0.034, 0.06, 0.03, 0, side[1] - 0.024, side[2] - 0.06);
-      for (const e of [-1, 1]) box(kit.body, STEEL, 0.012, 0.2, 0.012, e * 0.05, side[1] - 0.14, side[2] - 0.07, 0.12, 0, e * 0.32);
-    },
-    launcher: (kit, m, side) => {
-      tube(kit.body, 0x262a31, 0.026, 0.27, 0, side[1] - 0.062, side[2] + 0.03);
-      tube(kit.body, BLACK, 0.029, 0.02, 0, side[1] - 0.062, side[2] - 0.1);
-      box(kit.body, 0x3a404b, 0.034, 0.05, 0.08, 0, side[1] - 0.055, side[2] + 0.17);
-      box(kit.body, BLACK, 0.008, 0.03, 0.012, 0, side[1] - 0.095, side[2] + 0.19, 0.3);
-    },
-    torch: (kit, m, side) => {
-      tube(kit.body, BLACK, 0.017, 0.11, side[0] * 0.5, side[1] - 0.052, side[2]);
-      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.015, 12), new THREE.MeshBasicMaterial({ color: 0xfff6d8 }));
-      lens.position.set(side[0] * 0.5, side[1] - 0.052, side[2] - 0.0565);
-      lens.rotation.y = Math.PI;
-      kit.body.add(lens);
-    },
-    laser: (kit, m, side) => {
-      box(kit.body, BLACK, 0.026, 0.026, 0.08, ...side);
-      const lens = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.014, 0.004), new THREE.MeshBasicMaterial({ color: 0xff2a2a }));
-      lens.position.set(side[0], side[1], side[2] - 0.042);
-      kit.body.add(lens);
-    }
-  };
-
-  /** Baut die sichtbaren Teile neu ans Modell und schiebt die Mündung nach vorn. */
+  /** Sichtbare Teile und Anstrich am Modell (attachment-models.js). */
   function dress(model, weapon, ids) {
-    const mounts = MOUNTS[weapon];
-    if (!mounts) return;
     model.group.userData.paint = FPS.sim && chosen[weapon].paint ? PAINTS[chosen[weapon].paint].colors : null;
-    model.muzzleHome ??= model.muzzle.position.clone();
-    for (const part of model.extras || []) {
-      part.removeFromParent();
-      part.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
-    }
-    const kit = { body: new THREE.Group(), mag: new THREE.Group(), muzzle: new THREE.Group() };
-    model.group.add(kit.body);
-    (model.parts.magazine || model.group).add(kit.mag);
-    kit.muzzle.position.copy(model.muzzleHome);
-    model.muzzle.parent.add(kit.muzzle);
-    model.extras = Object.values(kit);
-    model.muzzle.position.copy(model.muzzleHome);
-    for (const id of ids) {
-      const { slot } = PARTS[id];
-      if (slot !== 'muzzle' && !mounts[slot === 'under' ? 'side' : slot]) continue;
-      const longer = BUILD[id](kit, mounts[slot], mounts.side || [0.04, 0, -0.35]);
-      if (slot === 'muzzle') model.muzzle.position.z -= longer;
-    }
+    FPS.attachmentModels.dress(model, weapon, ids, PARTS);
   }
 
   // Selbsttest: Faktoren wirken, Grundwerte bleiben, jeder Pfad existiert bei jeder Waffe, für die der Aufsatz gedacht ist.
@@ -282,6 +125,7 @@
     const out = apply(base, ['barrel', 'ext', 'heavy']);
     console.assert(Math.abs(out.damage - base.damage * 1.3) < 1e-9 && out.magSize === 48 && out.moveSpeedFactor < 0.9 && base.magSize === 30 && !base.moveSpeedFactor, 'attachments: apply');
     console.assert(changes(base, apply(base, ['barrel'])).join() === '+30% DAMAGE,true,+40% AIM TIME,false', 'attachments: changes');
+    console.assert(Object.keys(PARTS).every((id) => FPS.attachmentModels.known.has(id)), 'attachments: jeder Aufsatz hat ein Modell');
     for (const [id, part] of Object.entries(PARTS)) {
       for (const weapon of part.for) {
         for (const path of Object.keys(part.mods)) {
@@ -293,7 +137,7 @@
   }
 
   FPS.attachments = { SLOTS, PARTS, options, apply, choose, stats, changes, dress, PAINTS,
-    paint: (weapon) => chosen[weapon].paint || null, paintable: (weapon) => FPS.sim && !!MOUNTS[weapon],
+    paint: (weapon) => chosen[weapon].paint || null, paintable: (weapon) => FPS.sim && !!FPS.attachmentModels.MOUNTS[weapon],
     list: (weapon) => Object.keys(SLOTS).map((slot) => chosen[weapon][slot]).filter((id) => id && (FPS.sim || !PARTS[id].war))
   };
 })();

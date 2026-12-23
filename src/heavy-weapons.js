@@ -1,7 +1,7 @@
 // Schwere Waffen: LMG mit Gurtkasten und der Raketenwerfer.
 (() => {
   const { segment } = FPS.util;
-  const { box, tube, plate, cone, bore, pin, hider, grip, guard, anchor, arm } = FPS.viewmodelKit;
+  const { box, tube, plate, cone, bore, pin, hider, grip, guard, anchor, sights, arm } = FPS.viewmodelKit;
   const STEEL = 0x3a404b;
   const BLACK = 0x1b1e24;
   const OLIVE = 0x5d6647;
@@ -53,10 +53,11 @@
     group.add(magazine);
 
     const sightY = 0.135;
-    box(group, BLACK, 0.05, 0.03, 0.05, 0, 0.082, -0.02);
-    for (const side of [-1, 1]) box(group, BLACK, 0.007, 0.062, 0.03, side * 0.038, sightY - 0.002, -0.02);
-    for (const k of [-1, 1]) box(group, BLACK, 0.083, 0.007, 0.03, 0, sightY + k * 0.031, -0.02);
-    FPS.glass.pane(group, 0.069, 0.055, 0, sightY, -0.016, { color: 0xff3b3b, style: 'dot' });
+    const sight = sights(group);
+    box(sight, BLACK, 0.05, 0.03, 0.05, 0, 0.082, -0.02);
+    for (const side of [-1, 1]) box(sight, BLACK, 0.007, 0.062, 0.03, side * 0.038, sightY - 0.002, -0.02);
+    for (const k of [-1, 1]) box(sight, BLACK, 0.083, 0.007, 0.03, 0, sightY + k * 0.031, -0.02);
+    FPS.glass.pane(sight, 0.069, 0.055, 0, sightY, -0.016, { color: 0xff3b3b, style: 'dot' });
 
     arm(group, [0.012, -0.11, 0.085], [0.22, -0.42, 0.45]);
     arm(group, [-0.02, -0.05, -0.36], [-0.28, -0.42, 0.18]);
@@ -110,10 +111,11 @@
     group.add(magazine);
 
     const sightY = 0.15;
-    box(group, BLACK, 0.03, 0.05, 0.07, 0, 0.09, -0.2);
-    for (const side of [-1, 1]) box(group, BLACK, 0.008, 0.07, 0.035, side * 0.043, sightY, -0.2);
-    for (const k of [-1, 1]) box(group, BLACK, 0.094, 0.008, 0.035, 0, sightY + k * 0.034, -0.2);
-    FPS.glass.pane(group, 0.078, 0.06, 0, sightY, -0.196, { color: 0xffb52e, style: 'ring' });
+    const sight = sights(group);
+    box(sight, BLACK, 0.03, 0.05, 0.07, 0, 0.09, -0.2);
+    for (const side of [-1, 1]) box(sight, BLACK, 0.008, 0.07, 0.035, side * 0.043, sightY, -0.2);
+    for (const k of [-1, 1]) box(sight, BLACK, 0.094, 0.008, 0.035, 0, sightY + k * 0.034, -0.2);
+    FPS.glass.pane(sight, 0.078, 0.06, 0, sightY, -0.196, { color: 0xffb52e, style: 'ring' });
 
     arm(group, [0.01, -0.11, -0.05], [0.24, -0.42, 0.4]);
     arm(group, [-0.02, -0.1, -0.3], [-0.26, -0.42, 0.18]);

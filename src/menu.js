@@ -631,7 +631,7 @@
         ? `${FPS.MODES[this.net.gameMode].name} · ${map}${room ? ` · ROOM ${room}` : ''} – check your gear, then deploy.${error}`
         : mode === 'solo'
         ? `PRACTICE · ${map} – pick your weapon.`
-        : !this.armed ? `GUN GAME · ${map} – the mode gives you the weapons: every second kill the next one.`
+        : !this.armed ? `GUN GAME · ${map} – the mode gives you the weapons: every third kill the next one.`
         : mode === 'bots' ? `${name} · VS ${this.net.remotes.size} BOTS · ${map} – pick your weapon.`
         : `${name} · ROOM ${room}${mode === 'host' ? ' (Host – share the code)' : ''} · ${map} · ${this.net.count} ${this.net.count === 1 ? 'player' : 'players'}${bots ? ` + ${bots} ${bots === 1 ? 'bot' : 'bots'}` : ''}${error}`;
       if (mode === 'solo') return void this.mapButtons.forEach((b) => { b.disabled = false; });

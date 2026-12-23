@@ -1,16 +1,16 @@
 // Spielmodi im Raum: der Host startet ein Match, gespielt wird, bis einer das Ziel erreicht.
 // Jeder zählt seine eigenen Punkte und schickt sie mit der Position mit; der Host entscheidet, wer gewonnen hat.
 (() => {
-  const LADDER = ['ar15', 'shotgun', 'sniper', 'rail', 'shotgun', 'sniper'].flatMap((id) => [id, id]);   // Gun Game: Waffe pro Kill, jede Stufe zwei Kills
+  const LADDER = ['ar15', 'shotgun', 'sniper', 'rail', 'shotgun', 'sniper'].flatMap((id) => [id, id, id]);   // Gun Game: jede Stufe drei Kills
   const MODES = {
-    dm: { name: 'DEATHMATCH', info: 'Free for all. First to 25 kills wins.', limit: 25, unit: ' kills' },
-    koth: { name: 'KING OF THE HILL', info: 'Stand in the glowing zone to score. First to 120 seconds wins. Kills don\'t count.', limit: 120, unit: 's' },
-    tdm: { name: 'TEAM DEATHMATCH', info: 'Red vs Blue, teams are shuffled by the host. First team to 40 kills wins. No friendly fire.', limit: 40, unit: ' kills', teams: true },
-    gg: { name: 'GUN GAME', info: 'Every second kill gives you the next weapon: AR-15 → Super Shotgun → Sniper → Rail-Cannon → Shotgun → Sniper. First through the ladder wins.', limit: LADDER.length, unit: ' kills' },
-    bomb: { name: 'HOT POTATO', info: 'One player carries a ticking bomb. Kick or touch someone to pass it on. When it blows, everyone else scores. First to 10. Guns only push.', limit: 10, unit: ' pts' },
+    dm: { name: 'DEATHMATCH', info: 'Free for all. First to 50 kills wins.', limit: 50, unit: ' kills' },
+    koth: { name: 'KING OF THE HILL', info: 'Stand in the glowing zone to score. First to 180 seconds wins. Kills don\'t count.', limit: 180, unit: 's' },
+    tdm: { name: 'TEAM DEATHMATCH', info: 'Red vs Blue, teams are shuffled by the host. First team to 80 kills wins. No friendly fire.', limit: 80, unit: ' kills', teams: true },
+    gg: { name: 'GUN GAME', info: 'Every third kill gives you the next weapon: AR-15 → Super Shotgun → Sniper → Rail-Cannon → Shotgun → Sniper. First through the ladder wins.', limit: LADDER.length, unit: ' kills' },
+    bomb: { name: 'HOT POTATO', info: 'One player carries a ticking bomb. Kick or touch someone to pass it on. When it blows, everyone else scores. First to 20. Guns only push.', limit: 20, unit: ' pts' },
     conq: { name: 'CONQUEST', info: 'Red vs Blue: capture flags, drive tanks and jeeps, call in air strikes. Every death costs a ticket, holding fewer flags bleeds them. Realistic movement and damage.', limit: 0, unit: ' pts', map: 'valley', real: true, teams: true },
     brk: { name: 'BREAKTHROUGH', info: 'Red attacks, Blue defends. Take most flags of a sector to open the next one – taken flags stay taken. Red wins with the last flag, Blue wins when Red runs out of tickets. Great on FRONTLINE and IRON VALLEY.', limit: 0, unit: ' pts', map: 'frontline', real: true, teams: true },
-    inf: { name: 'INFECTED', info: 'One player is infected and hunts with claws and hook. Whoever dies twice joins the hunt. Survive 3:00 to win.', limit: 0, unit: ' kills', teams: true },
+    inf: { name: 'INFECTED', info: 'One player is infected and hunts with claws and hook. Whoever dies twice joins the hunt. Survive 5:00 to win.', limit: 0, unit: ' kills', teams: true },
     real: { name: 'TEAM BATTLE', info: 'Red vs Blue. Bullets fly, drop and go through walls. Armor, bleeding, stamina, counted magazines – and no crosshair or hit markers. First team to 50 kills wins. Best on FRONTLINE.', limit: 50, unit: ' kills', map: 'frontline', real: true, sim: true, teams: true },
     mad: { name: 'MAYHEM', info: 'The war simulation without common sense: every weapon in the game unlocked, plus flamethrower, minigun, chicken cannon and a pocket nuke. A new war event every half minute. First team to 80 kills wins.', limit: 80, unit: ' kills', map: 'frontline', real: true, sim: true, fun: true, teams: true }
   };

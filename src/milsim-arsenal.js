@@ -134,7 +134,7 @@
     const sightY = 0.118;
     plate(group, BLACK, 0.02, [[-0.21, 0.048], [-0.18, 0.092], [-0.16, 0.1], [-0.12, 0.1], [-0.11, 0.09], [-0.112, 0.048]], { b: 0.004 });
     ring(group, sightY, -0.14, 0.019);
-    FPS.glass.pane(group, 0.032, 0.032, 0, sightY, -0.14, { color: 0xff3b30, style: 'dot' });
+    FPS.glass.pane(FPS.viewmodelKit.sights(group), 0.032, 0.032, 0, sightY, -0.14, { color: 0xff3b30, style: 'dot' });
     arm(group, [0.012, -0.09, -0.02], [0.22, -0.42, 0.3]);
     arm(group, [-0.015, -0.075, -0.15], [-0.26, -0.42, 0.12]);
     return {

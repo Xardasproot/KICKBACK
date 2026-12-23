@@ -37,14 +37,15 @@
     for (const side of [-1, 1]) for (let i = 0; i < 3; i++) box(slide, DARK, 0.004, 0.03, 0.006, side * 0.0228, 0.036, -0.2 - i * 0.014, 0.25);
 
     const sightY = 0.112;
-    box(slide, BLACK, 0.036, 0.014, 0.045, 0, 0.078, 0.01);
-    for (const side of [-1, 1]) box(slide, BLACK, 0.006, 0.052, 0.022, side * 0.03, sightY - 0.004, 0);
-    box(slide, BLACK, 0.066, 0.006, 0.022, 0, sightY + 0.024, 0);
-    FPS.glass.pane(slide, 0.055, 0.046, 0, sightY, 0.004, { color: 0x3dff7a, style: 'dot' });
+    const sight = FPS.viewmodelKit.sights(slide);
+    box(sight, BLACK, 0.036, 0.014, 0.045, 0, 0.078, 0.01);
+    for (const side of [-1, 1]) box(sight, BLACK, 0.006, 0.052, 0.022, side * 0.03, sightY - 0.004, 0);
+    box(sight, BLACK, 0.066, 0.006, 0.022, 0, sightY + 0.024, 0);
+    FPS.glass.pane(sight, 0.055, 0.046, 0, sightY, 0.004, { color: 0x3dff7a, style: 'dot' });
 
     const magazine = new THREE.Group();
     sweep(magazine, STEEL, { w: 0.026, d: 0.044, y: -0.02, z: 0.03, length: 0.12, tilt: -0.24 });
-    box(magazine, DARK, 0.042, 0.014, 0.068, 0, -0.143, 0.059);
+    box(magazine, DARK, 0.042, 0.014, 0.068, 0, -0.143, 0.059).userData.foot = true;
     group.add(magazine);
 
     arm(group, [0.01, -0.085, 0.045], [0.2, -0.42, 0.42]);

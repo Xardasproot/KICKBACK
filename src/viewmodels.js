@@ -187,6 +187,7 @@
 
   /** Magazin entlang eines Bogens: tilt = Neigung oben (+ nach vorn), bend = zusätzliche Krümmung bis unten. Mit Sicke und Boden. */
   function sweep(parent, color, { w, d, y, z, length, tilt = 0, bend = 0, n = bend ? 6 : 1, foot = color }) {
+    parent.userData.shape = { w, d, y, z, length, tilt, bend, foot, color };   // für Aufsätze am Magazin
     const rows = [];
     for (let i = 0, cz = z, cy = y; i <= n; i++) {
       const a = tilt + bend * i / n;
@@ -202,7 +203,7 @@
     plate(parent, color, w + 0.004, side(d * 0.3, d * 0.12), { b: 0.0015 });
     plate(parent, color, w + 0.004, side(-d * 0.12, -d * 0.3), { b: 0.0015 });
     const [cz, cy, a] = rows[n];
-    box(parent, foot, w + 0.006, 0.012, d + 0.007, 0, cy, cz, a);
+    box(parent, foot, w + 0.006, 0.012, d + 0.007, 0, cy, cz, a).userData.foot = true;
   }
 
   /** Montageschiene mit Zähnen, y = Unterkante, 11 mm hoch. */
@@ -220,6 +221,9 @@
       tube(parent, color, 0.0315, 0.018, 0, axisY, z, 20);
     }
   }
+
+  /** Gruppe für das eingebaute Visier: sie verschwindet, sobald ein anderes montiert ist. */
+  const sights = (parent) => { const g = new THREE.Group(); g.userData.sight = true; parent.add(g); return g; };
 
   const anchor = (parent, x, y, z) => {
     const object = new THREE.Object3D();
@@ -432,15 +436,16 @@
 
     // Rotpunktvisier: offener Rahmen mit leuchtendem Punkt.
     const sightY = 0.122;
-    box(group, BLACK, 0.062, 0.022, 0.1, 0, 0.069, -0.05);               // Sockel mit Klemmhebel
-    box(group, 0xff7a3d, 0.012, 0.012, 0.045, 0.036, 0.068, -0.03);
-    box(group, METAL, 0.106, 0.012, 0.05, 0, sightY - 0.045, -0.06);
+    const sight = sights(group);
+    box(sight, BLACK, 0.062, 0.022, 0.1, 0, 0.069, -0.05);               // Sockel mit Klemmhebel
+    box(sight, 0xff7a3d, 0.012, 0.012, 0.045, 0.036, 0.068, -0.03);
+    box(sight, METAL, 0.106, 0.012, 0.05, 0, sightY - 0.045, -0.06);
     for (const side of [-1, 1]) {
-      box(group, BLACK, 0.009, 0.07, 0.04, side * 0.05, sightY - 0.006, -0.06);
-      box(group, BLACK, 0.024, 0.009, 0.04, side * 0.0415, sightY + 0.0355, -0.06, 0, 0, side * -0.75);   // abgeschrägte Ecken
+      box(sight, BLACK, 0.009, 0.07, 0.04, side * 0.05, sightY - 0.006, -0.06);
+      box(sight, BLACK, 0.024, 0.009, 0.04, side * 0.0415, sightY + 0.0355, -0.06, 0, 0, side * -0.75);   // abgeschrägte Ecken
     }
-    box(group, BLACK, 0.07, 0.009, 0.04, 0, sightY + 0.043, -0.06);
-    FPS.glass.pane(group, 0.094, 0.084, 0, sightY + 0.0005, -0.05, { color: 0xff3030, style: 'ring' });
+    box(sight, BLACK, 0.07, 0.009, 0.04, 0, sightY + 0.043, -0.06);
+    FPS.glass.pane(sight, 0.094, 0.084, 0, sightY + 0.0005, -0.05, { color: 0xff3030, style: 'ring' });
 
     arm(group, [0.012, -0.095, 0.05], [0.22, -0.4, 0.34]);
     arm(group, [-0.015, -0.065, -0.33], [-0.27, -0.42, 0.05]);
@@ -517,5 +522,5 @@
   }
 
   FPS.viewmodels = { ar15: buildAR15, sniper: buildSniper };
-  FPS.viewmodelKit = { box, tube, plate, cone, bore, pin, hider, grip, guard, sweep, rail, rings, anchor, arm, tone, studio, camo, painted };
+  FPS.viewmodelKit = { box, tube, plate, cone, bore, pin, hider, grip, guard, sweep, rail, rings, anchor, sights, arm, tone, studio, camo, painted };
 })();

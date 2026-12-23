@@ -54,13 +54,14 @@
 
     // Rundes Reflexvisier auf dem Kasten; der Kreis zeigt ungefähr die Schrotgarbe
     const sightY = 0.128;
-    box(group, BLACK, 0.034, 0.024, 0.05, 0, 0.056, 0.02);
+    const sight = FPS.viewmodelKit.sights(group);
+    box(sight, BLACK, 0.034, 0.024, 0.05, 0, 0.056, 0.02);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.043, 0.0045, 6, 28), FPS.util.flat(BLACK));
     ring.position.set(0, sightY, 0.01);
-    group.add(ring);
-    for (const side of [-1, 1]) box(group, BRASS, 0.008, 0.016, 0.02, side * 0.046, sightY, 0.01);
-    box(group, BLACK, 0.02, 0.02, 0.016, 0, sightY - 0.05, 0.01);
-    const glass = FPS.glass.pane(group, 0.085, 0.085, 0, sightY, 0.01, { color: 0xffb52e, style: 'shot', round: true });
+    sight.add(ring);
+    for (const side of [-1, 1]) box(sight, BRASS, 0.008, 0.016, 0.02, side * 0.046, sightY, 0.01);
+    box(sight, BLACK, 0.02, 0.02, 0.016, 0, sightY - 0.05, 0.01);
+    const glass = FPS.glass.pane(sight, 0.085, 0.085, 0, sightY, 0.01, { color: 0xffb52e, style: 'shot', round: true });
 
     arm(group, [0.012, -0.09, 0.13], [0.23, -0.42, 0.4]);
     // Die linke Hand hält den Vorderschaft und kippt mit
