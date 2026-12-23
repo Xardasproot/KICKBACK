@@ -56,7 +56,7 @@ All war modes except Conquest and Breakthrough share their own rules, weapons an
 - **Bullets** fly, slow down, drop and go through wood, plaster, brick and sheet metal. Helmet, plate, belly, arms and legs count separately; wounds bleed.
 - **No crosshair, no hit markers, no ammo counter, no automatic reload.** Magazines are counted one by one.
 - **Modes**: TEAM BATTLE, MAYHEM (every weapon plus a war event every half minute), ARMS RACE (free for all through 13 weapons), ONE LIFE, SABOTAGE, CONVOY; solo only: LAST STAND, NIGHT OF THE DEAD, FIRING RANGE.
-- **Maps** only for these modes: DEAD CITY, BLACK BEACH, WHITEOUT, GREEN HELL, BLACK GOLD (oil rig), LAST STOP (subway), LAST EXPRESS (two moving trains), IRON KEEP (castle), FIRING RANGE. COLD SUMMIT (mountains and a fortress below) also runs Conquest and Breakthrough.
+- **Maps** only for these modes: DEAD CITY, BLACK BEACH, WHITEOUT, GREEN HELL, BLACK GOLD (oil rig), LAST STOP (subway), LAST EXPRESS (two moving trains), IRON KEEP (castle), VIENNA (cathedral towers, boulevards and catacombs), FIRING RANGE. COLD SUMMIT (mountains and a fortress below) also runs Conquest and Breakthrough.
 
 | Key | Action in the simulation |
 |---|---|
@@ -178,7 +178,7 @@ Numbers of all weapons: `SCHOOL_REPORT.md`.
 | `src/mayhem.js` | War events of MAYHEM |
 | `src/laststand.js`, `src/undead.js`, `src/onelife.js`, `src/sabotage.js`, `src/convoy.js`, `src/range.js` | Modes and the firing range |
 | `src/warkit.js`, `src/warmaps.js`, `src/warmap-details.js` | Building kit · DEAD CITY, BLACK BEACH, WHITEOUT · their scenery |
-| `src/jungle.js`, `src/rig.js`, `src/metro.js`, `src/express.js`, `src/castle.js`, `src/summit.js`, `src/summit-plan.js` (tunnels and terrain) | GREEN HELL, BLACK GOLD, LAST STOP, LAST EXPRESS, IRON KEEP, COLD SUMMIT |
+| `src/jungle.js`, `src/rig.js`, `src/metro.js`, `src/express.js`, `src/castle.js`, `src/vienna.js`, `src/summit.js`, `src/summit-plan.js` (tunnels and terrain) | GREEN HELL, BLACK GOLD, LAST STOP, LAST EXPRESS, IRON KEEP, VIENNA, COLD SUMMIT |
 | `src/player.js` | Movement: slide, dash, double jump, slam, climbing, wallrun, collision, knockback |
 | `src/weapons.js` | Magazine, fire rate, reloading, weapon animation |
 | `src/targets.js` | Enemies and target boards |
