@@ -515,7 +515,8 @@
 
   const match = new FPS.Match({ net, player, hud, sound, scene });
   match.onDeath = ({ at, velocity, head }) => {
-    mirror.setGun(mirrorGun = weapons.current ? weapons.current.cfg.id : 'ar15', net.paint);
+    mirror.setGun(weapons.current ? weapons.current.cfg.id : 'ar15', net.paint);
+    mirrorGun = '';
     const doll = ragdolls.spawn(mirror, { at, head, velocity: vec(...velocity), material: match.bodyMaterial(net.peer.id) || undefined });
     medic.fell(net.peer.id, at, doll);
     return doll;
@@ -949,10 +950,10 @@
     net.hat = hat;
     net.color = color;
     mirror.setHat(FPS.HAT_IDS[hat]);
-    mirror.setMain(FPS.util.flat(FPS.PLAYER_COLORS[color]));
+    mirrorGun = '';   // Farbe und Waffe setzt das nächste Bild
   };
-  menu.applyLook();
   let mirrorGun = '';
+  menu.applyLook();
 
   function setPlaying(value) {
     playing = value;
@@ -1307,9 +1308,16 @@
       const wide = FPS.CONFIG.arena.half / 45;
       camera.position.set(Math.cos(t) * 40 * wide, 17 * wide, Math.sin(t) * 40 * wide);
       camera.lookAt(0, 1.5, -3);
-      const gun = weapons.current ? weapons.current.cfg.id : 'shotgun';
-      if (gun !== mirrorGun) mirror.setGun(mirrorGun = gun);
-      mirror.setField(!!FPS.MODES[net.gameMode].real);   // Kriegssimulation: Uniform statt Hut, wie im Match
+      // Kriegssimulation: Uniform, Ausrüstung und Kriegswaffe statt Hut und Spielerfarbe, wie im Match
+      const war = !!FPS.MODES[net.gameMode].real;
+      const own = menu.selected || (weapons.current && weapons.current.cfg.id);
+      const gun = war ? (FPS.milsim.PRIMARIES.includes(own) ? own : 'ar15') : own || 'shotgun';
+      if (gun + war !== mirrorGun) {
+        mirrorGun = gun + war;
+        mirror.setGun(gun, war ? net.paint : null, war);
+        mirror.setMain(FPS.util.flat(war ? 0x5b6048 : FPS.PLAYER_COLORS[net.color]));
+      }
+      mirror.setField(war);
       mirror.root.rotation.y = Math.sin(elapsed * 0.6) * 0.7;
       mirror.animate(dt, { pitch: -0.15 });
       camera.fov = 70;

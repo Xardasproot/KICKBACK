@@ -2,37 +2,45 @@
 // dazu Kuhkanone, Feuerwerkswerfer und Laubbläser (nur MAYHEM). Lauf zeigt nach -Z.
 (() => {
   const { segment, flat } = FPS.util;
-  const { box, tube, anchor, arm } = FPS.viewmodelKit;
-  const { irons, curvedMag } = FPS.milsimKit;
-  const STEEL = 0x3a404b, DARK = 0x262a31, BLACK = 0x17191e, WOOD = 0x7a4528, TAN = 0xa8936a, OLIVE = 0x4c5a35, BRASS = 0xe0b04a;
+  const { box, tube, plate, cone, bore, pin, grip, guard, rail, rings, anchor, arm } = FPS.viewmodelKit;
+  const { irons, mag } = FPS.milsimKit;
+  const STEEL = 0x3c4046, DARK = 0x2a2d31, BLACK = 0x17191e, POLY = 0x202226, WOOD = 0x7a4528, TAN = 0xa8936a, OLIVE = 0x4c5a35, BRASS = 0xe0b04a;
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
   // ---------- Barrett M107 ----------
   FPS.viewmodels.amr = () => {
     const group = new THREE.Group();
-    box(group, TAN, 0.066, 0.1, 0.52, 0, -0.006, -0.08);
-    box(group, DARK, 0.05, 0.016, 0.5, 0, 0.052, -0.1);
-    box(group, TAN, 0.056, 0.05, 0.2, 0, 0.004, -0.42);
-    for (let i = 0; i < 4; i++) box(group, BLACK, 0.07, 0.014, 0.018, 0, 0.012, -0.26 - i * 0.05);
-    tube(group, STEEL, 0.019, 0.52, 0, 0.012, -0.76);
-    for (const z of [-0.6, -0.72, -0.84]) tube(group, DARK, 0.023, 0.03, 0, 0.012, z);
-    box(group, BLACK, 0.1, 0.05, 0.07, 0, 0.012, -1.06);                    // Mündungsbremse
-    box(group, BLACK, 0.076, 0.056, 0.03, 0, 0.012, -1.0);
-    box(group, TAN, 0.046, 0.05, 0.2, 0, 0.0, 0.26);
-    box(group, BLACK, 0.056, 0.15, 0.03, 0, -0.03, 0.37);
-    box(group, BLACK, 0.046, 0.12, 0.056, 0, -0.105, 0.09, 0.3);
-    for (const side of [-1, 1]) box(group, BLACK, 0.012, 0.012, 0.3, side * 0.03, -0.045, -0.44);   // Zweibein angeklappt
-    const magazine = new THREE.Group();
-    box(magazine, STEEL, 0.05, 0.15, 0.13, 0, -0.12, -0.08);
+    plate(group, TAN, 0.058, [[-0.345, 0.038], [-0.345, -0.038], [-0.32, -0.046], [0.13, -0.05], [0.176, -0.034], [0.176, 0.032], [0.16, 0.044], [-0.33, 0.044]], { b: 0.008 });
+    plate(group, DARK, 0.05, [[-0.15, -0.04], [-0.15, -0.074], [-0.012, -0.074], [0.004, -0.062], [0.13, -0.062], [0.16, -0.04]]);
+    plate(group, TAN, 0.05, [[-0.335, 0.034], [-0.335, -0.032], [-0.5, -0.026], [-0.525, -0.014], [-0.525, 0.032]], { b: 0.012 });   // Laufmantel
+    for (let i = 0; i < 5; i++) pin(group, BLACK, 0.0515, 0.006, -0.37 - i * 0.031, 0.0085);
+    box(group, BLACK, 0.0595, 0.004, 0.42, 0, -0.012, -0.08);
+    rail(group, BLACK, 0.042, -0.34, 0.14, 0.03);
+    cone(group, STEEL, 0.0155, 0.021, 0.52, 0, 0.012, -0.76);
+    for (const z of [-0.6, -0.72, -0.84]) tube(group, DARK, 0.0205, 0.024, 0, 0.012, z);
+    // Mündungsbremse in Pfeilform
+    plate(group, BLACK, 0.05, [[-0.985, 0.036], [-0.985, -0.012], [-1.09, -0.016], [-1.1, -0.006], [-1.1, 0.03], [-1.09, 0.04]], { b: 0.008 });
+    for (const side of [-1, 1]) for (const z of [-1.012, -1.056]) box(group, BLACK, 0.034, 0.046, 0.022, side * 0.03, 0.012, z, 0, side * 0.5);
+    bore(group, 0.012, 0.012, -1.1);
+    plate(group, TAN, 0.044, [[0.17, 0.034], [0.17, -0.026], [0.28, -0.034], [0.33, -0.1], [0.355, -0.104], [0.355, 0.034], [0.34, 0.042], [0.19, 0.042]], { b: 0.009 });
+    plate(group, POLY, 0.054, [[0.351, 0.042], [0.376, 0.036], [0.38, -0.096], [0.351, -0.108]], { b: 0.007 });
+    box(group, BLACK, 0.02, 0.05, 0.02, 0, -0.05, 0.25);                // Erdsporn
+    grip(group, POLY, -0.056, 0.09, { h: 0.116 });
+    guard(group, BLACK, -0.06, -0.012, 0.056);
+    box(group, BLACK, 0.05, 0.022, 0.04, 0, -0.046, -0.3);
+    for (const side of [-1, 1]) { tube(group, BLACK, 0.0075, 0.26, side * 0.024, -0.048, -0.44, 8); box(group, POLY, 0.02, 0.02, 0.026, side * 0.024, -0.048, -0.572); }   // Zweibein angeklappt
+    box(group, BLACK, 0.004, 0.032, 0.1, 0.0285, 0.018, -0.06);
+    for (const [y, z] of [[-0.03, -0.27], [-0.03, 0.14], [0.02, 0.15]]) pin(group, 0x6b7078, 0.06, y, z, 0.005);
+    const magazine = mag(STEEL, { w: 0.044, d: 0.112, y: -0.055, z: -0.082, length: 0.136, tilt: 0.03 });
     group.add(magazine);
     const charge = new THREE.Group();
     charge.position.set(0, 0, 0.085);
-    box(charge, STEEL, 0.04, 0.016, 0.02, 0.046, 0.03, -0.16);
+    box(charge, STEEL, 0.036, 0.016, 0.02, 0.042, 0.03, -0.16);
     group.add(charge);
     const scopeY = 0.128;
     const optic = FPS.buildScopeOptic(scopeY);
     group.add(optic.group);
-    for (const z of [-0.15, 0.0]) box(group, STEEL, 0.02, 0.06, 0.03, 0, 0.082, z);
+    rings(group, STEEL, scopeY, 0.053, -0.15, 0);
     arm(group, [0.012, -0.11, 0.09], [0.23, -0.42, 0.38]);
     arm(group, [-0.015, -0.055, -0.34], [-0.27, -0.44, 0.05]);
     return { group, parts: { magazine, charge }, optic, muzzle: anchor(group, 0, 0.012, -1.1), ejectPort: anchor(group, 0.05, 0.03, -0.06), hip: V(0.19, -0.2, -0.56), ads: V(0, -scopeY, -0.24) };
@@ -41,22 +49,28 @@
   // ---------- AS VAL: Schalldämpfer bis zum Handschutz ----------
   FPS.viewmodels.val = () => {
     const group = new THREE.Group();
-    box(group, DARK, 0.05, 0.07, 0.3, 0, 0, -0.02);
-    box(group, STEEL, 0.044, 0.024, 0.28, 0, 0.044, -0.02);
-    tube(group, BLACK, 0.03, 0.44, 0, 0.012, -0.44, 10);
-    for (const z of [-0.26, -0.44, -0.62]) tube(group, DARK, 0.032, 0.014, 0, 0.012, z, 10);
-    box(group, WOOD, 0.056, 0.05, 0.16, 0, -0.024, -0.24);
-    box(group, BLACK, 0.042, 0.11, 0.05, 0, -0.09, 0.09, 0.3);
-    for (const side of [-1, 1]) box(group, STEEL, 0.008, 0.012, 0.22, side * 0.02, 0.012 - side * 0.014, 0.24);   // Klappschaft
-    box(group, STEEL, 0.046, 0.1, 0.014, 0, -0.012, 0.35);
-    const magazine = curvedMag(DARK, 0.036, 0.055, 0.07, -0.09, 3, 0.09);
+    plate(group, DARK, 0.046, [[-0.175, 0.032], [-0.175, -0.03], [-0.16, -0.036], [0.095, -0.038], [0.13, -0.022], [0.13, 0.032]]);
+    plate(group, STEEL, 0.041, [[-0.16, 0.028], [-0.16, 0.046], [-0.145, 0.054], [0.095, 0.057], [0.122, 0.044], [0.13, 0.028]], { b: 0.011 });
+    tube(group, BLACK, 0.028, 0.46, 0, 0.012, -0.43, 18);
+    for (const z of [-0.36, -0.5, -0.65]) tube(group, DARK, 0.0295, 0.012, 0, 0.012, z, 18);
+    bore(group, 0.0095, 0.012, -0.66);
+    plate(group, WOOD, 0.055, [[-0.17, 0.018], [-0.17, -0.038], [-0.2, -0.05], [-0.31, -0.046], [-0.335, -0.028], [-0.335, 0.018]], { b: 0.012 });
+    for (let i = 0; i < 4; i++) box(group, 0x5e3520, 0.0565, 0.026, 0.006, 0, -0.018, -0.22 - i * 0.026);
+    grip(group, POLY, -0.03, 0.088);
+    guard(group, BLACK, -0.036, -0.026, 0.056);
+    // Klappschaft aus Draht
+    plate(group, STEEL, 0.012, [[0.125, 0.024], [0.35, 0.03], [0.358, 0.022], [0.358, -0.07], [0.342, -0.076], [0.125, -0.022]], { b: 0.003, hole: [[0.142, 0.012], [0.342, 0.018], [0.342, -0.058], [0.142, -0.01]] });
+    plate(group, POLY, 0.04, [[0.348, 0.036], [0.364, 0.034], [0.366, -0.078], [0.35, -0.084]], { b: 0.005 });
+    plate(group, BLACK, 0.004, [[-0.06, 0.014], [0.06, 0.004], [0.066, -0.008], [0.05, -0.01], [-0.06, 0.004]], { b: 0.001, x: 0.0245 });
+    for (const [y, z] of [[-0.022, -0.02], [-0.022, 0.07], [0.01, 0.112]]) pin(group, 0x6b7078, 0.048, y, z);
+    const magazine = mag(DARK, { w: 0.03, d: 0.066, y: -0.026, z: -0.092, length: 0.18, tilt: 0.06, bend: 0.24 });
     group.add(magazine);
     const charge = new THREE.Group();
     charge.position.set(0, 0, 0.085);
-    box(charge, STEEL, 0.034, 0.012, 0.016, 0.04, 0.03, -0.12);
+    box(charge, STEEL, 0.032, 0.012, 0.016, 0.034, 0.03, -0.12);
     group.add(charge);
     const sightY = 0.096;
-    irons(group, sightY, 0.0, -0.3, { from: 0.04 });
+    irons(group, sightY, 0.0, -0.3, { from: 0.054, front: 0.038 });
     arm(group, [0.012, -0.1, 0.09], [0.22, -0.4, 0.36]);
     arm(group, [-0.015, -0.06, -0.24], [-0.27, -0.42, 0.08]);
     return { group, parts: { magazine, charge }, muzzle: anchor(group, 0, 0.012, -0.68), ejectPort: anchor(group, 0.04, 0.03, -0.04), hip: V(0.17, -0.165, -0.48), ads: V(0, -sightY, -0.3) };
@@ -65,23 +79,28 @@
   // ---------- AA-12 mit Trommel ----------
   FPS.viewmodels.aa12 = () => {
     const group = new THREE.Group();
-    box(group, BLACK, 0.066, 0.1, 0.56, 0, 0, 0.0);
-    box(group, DARK, 0.07, 0.05, 0.3, 0, -0.02, -0.16);
-    tube(group, STEEL, 0.022, 0.22, 0, 0.012, -0.38, 9);
-    tube(group, BLACK, 0.028, 0.05, 0, 0.012, -0.48, 9);
-    box(group, BLACK, 0.06, 0.13, 0.05, 0, -0.03, 0.3);
-    box(group, BLACK, 0.044, 0.12, 0.052, 0, -0.1, 0.1, 0.28);
-    box(group, BLACK, 0.034, 0.1, 0.04, 0, -0.09, -0.26, -0.1);
-    box(group, BLACK, 0.024, 0.02, 0.3, 0, 0.1, -0.02);                     // Tragegriff
-    for (const z of [-0.15, 0.11]) box(group, BLACK, 0.022, 0.05, 0.022, 0, 0.07, z);
+    plate(group, POLY, 0.06, [[-0.3, 0.04], [-0.3, -0.018], [-0.265, -0.048], [0.06, -0.054], [0.23, -0.05], [0.27, -0.088], [0.322, -0.096], [0.322, 0.036], [0.3, 0.05], [-0.285, 0.05]], { b: 0.01 });
+    for (const y of [0.028, -0.026]) box(group, BLACK, 0.0615, 0.005, 0.42, 0, y, -0.02);
+    plate(group, DARK, 0.0625, [[-0.12, 0.018], [-0.12, -0.016], [0.02, -0.016], [0.03, 0.018]], { b: 0.002 });
+    plate(group, BLACK, 0.056, [[0.318, 0.042], [0.34, 0.036], [0.342, -0.09], [0.318, -0.1]], { b: 0.007 });
+    tube(group, STEEL, 0.019, 0.2, 0, 0.012, -0.39, 16);
+    tube(group, BLACK, 0.0235, 0.05, 0, 0.012, -0.48, 16);
+    bore(group, 0.0135, 0.012, -0.505);
+    grip(group, POLY, -0.046, 0.1);
+    grip(group, POLY, -0.04, -0.258, { rake: 0.06, d: 0.04, h: 0.1 });
+    guard(group, BLACK, -0.05, -0.012, 0.066);
+    plate(group, BLACK, 0.022, [[-0.21, 0.046], [-0.18, 0.104], [-0.17, 0.11], [0.12, 0.11], [0.13, 0.104], [0.16, 0.046]], { b: 0.005, hole: [[-0.185, 0.056], [-0.165, 0.092], [0.114, 0.092], [0.134, 0.056]] });   // Tragegriff
+    for (const [y, z] of [[-0.036, 0.16], [0.01, 0.28], [-0.004, -0.27]]) pin(group, 0x6b7078, 0.062, y, z, 0.005);
     const magazine = new THREE.Group();
-    const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.07, 14).rotateZ(Math.PI / 2), FPS.util.flat(DARK));
-    drum.position.set(0, -0.14, -0.06);
-    magazine.add(drum);
-    for (let i = 0; i < 5; i++) { const a = i * 1.257; box(magazine, 0xa8322a, 0.074, 0.02, 0.02, 0, -0.14 + Math.sin(a) * 0.055, -0.06 + Math.cos(a) * 0.055); }
+    const disc = (color, r, w, y = -0.14) => { const m = pin(magazine, color, w, y, -0.06, r); m.geometry.dispose(); m.geometry = new THREE.CylinderGeometry(r, r, w, 24); return m; };
+    disc(DARK, 0.088, 0.062);
+    disc(BLACK, 0.092, 0.02);
+    disc(STEEL, 0.026, 0.07);
+    box(magazine, DARK, 0.036, 0.05, 0.08, 0, -0.056, -0.06);
+    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; pin(magazine, 0xa8322a, 0.066, -0.14 + Math.sin(a) * 0.056, -0.06 + Math.cos(a) * 0.056, 0.0105); }
     group.add(magazine);
     const sightY = 0.136;
-    irons(group, sightY, 0.08, -0.3, { from: 0.05, gap: 0.014, post: 0.007 });
+    irons(group, sightY, 0.08, -0.29, { from: 0.108, front: 0.048, gap: 0.014, post: 0.007 });
     arm(group, [0.012, -0.105, 0.1], [0.23, -0.42, 0.38]);
     arm(group, [-0.012, -0.1, -0.26], [-0.27, -0.42, 0.08]);
     return { group, parts: { magazine }, muzzle: anchor(group, 0, 0.012, -0.51), ejectPort: anchor(group, 0.045, 0.02, -0.02), hip: V(0.18, -0.19, -0.46), ads: V(0, -sightY, -0.28) };
@@ -90,24 +109,33 @@
   // ---------- MG 42 ----------
   FPS.viewmodels.mg42 = () => {
     const group = new THREE.Group();
-    box(group, STEEL, 0.066, 0.085, 0.34, 0, 0, 0.0);
-    box(group, DARK, 0.07, 0.03, 0.26, 0, 0.05, 0.0);
-    box(group, STEEL, 0.056, 0.06, 0.52, 0, 0.012, -0.42);                  // Laufmantel mit Löchern
-    for (let i = 0; i < 7; i++) box(group, BLACK, 0.06, 0.026, 0.034, 0, 0.014, -0.22 - i * 0.066);
-    tube(group, BLACK, 0.014, 0.12, 0, 0.012, -0.72);
-    tube(group, DARK, 0.026, 0.05, 0, 0.012, -0.78, 8);
-    box(group, WOOD, 0.046, 0.05, 0.12, 0, -0.012, 0.22, 0.12);
-    box(group, WOOD, 0.05, 0.11, 0.12, 0, -0.036, 0.32, 0.1);
-    box(group, WOOD, 0.04, 0.11, 0.046, 0, -0.095, 0.09, 0.35);
-    for (const side of [-1, 1]) box(group, DARK, 0.012, 0.012, 0.32, side * 0.026, -0.032, -0.46);
+    plate(group, STEEL, 0.056, [[-0.175, 0.038], [-0.175, -0.032], [-0.16, -0.038], [0.1, -0.042], [0.15, -0.032], [0.172, -0.012], [0.172, 0.038]], { b: 0.007 });
+    plate(group, DARK, 0.052, [[-0.17, 0.034], [-0.165, 0.054], [-0.15, 0.062], [0.095, 0.066], [0.13, 0.052], [0.14, 0.034]], { b: 0.01 });   // Deckel
+    plate(group, STEEL, 0.046, [[-0.17, 0.034], [-0.17, -0.014], [-0.18, -0.02], [-0.67, -0.014], [-0.682, -0.004], [-0.682, 0.032], [-0.67, 0.042], [-0.18, 0.042]], { b: 0.012 });   // Laufmantel
+    for (let i = 0; i < 8; i++) {   // Löcher im Mantel
+      box(group, 0x0b0c0e, 0.0475, 0.017, 0.036, 0, 0.013, -0.215 - i * 0.057);
+      box(group, 0x0b0c0e, 0.012, 0.004, 0.036, 0, 0.0415, -0.215 - i * 0.057);
+    }
+    tube(group, BLACK, 0.0135, 0.09, 0, 0.012, -0.71);
+    cone(group, DARK, 0.027, 0.0165, 0.07, 0, 0.012, -0.77);
+    bore(group, 0.02, 0.012, -0.805);
+    plate(group, WOOD, 0.044, [[0.165, 0.028], [0.165, -0.028], [0.22, -0.032], [0.275, -0.076], [0.365, -0.1], [0.378, -0.094], [0.384, 0.012], [0.372, 0.018], [0.28, 0.008], [0.22, 0.02]], { b: 0.011 });
+    plate(group, DARK, 0.048, [[0.162, 0.032], [0.162, -0.032], [0.18, -0.032], [0.18, 0.032]], { b: 0.004 });
+    grip(group, WOOD, -0.036, 0.09, { w: 0.036 });
+    guard(group, DARK, -0.04, -0.018, 0.058);
+    box(group, DARK, 0.046, 0.02, 0.03, 0, -0.026, -0.62);
+    for (const side of [-1, 1]) { tube(group, DARK, 0.0065, 0.32, side * 0.02, -0.03, -0.46, 8); box(group, DARK, 0.016, 0.016, 0.02, side * 0.02, -0.03, -0.3); }
+    box(group, STEEL, 0.03, 0.014, 0.022, 0.036, 0.004, -0.02);         // Spannschieber
     const magazine = new THREE.Group();
-    const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.09, 12).rotateZ(Math.PI / 2), FPS.util.flat(OLIVE));
-    drum.position.set(-0.09, -0.05, -0.02);
-    magazine.add(drum);
+    const disc = (color, r, w) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 22).rotateZ(Math.PI / 2), flat(color)); m.position.set(-0.075, -0.05, -0.02); magazine.add(m); };
+    disc(OLIVE, 0.066, 0.09);
+    disc(0x3a4529, 0.069, 0.016);
+    disc(BLACK, 0.018, 0.096);
+    box(magazine, DARK, 0.03, 0.03, 0.07, -0.036, 0.008, -0.03);
     for (let i = 0; i < 6; i++) box(magazine, BRASS, 0.05, 0.012, 0.012, -0.052 + i * 0.012, 0.02 + i * 0.005, -0.03);
     group.add(magazine);
     const sightY = 0.112;
-    irons(group, sightY, -0.1, -0.66, { from: 0.05 });
+    irons(group, sightY, -0.1, -0.655, { from: 0.063, front: 0.04 });
     arm(group, [0.012, -0.1, 0.09], [0.23, -0.42, 0.38]);
     arm(group, [-0.02, -0.05, -0.2], [-0.28, -0.44, 0.1]);
     return { group, parts: { magazine }, muzzle: anchor(group, 0, 0.012, -0.82), ejectPort: anchor(group, 0.02, -0.06, 0.0), hip: V(0.18, -0.19, -0.5), ads: V(0, -sightY, -0.32) };

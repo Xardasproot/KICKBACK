@@ -522,6 +522,7 @@ h1 span { color: #ff7a3d; }
 #menu .feature em { margin-top: 10px; font-style: normal; font-weight: 700; letter-spacing: 2px; color: #ffd32a; }
 #menu.war #lobby-maps [data-map="frontline"] { flex: 1 0 100%; border-color: #ffd32a; }
 #menu.war { background: linear-gradient(rgba(18, 22, 12, .5), rgba(18, 22, 12, .8)); }
+@media (min-width: 900px) { #menu.war:has(#home:not(.hidden)) { background: linear-gradient(90deg, rgba(18, 22, 12, .72) 58%, rgba(18, 22, 12, .12) 74%); } }   /* rechts steht die eigene Figur: kein Schleier davor */
 #menu.war :is(#home, #lobby, #loadout) h1 span { color: #a9b67a; }
 #menu.war .move-only, #menu:not(.war) .war-only, #menu .off { display: none; }
 #menu:not(.war) .gear-tabs button[aria-checked="true"] { color: #101722; background: #ffd32a; border-color: #ffd32a; }
@@ -606,11 +607,11 @@ h1 span { color: #ff7a3d; }
 .cards.war.hidden { display: none; }
 .cards.war .card { display: flex; flex-direction: column; align-items: center; padding: 10px; }
 .cards.war .card.hidden, #menu .cards.war .card.off { display: none; }
-.gun-picture { display: block; width: 100%; height: 76px; object-fit: contain; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .55)); }
-.card.sim .gun-picture { background: radial-gradient(closest-side, rgba(220, 226, 200, .3), transparent); transition: transform .15s; }
+.gun-picture { display: block; width: 100%; height: 92px; object-fit: contain; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, .55)); }
+.card.sim .gun-picture { background: radial-gradient(closest-side, rgba(214, 222, 205, .62), rgba(214, 222, 205, .22) 70%, transparent); transition: transform .15s; }
 .card.sim:hover .gun-picture, .card.sim.selected .gun-picture { transform: scale(1.06); }
 .card.sim.crazy .gun-picture { background: radial-gradient(closest-side, rgba(255, 181, 46, .3), transparent); }
-#parts > .gun-picture { height: 130px; margin-bottom: 8px; background: radial-gradient(closest-side, rgba(220, 226, 200, .22), transparent); }
+#parts > .gun-picture { height: 170px; margin-bottom: 8px; background: radial-gradient(closest-side, rgba(214, 222, 205, .55), rgba(214, 222, 205, .18) 70%, transparent); }
 #parts > .gun-picture[hidden] { display: none; }
 .cards.war .card h2 { font-size: 19px; letter-spacing: 1px; }
 .cards.war .card p { min-height: 0; margin-top: 4px; font-size: 13px; }

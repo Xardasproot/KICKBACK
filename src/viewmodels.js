@@ -8,6 +8,7 @@
   const SLEEVE = 0x4b7a55;
   const CUFF = 0x3b6245;
   const KNUCKLE = 0x15181f;
+  const ACCENT = 0xff7a3d;   // Knallorange des Movement-Shooters, in der Kriegssimulation Stahl
 
   /** Quader mit abgeschrägten Kanten: sie fangen das Licht, ohne wirken Waffen wie Bauklötze. */
   function bevelBox(w, h, d) {
@@ -61,6 +62,104 @@
     return mesh;
   };
 
+  /**
+   * Seitenprofil [[z, y], …] auf Breite w gezogen, Kanten um b gebrochen: Schäfte, Gehäuse und Griffe bekommen so ihre echte Form.
+   * hole / holes: Aussparungen im Profil (Abzugsbügel, Skelettschaft).
+   */
+  function plate(parent, color, w, points, { b = 0.005, x = 0, hole, holes = hole ? [hole] : [] } = {}) {
+    const trace = (Path, list) => new Path(list.map(([z, y]) => new THREE.Vector2(-z, y)));
+    const shape = trace(THREE.Shape, points);
+    for (const list of holes) shape.holes.push(trace(THREE.Path, list));
+    const bevel = Math.min(b, w * 0.4), depth = w - bevel * 2;
+    const geometry = new THREE.ExtrudeGeometry(shape, { depth, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 1, steps: 1 });
+    const mesh = new THREE.Mesh(geometry.translate(0, 0, -depth / 2).rotateY(Math.PI / 2), flat(color));
+    mesh.position.x = x;
+    parent.add(mesh);
+    return mesh;
+  }
+
+  /** Kegelstumpf entlang der Z-Achse, vorn Radius front, hinten back. */
+  const cone = (parent, color, front, back, length, x, y, z, segments = 14) => {
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(back, front, length, segments), flat(color));
+    mesh.rotation.x = Math.PI / 2;
+    mesh.position.set(x, y, z);
+    parent.add(mesh);
+    return mesh;
+  };
+
+  /** Dunkle Mündungsöffnung, z = Vorderkante des Laufs. */
+  const bore = (parent, radius, y, z, x = 0) => tube(parent, 0x050607, radius, 0.004, x, y, z - 0.0005, 12);
+
+  /** Stift oder Schraube quer durch die Waffe. */
+  const pin = (parent, color, w, y, z, radius = 0.004) => {
+    const mesh = tube(parent, color, radius, w, 0, y, z, 8);
+    mesh.rotation.set(0, 0, Math.PI / 2);
+    return mesh;
+  };
+
+  /** Mündungsfeuerdämpfer mit Schlitzen, z = Mitte. */
+  function hider(parent, color, y, z, { r = 0.017, length = 0.065 } = {}) {
+    cone(parent, color, r, r * 0.86, length, 0, y, z);
+    tube(parent, color, r * 1.06, 0.008, 0, y, z + length / 2 - 0.004);
+    for (const side of [-1, 1]) box(parent, 0x0b0c0e, 0.003, r * 0.5, length * 0.55, side * r * 0.95, y, z - length * 0.08);
+    box(parent, 0x0b0c0e, r * 0.5, 0.003, length * 0.55, 0, y + r * 0.95, z - length * 0.08);
+    bore(parent, r * 0.55, y, z - length / 2);
+  }
+
+  /** Pistolengriff: y = Oberkante (steckt im Gehäuse), z = Mitte auf halber Höhe, unten nach hinten geneigt. */
+  function grip(parent, color, y, z, { w = 0.038, d = 0.046, h = 0.115, rake = 0.3 } = {}) {
+    const lean = Math.tan(rake) * h, top = z - lean / 2;
+    const at = (k, e) => [top + lean * k + e, y - h * k];
+    return plate(parent, color, w, [
+      at(0, -d / 2), at(0.24, -d / 2 + 0.004), at(0.4, -d / 2 - 0.002), at(0.56, -d / 2 + 0.003), at(0.72, -d / 2 - 0.002), at(0.96, -d / 2), at(1, -d / 2 + 0.005),
+      at(1, d / 2), at(0.94, d / 2 + 0.005), at(0.55, d / 2 + 0.001), at(0.25, d / 2 - 0.004), at(0.1, d / 2 + 0.002), at(0, d / 2 + 0.012)
+    ], { b: 0.008 });
+  }
+
+  /** Abzugsbügel samt Abzug unter der Kante y, von z0 (vorn) bis z1 (hinten). */
+  function guard(parent, color, y, z0, z1, h = 0.036) {
+    const t = 0.005, m = z0 + (z1 - z0) * 0.62;
+    plate(parent, color, 0.013, [[z0, y + 0.006], [z0 + 0.003, y - h * 0.75], [z0 + 0.012, y - h], [z1 - 0.008, y - h], [z1, y - h * 0.8], [z1, y + 0.006]],
+      { b: 0.0015, hole: [[z0 + t, y], [z0 + t + 0.003, y - h * 0.68], [z0 + 0.015, y - h + t], [z1 - 0.01, y - h + t], [z1 - t, y - h * 0.72], [z1 - t, y]] });
+    plate(parent, 0x5a6068, 0.007, [[m - 0.004, y + 0.004], [m - 0.005, y - 0.01], [m - 0.012, y - 0.024], [m - 0.007, y - 0.026], [m + 0.002, y - 0.012], [m + 0.006, y + 0.004]], { b: 0.001 });
+  }
+
+  /** Magazin entlang eines Bogens: tilt = Neigung oben (+ nach vorn), bend = zusätzliche Krümmung bis unten. Mit Sicke und Boden. */
+  function sweep(parent, color, { w, d, y, z, length, tilt = 0, bend = 0, n = bend ? 6 : 1, foot = color }) {
+    const rows = [];
+    for (let i = 0, cz = z, cy = y; i <= n; i++) {
+      const a = tilt + bend * i / n;
+      rows.push([cz, cy, a]);
+      cz -= Math.sin(a) * length / n;
+      cy -= Math.cos(a) * length / n;
+    }
+    const side = (from, to, first = 0, last = rows.length) => {
+      const edge = (e) => rows.slice(first, last).map(([cz, cy, a]) => [cz - Math.cos(a) * e, cy + Math.sin(a) * e]);
+      return [...edge(from), ...edge(to).reverse()];
+    };
+    plate(parent, color, w, side(d / 2, -d / 2), { b: 0.004 });
+    plate(parent, color, w + 0.004, side(d * 0.3, d * 0.12), { b: 0.0015 });
+    plate(parent, color, w + 0.004, side(-d * 0.12, -d * 0.3), { b: 0.0015 });
+    const [cz, cy, a] = rows[n];
+    box(parent, foot, w + 0.006, 0.012, d + 0.007, 0, cy, cz, a);
+  }
+
+  /** Montageschiene mit Zähnen, y = Unterkante, 11 mm hoch. */
+  function rail(parent, color, y, z0, z1, w = 0.026) {
+    const n = Math.max(1, Math.round((z1 - z0) / 0.026)), step = (z1 - z0) / n;
+    const points = [[z0, y], [z1, y]];
+    for (let i = n; i > 0; i--) { const z = z0 + i * step; points.push([z, y + 0.011], [z - step * 0.55, y + 0.011], [z - step * 0.55, y + 0.006], [z - step, y + 0.006]); }
+    return plate(parent, color, w, points, { b: 0.0015 });
+  }
+
+  /** Ringmontage: hält das Zielfernrohr (Achse axisY) auf der Schiene (Oberkante y). */
+  function rings(parent, color, axisY, y, ...at) {
+    for (const z of at) {
+      plate(parent, color, 0.024, [[z - 0.014, y - 0.002], [z - 0.01, axisY - 0.02], [z + 0.01, axisY - 0.02], [z + 0.014, y - 0.002]], { b: 0.003 });
+      tube(parent, color, 0.0315, 0.018, 0, axisY, z, 20);
+    }
+  }
+
   const anchor = (parent, x, y, z) => {
     const object = new THREE.Object3D();
     object.position.set(x, y, z);
@@ -68,10 +167,13 @@
     return object;
   };
 
+  const POLYMER = new Set([0x202226, 0x2c221d]);   // matte Kunststoffe, sonst sähen sie wie Metall aus
+
   /** Metall glänzt, Kunststoff und Holz schimmern nur. Tauscht das Material einer Farbe aus flat(), Stoff und Leuchtendes bleiben. */
   function polish(mesh) {
     const { material } = mesh;
     if (!material.isMeshStandardMaterial || material !== flat(material.color.getHex())) return;
+    if (POLYMER.has(material.color.getHex())) { mesh.material = flat(material.color.getHex(), { metalness: 0.04, roughness: 0.66 }); return; }
     const { h, s, l } = material.color.getHSL({});
     const brass = s > 0.6 && h > 0.09 && h < 0.14 && l > 0.4;
     mesh.material = flat(material.color.getHex(), brass || s < 0.17 ? { metalness: 0.62, roughness: 0.36 } : { metalness: 0.05, roughness: 0.55 });
@@ -79,10 +181,10 @@
 
   /** Tarnmuster aus kleinen Kästchen; es klebt am Teil, weil es aus dessen eigenen Koordinaten entsteht. */
   const camos = new Map();
-  function camo(colors, { metalness, roughness }) {
-    const key = [...colors, metalness].join();
+  function camo(colors, { metalness, roughness, side = THREE.FrontSide }) {
+    const key = [...colors, metalness, side].join();
     if (camos.has(key)) return camos.get(key);
-    const material = new THREE.MeshStandardMaterial({ flatShading: true, metalness: metalness * 0.4, roughness: Math.max(roughness, 0.6) });
+    const material = new THREE.MeshStandardMaterial({ side, flatShading: true, metalness: metalness * 0.4, roughness: Math.max(roughness, 0.6) });
     material.onBeforeCompile = (shader) => {
       colors.forEach((c, i) => { shader.uniforms[`uCamo${i}`] = { value: new THREE.Color(c) }; });
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCamo;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCamo = position;');
@@ -112,18 +214,19 @@
   }
 
   /** Glanz auf alle Teile, dazu gedeckte Farben im Modus REALISTIC und weiße Ärmel auf Schneemaps (snow). Tauscht das Material pro Teil, denn flat() teilt es im ganzen Spiel. */
-  function tone(group, snow = false) {
+  function tone(group, snow = false, sim = FPS.sim) {
     group.traverse((o) => {
       if (!o.isMesh) return;
       if (o.userData.vivid) { o.material = o.userData.vivid; delete o.userData.vivid; }
       polish(o);
-      if (!FPS.sim || !o.material.isMeshStandardMaterial || o.material.transparent || o.material.emissive.getHex()) return;
+      if (!sim || !o.material.isMeshStandardMaterial || o.material.transparent || o.material.emissive.getHex()) return;
       if (group.userData.paint && painted(o)) { o.userData.vivid = o.material; o.material = camo(group.userData.paint, o.material); return; }
       if (snow && o.userData.sleeve) { o.userData.vivid = o.material; o.material = camo([0xd3dade, 0x8f9a96, 0x6d7770], o.material); return; }
-      const { h, s, l } = o.material.color.getHSL({});
-      if (s < 0.3) return;
-      const { roughness, metalness } = o.userData.vivid = o.material;
-      o.material = flat(new THREE.Color().setHSL(h, s * 0.5, l * 0.75).getHex(), { roughness, metalness });
+      if (o.material.color.getHex() === ACCENT) { o.userData.vivid = o.material; o.material = flat(0x565b61, { metalness: 0.62, roughness: 0.36 }); return; }
+      const { h, s, l } = o.material.color.getHSL({}, THREE.SRGBColorSpace);   // im linearen Raum würden Holz und Oliv rosa
+      if (s < 0.2) return;
+      const { roughness, metalness, side } = o.userData.vivid = o.material;
+      o.material = flat(new THREE.Color().setHSL(h, s * 0.64, l * 0.82, THREE.SRGBColorSpace).getHex(), { roughness, metalness, side });   // ohne side wären offene Rohre von innen durchsichtig
     });
   }
 
@@ -175,37 +278,41 @@
 
   function buildAR15() {
     const group = new THREE.Group();
-    const tan = 0xc9a26b;
+    const tan = 0xc9a26b, POLY = 0x202226;
 
-    box(group, METAL, 0.07, 0.085, 0.3, 0, 0, -0.06);                 // Gehäuse
-    box(group, BLACK, 0.05, 0.02, 0.3, 0, 0.052, -0.06);              // Schiene
-    box(group, tan, 0.078, 0.078, 0.27, 0, 0.002, -0.345);            // Handschutz
-    for (let i = 0; i < 4; i++) box(group, BLACK, 0.082, 0.018, 0.028, 0, 0.004, -0.25 - i * 0.063);
-    box(group, BLACK, 0.035, 0.014, 0.26, 0, 0.05, -0.35);
-    tube(group, METAL, 0.015, 0.2, 0, 0.008, -0.575);                  // Lauf
-    tube(group, BLACK, 0.024, 0.075, 0, 0.008, -0.705, 6);             // Mündungsfeuerdämpfer
-    box(group, BLACK, 0.014, 0.06, 0.02, 0, 0.062, -0.47);            // Korn
-    box(group, BLACK, 0.05, 0.022, 0.05, 0, 0.038, -0.47);
-    tube(group, BLACK, 0.025, 0.14, 0, -0.005, 0.16);                  // Pufferrohr
-    box(group, tan, 0.058, 0.11, 0.14, 0, -0.026, 0.24);               // Schulterstütze
-    box(group, BLACK, 0.064, 0.13, 0.025, 0, -0.03, 0.32);
-    box(group, BLACK, 0.048, 0.13, 0.06, 0, -0.09, 0.045, 0.38);       // Pistolengriff
-    box(group, BLACK, 0.012, 0.012, 0.09, 0, -0.062, -0.02);           // Abzugbügel
-
-    for (let i = 0; i < 7; i++) box(group, METAL, 0.052, 0.006, 0.012, 0, 0.064, -0.19 + i * 0.038);    // Kerben der Schiene
-    box(group, BLACK, 0.004, 0.034, 0.085, 0.036, 0.012, -0.05);       // Auswurffenster
-    box(group, METAL, 0.012, 0.018, 0.026, 0.038, 0.022, 0.02);        // Schließhilfe
-    for (const [y, z] of [[-0.026, 0.06], [-0.03, -0.17]]) tube(group, 0x8a919c, 0.006, 0.074, 0, y, z).rotation.set(0, 0, Math.PI / 2);   // Stifte
-    box(group, 0xff7a3d, 0.004, 0.007, 0.022, -0.037, -0.018, 0.045, 0.5);   // Feuerwahlhebel
-    for (const side of [-1, 1]) for (let i = 0; i < 3; i++) box(group, BLACK, 0.004, 0.02, 0.034, side * 0.04, -0.022, -0.26 - i * 0.063);
-    box(group, METAL, 0.05, 0.04, 0.05, 0, -0.05, -0.115);             // Magazinschacht
+    plate(group, METAL, 0.05, [[-0.205, 0.04], [-0.205, -0.012], [0.085, -0.012], [0.095, 0], [0.095, 0.036], [0.08, 0.042]], { b: 0.007 });   // Gehäuseoberteil
+    plate(group, METAL, 0.043, [[-0.158, -0.006], [-0.158, -0.078], [-0.078, -0.072], [-0.072, -0.046], [0.062, -0.046], [0.086, -0.03], [0.1, -0.006]]);   // Unterteil mit Magazinschacht
+    rail(group, BLACK, 0.04, -0.2, 0.082);
+    rail(group, BLACK, 0.035, -0.47, -0.21, 0.024);
+    plate(group, tan, 0.056, [[-0.2, 0.037], [-0.2, -0.026], [-0.22, -0.034], [-0.45, -0.032], [-0.476, -0.018], [-0.476, 0.034]], { b: 0.011 });   // Handschutz
+    for (let i = 0; i < 4; i++) {
+      box(group, BLACK, 0.0575, 0.012, 0.036, 0, 0.004, -0.25 - i * 0.056);
+      box(group, BLACK, 0.026, 0.004, 0.036, 0, -0.0325, -0.25 - i * 0.056);
+    }
+    tube(group, METAL, 0.0115, 0.22, 0, 0.008, -0.57);                 // Lauf
+    tube(group, BLACK, 0.017, 0.03, 0, 0.008, -0.5);
+    hider(group, BLACK, 0.008, -0.708, { r: 0.0175, length: 0.074 });
+    plate(group, BLACK, 0.014, [[-0.425, 0.045], [-0.432, 0.066], [-0.452, 0.066], [-0.462, 0.045]], { b: 0.002 });   // Korn, umgeklappt
+    tube(group, BLACK, 0.0165, 0.18, 0, 0.006, 0.17);                  // Pufferrohr
+    tube(group, METAL, 0.0205, 0.014, 0, 0.006, 0.105);
+    plate(group, tan, 0.044, [[0.15, 0.028], [0.15, -0.012], [0.188, -0.028], [0.235, -0.088], [0.306, -0.1], [0.318, -0.095], [0.318, 0.028], [0.3, 0.035], [0.17, 0.035]], { b: 0.01 });   // Schulterstütze
+    plate(group, BLACK, 0.046, [[0.2, -0.014], [0.24, -0.066], [0.285, -0.074], [0.285, -0.014]], { b: 0.002 });
+    plate(group, POLY, 0.048, [[0.314, 0.03], [0.332, 0.026], [0.334, -0.092], [0.314, -0.1]], { b: 0.006 });
+    grip(group, POLY, -0.036, 0.047);
+    guard(group, METAL, -0.044, -0.066, 0.014);
+    box(group, BLACK, 0.004, 0.026, 0.075, 0.0245, 0.016, -0.05);      // Auswurffenster
+    box(group, METAL, 0.012, 0.016, 0.026, 0.027, 0.02, 0.02);         // Schließhilfe
+    for (const [y, z] of [[-0.02, 0.066], [-0.022, -0.13], [-0.034, 0.0]]) pin(group, 0x8a919c, 0.046, y, z);
+    plate(group, 0xff7a3d, 0.004, [[0.028, -0.022], [0.03, -0.03], [0.056, -0.022], [0.054, -0.014]], { b: 0.001, x: -0.0235 });   // Feuerwahlhebel
 
     const magazine = new THREE.Group();
-    box(magazine, METAL, 0.044, 0.1, 0.075, 0, -0.085, -0.115, 0.12);
-    box(magazine, BLACK, 0.046, 0.085, 0.075, 0, -0.165, -0.135, 0.34);
+    sweep(magazine, POLY, { w: 0.032, d: 0.066, y: -0.055, z: -0.116, length: 0.152, tilt: 0.1, bend: 0.3, foot: BLACK });
     group.add(magazine);
 
-    const charge = box(group, 0xff7a3d, 0.09, 0.016, 0.028, 0, 0.038, 0.085);
+    const charge = new THREE.Group();
+    plate(charge, 0xff7a3d, 0.022, [[0.06, 0.032], [0.06, 0.044], [0.1, 0.044], [0.1, 0.032]], { b: 0.002 });
+    box(charge, 0xff7a3d, 0.066, 0.011, 0.016, 0, 0.038, 0.102);
+    group.add(charge);
 
     // Rotpunktvisier: offener Rahmen mit leuchtendem Punkt.
     const sightY = 0.122;
@@ -234,38 +341,40 @@
 
   function buildSniper() {
     const group = new THREE.Group();
-    const green = 0x56683f;
+    const green = 0x56683f, POLY = 0x202226;
 
-    box(group, green, 0.078, 0.082, 0.44, 0, -0.03, -0.14);            // Schaft
-    box(group, green, 0.064, 0.13, 0.22, 0, -0.06, 0.2, 0.12);         // Kolben
-    box(group, BLACK, 0.07, 0.145, 0.03, 0, -0.074, 0.32, 0.12);
-    box(group, BLACK, 0.05, 0.035, 0.14, 0, 0.02, 0.2);                // Wangenauflage
-    box(group, green, 0.052, 0.12, 0.06, 0, -0.11, 0.06, 0.42);        // Griff
-    box(group, METAL, 0.052, 0.045, 0.3, 0, 0.026, -0.08);             // System
-    tube(group, METAL, 0.019, 0.55, 0, 0.022, -0.62);                  // Lauf
-    box(group, BLACK, 0.062, 0.042, 0.11, 0, 0.022, -0.93);            // Mündungsbremse
-    for (let i = 0; i < 2; i++) box(group, METAL, 0.066, 0.014, 0.02, 0, 0.022, -0.905 - i * 0.045);
-    box(group, BLACK, 0.016, 0.018, 0.24, -0.025, -0.075, -0.42);      // angeklapptes Zweibein
-    box(group, BLACK, 0.016, 0.018, 0.24, 0.025, -0.075, -0.42);
+    // Schaft aus einem Stück, mit Daumenloch
+    plate(group, green, 0.056, [
+      [-0.36, 0.008], [-0.366, -0.03], [-0.34, -0.05], [-0.13, -0.064], [0.02, -0.064], [0.036, -0.1], [0.042, -0.155], [0.056, -0.166], [0.1, -0.158], [0.108, -0.125],
+      [0.15, -0.112], [0.24, -0.136], [0.314, -0.146], [0.314, 0.004], [0.2, 0.014], [0.12, 0.012], [0.07, 0.004]
+    ], { b: 0.01, hole: [[0.094, -0.05], [0.1, -0.088], [0.152, -0.086], [0.164, -0.05], [0.14, -0.03], [0.11, -0.03]] });
+    plate(group, POLY, 0.06, [[0.31, 0.006], [0.328, 0.002], [0.33, -0.14], [0.31, -0.148]], { b: 0.006 });
+    plate(group, BLACK, 0.042, [[0.13, 0.008], [0.14, 0.034], [0.26, 0.036], [0.272, 0.008]], { b: 0.008 });   // Wangenauflage
+    plate(group, METAL, 0.044, [[-0.25, 0], [-0.25, 0.04], [-0.235, 0.046], [0.05, 0.046], [0.085, 0.036], [0.09, 0]], { b: 0.009 });   // System
+    cone(group, METAL, 0.0135, 0.0185, 0.64, 0, 0.022, -0.565);        // Lauf
+    for (const z of [-0.42, -0.52, -0.62, -0.72]) tube(group, BLACK, 0.0178, 0.012, 0, 0.022, z);
+    plate(group, BLACK, 0.046, [[-0.865, 0.04], [-0.865, 0.004], [-0.885, -0.002], [-0.98, -0.002], [-0.99, 0.006], [-0.99, 0.038], [-0.98, 0.046], [-0.885, 0.046]], { b: 0.007 });   // Mündungsbremse
+    for (let i = 0; i < 3; i++) box(group, METAL, 0.0475, 0.026, 0.012, 0, 0.022, -0.9 - i * 0.03);
+    bore(group, 0.009, 0.022, -0.99);
+    box(group, BLACK, 0.046, 0.02, 0.04, 0, -0.054, -0.3);             // Zweibein, angeklappt
+    for (const side of [-1, 1]) { tube(group, BLACK, 0.007, 0.25, side * 0.019, -0.058, -0.43, 8); box(group, POLY, 0.018, 0.018, 0.024, side * 0.019, -0.058, -0.556); }
 
-    box(group, BLACK, 0.03, 0.012, 0.3, 0, 0.052, -0.08);              // Montageschiene
-    for (let i = 0; i < 6; i++) box(group, METAL, 0.032, 0.005, 0.014, 0, 0.06, -0.2 + i * 0.048);
-    for (const z of [-0.42, -0.52, -0.62, -0.72]) tube(group, BLACK, 0.0205, 0.012, 0, 0.022, z);     // Laufringe
+    rail(group, BLACK, 0.044, -0.245, 0.06);
     for (const side of [-1, 1]) {
-      for (let i = 0; i < 3; i++) box(group, BLACK, 0.004, 0.018, 0.04, side * 0.039, -0.022, -0.2 - i * 0.058);   // Lüftung im Schaft
-      box(group, METAL, 0.004, 0.014, 0.014, side * 0.034, -0.05, 0.16);
+      for (let i = 0; i < 3; i++) box(group, BLACK, 0.004, 0.014, 0.04, side * 0.0275, -0.02, -0.2 - i * 0.055);   // Lüftung im Schaft
+      box(group, METAL, 0.004, 0.012, 0.012, side * 0.0275, -0.02, 0.2);
     }
+    guard(group, BLACK, -0.062, -0.038, 0.04);
 
     const magazine = new THREE.Group();
-    box(magazine, BLACK, 0.048, 0.085, 0.085, 0, -0.105, -0.1);
+    sweep(magazine, BLACK, { w: 0.042, d: 0.08, y: -0.05, z: -0.1, length: 0.092 });
     group.add(magazine);
 
     // Zielfernrohr
     const scopeY = 0.115;
     const optic = FPS.buildScopeOptic(scopeY);
     group.add(optic.group);
-    box(group, METAL, 0.02, 0.05, 0.03, 0, 0.07, -0.15);
-    box(group, METAL, 0.02, 0.05, 0.03, 0, 0.07, 0.0);
+    rings(group, METAL, scopeY, 0.055, -0.15, 0);
 
     // Verschluss: dreht sich um die Laufachse und gleitet zurück.
     const bolt = new THREE.Group();
@@ -292,5 +401,5 @@
   }
 
   FPS.viewmodels = { ar15: buildAR15, sniper: buildSniper };
-  FPS.viewmodelKit = { box, tube, anchor, arm, tone, studio, camo, painted };
+  FPS.viewmodelKit = { box, tube, plate, cone, bore, pin, hider, grip, guard, sweep, rail, rings, anchor, arm, tone, studio, camo, painted };
 })();

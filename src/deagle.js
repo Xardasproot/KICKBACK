@@ -1,7 +1,7 @@
 // Zweitwaffe DEAGLE: schwere Pistole mit zurücklaufendem Schlitten und kleinem Leuchtvisier.
 (() => {
   const { segment } = FPS.util;
-  const { box, tube, anchor, arm } = FPS.viewmodelKit;
+  const { box, tube, plate, bore, guard, sweep, anchor, arm } = FPS.viewmodelKit;
 
   const STEEL = 0xc3cad4;
   const DARK = 0x3a404b;
@@ -12,28 +12,29 @@
     const group = new THREE.Group();
 
     // Rahmen, Abzug und Griff
-    box(group, DARK, 0.044, 0.032, 0.25, 0, -0.004, -0.085);
-    box(group, BLACK, 0.012, 0.01, 0.075, 0, -0.056, -0.05);
-    box(group, BLACK, 0.012, 0.045, 0.01, 0, -0.037, -0.086);
-    box(group, ACCENT, 0.01, 0.028, 0.01, 0, -0.032, -0.045, 0.3);
-    box(group, BLACK, 0.046, 0.13, 0.068, 0, -0.075, 0.03, 0.22);
+    plate(group, DARK, 0.042, [
+      [-0.215, 0.012], [-0.215, -0.014], [-0.205, -0.022], [-0.04, -0.024], [0.0, -0.026], [0.004, -0.05], [0.012, -0.072], [0.014, -0.096], [0.026, -0.138],
+      [0.088, -0.138], [0.088, -0.118], [0.074, -0.076], [0.06, -0.036], [0.072, -0.008], [0.062, 0.012]
+    ], { b: 0.008 });
+    guard(group, DARK, -0.022, -0.086, 0.008, 0.042);
     for (const side of [-1, 1]) {
-      box(group, DARK, 0.004, 0.09, 0.05, side * 0.025, -0.075, 0.03, 0.22);
-      box(group, ACCENT, 0.004, 0.016, 0.016, side * 0.027, -0.05, 0.024, 0.22);
+      plate(group, BLACK, 0.006, [[0.012, -0.034], [0.022, -0.074], [0.034, -0.128], [0.08, -0.128], [0.066, -0.076], [0.052, -0.034]], { b: 0.002, x: side * 0.022 });   // Griffschalen
+      box(group, ACCENT, 0.004, 0.014, 0.014, side * 0.025, -0.07, 0.044, -0.3);
     }
     const hammer = box(group, BLACK, 0.014, 0.034, 0.014, 0, 0.034, 0.066, -0.5);
 
     // Schlitten mit Lauf und Visier
     const slide = new THREE.Group();
     group.add(slide);
-    box(slide, STEEL, 0.05, 0.048, 0.31, 0, 0.034, -0.1);
-    box(slide, STEEL, 0.034, 0.016, 0.31, 0, 0.064, -0.1);
-    box(slide, DARK, 0.018, 0.006, 0.25, 0, 0.074, -0.13);
-    for (let i = 0; i < 4; i++) box(slide, DARK, 0.053, 0.036, 0.006, 0, 0.034, 0.036 - i * 0.014);
-    box(slide, BLACK, 0.052, 0.018, 0.06, 0.001, 0.05, -0.075);         // Auswurffenster
-    tube(slide, BLACK, 0.017, 0.012, 0, 0.04, -0.256);
+    plate(slide, STEEL, 0.046, [[-0.255, 0.012], [-0.255, 0.044], [-0.235, 0.071], [0.045, 0.071], [0.056, 0.056], [0.056, 0.012]], { b: 0.01 });
+    box(slide, DARK, 0.0475, 0.004, 0.24, 0, 0.022, -0.12);
+    box(slide, DARK, 0.018, 0.006, 0.22, 0, 0.073, -0.12);
+    for (let i = 0; i < 4; i++) box(slide, DARK, 0.0475, 0.032, 0.005, 0, 0.038, 0.042 - i * 0.012);
+    box(slide, BLACK, 0.034, 0.02, 0.06, 0.008, 0.06, -0.075);         // Auswurffenster
+    tube(slide, BLACK, 0.0155, 0.012, 0, 0.04, -0.256);
+    bore(slide, 0.0105, 0.04, -0.262);
 
-    for (const side of [-1, 1]) for (let i = 0; i < 3; i++) box(slide, DARK, 0.004, 0.03, 0.006, side * 0.0255, 0.034, -0.2 - i * 0.014, 0.25);
+    for (const side of [-1, 1]) for (let i = 0; i < 3; i++) box(slide, DARK, 0.004, 0.03, 0.006, side * 0.0228, 0.036, -0.2 - i * 0.014, 0.25);
 
     const sightY = 0.112;
     box(slide, BLACK, 0.036, 0.014, 0.045, 0, 0.078, 0.01);
@@ -42,8 +43,8 @@
     FPS.glass.pane(slide, 0.055, 0.046, 0, sightY, 0.004, { color: 0x3dff7a, style: 'dot' });
 
     const magazine = new THREE.Group();
-    box(magazine, STEEL, 0.032, 0.12, 0.048, 0, -0.08, 0.032, 0.22);
-    box(magazine, DARK, 0.048, 0.016, 0.074, 0, -0.145, 0.016, 0.22);
+    sweep(magazine, STEEL, { w: 0.026, d: 0.044, y: -0.02, z: 0.03, length: 0.12, tilt: -0.24 });
+    box(magazine, DARK, 0.042, 0.014, 0.068, 0, -0.143, 0.059);
     group.add(magazine);
 
     arm(group, [0.01, -0.085, 0.045], [0.2, -0.42, 0.42]);

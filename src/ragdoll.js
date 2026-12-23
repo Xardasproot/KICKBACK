@@ -128,6 +128,7 @@
       figure.setMain(material);
       if (source.gunId) figure.setGun(source.gunId, source.gunPaint);
       if (source.hatId) figure.setHat(source.hatId);
+      if (source.field) figure.setField(true);
       figure.hips.position.copy(source.hips.position);
       figure.head.scale.copy(source.head.scale);
       for (const key of ['torso', 'aim', 'head']) figure[key].quaternion.copy(source[key].quaternion);

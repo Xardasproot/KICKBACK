@@ -101,7 +101,108 @@
   BEAM.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: BEAM.attributes.position.count }, (_, i) => Array(3).fill(BEAM.attributes.position.getZ(i) > -4 ? 0.32 : 0)).flat(), 3));
   const BEAM_MAT = new THREE.MeshBasicMaterial({ color: 0xfff0c8, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
   const LENS = new THREE.SphereGeometry(0.05, 8, 6);
+  const HELD_METAL = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.2 });
+  const HELD_MATT = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, roughness: 0.85, metalness: 0.02 });
+  const HELD_LIT = new THREE.MeshBasicMaterial({ vertexColors: true });
   const LENS_MAT = new THREE.MeshBasicMaterial({ color: 0xfffbe8, fog: false });
+
+  // ---------- Echte Waffenmodelle in der Hand ----------
+  const held = new Map();   // Waffe, Anstrich und Farbton → { parts: [[Geometrie, Material], …], hands }, geteilt von allen Figuren
+
+  /** Meshes zu einer Geometrie verschmelzen, ihre Farben in die Ecken schreiben. */
+  function painted(meshes) {
+    const geometry = FPS.util.merge(meshes, (mesh) => mesh.matrixWorld);
+    const colors = meshes.flatMap((mesh) => Array(mesh.geometry.attributes.position.count).fill(mesh.material.color.toArray())).flat();
+    return geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  }
+
+  // ---------- Feldausrüstung der Kriegssimulation ---------- (statt Leuchtvisier und Schubdüsen; einmal gebaut, von allen geteilt)
+  const DOME = new THREE.SphereGeometry(0.2, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.56).scale(1, 1, 1.12).translate(0, 0.175, 0.015);
+  let kit = null;
+  function fieldKit() {
+    if (kit) return kit;
+    const OLIVE = 0x4d523c, STRAP = 0x33372b, CLOTH = 0x6a6450, SKIN_FIELD = 0xc79a78;
+    const build = (list) => {
+      const meshes = list.map(([geometry, color, x, y, z, rx = 0, ry = 0, rz = 0]) => {
+        const mesh = new THREE.Mesh(geometry, flat(color));
+        mesh.position.set(x, y, z);
+        mesh.rotation.set(rx, ry, rz);
+        mesh.updateMatrixWorld();
+        return mesh;
+      });
+      return painted(meshes);
+    };
+    const head = build([
+      [new THREE.IcosahedronGeometry(0.158, 2).scale(0.94, 1.08, 1), SKIN_FIELD, 0, 0.12, -0.03],
+      [new THREE.CylinderGeometry(0.15, 0.165, 0.13, 10).scale(1, 1, 1.05), CLOTH, 0, 0.035, -0.03],     // Halstuch bis übers Kinn
+      [B(0.036, 0.05, 0.04), SKIN_FIELD, 0, 0.105, -0.19, 0.25],                                          // Nase
+      [cyl(0.204, 0.21, 0.035, 14).scale(1, 1, 1.12), STRAP, 0, 0.152, 0.015],                           // Helmrand
+      [B(0.27, 0.085, 0.07), 0x202226, 0, 0.158, -0.175],                                                // Schutzbrille
+      [B(0.1, 0.055, 0.02), 0x3d4b55, -0.063, 0.158, -0.208], [B(0.1, 0.055, 0.02), 0x3d4b55, 0.063, 0.158, -0.208],
+      [B(0.05, 0.06, 0.03), 0x202226, 0, 0.265, -0.195, -0.35],                                          // Halter fürs Nachtsichtgerät
+      ...[-0.196, 0.196].flatMap((x) => [[cyl(0.06, 0.06, 0.05, 10), 0x2a2d31, x, 0.12, 0.02, 0, 0, Math.PI / 2], [B(0.012, 0.14, 0.02), STRAP, x * 0.86, 0.03, -0.05, -0.35]])
+    ]);
+    const pouch = (x) => [[B(0.095, 0.14, 0.055), OLIVE, x, 0.17, -0.2, -0.06], [B(0.1, 0.04, 0.06), STRAP, x, 0.232, -0.203, -0.06]];
+    const torso = build([
+      [B(0.37, 0.29, 0.065), OLIVE, 0, 0.355, -0.205, -0.1],                                             // Plattenträger
+      ...[0.3, 0.35, 0.4].map((y) => [B(0.34, 0.014, 0.07), STRAP, 0, y, -0.21 - (0.355 - y) * -0.1, -0.1]),
+      ...[-0.108, 0, 0.108].flatMap(pouch),
+      ...[-0.14, 0.14].map((x) => [B(0.07, 0.035, 0.42), OLIVE, x, 0.52, 0.0]),                          // Schultergurte
+      [B(0.07, 0.13, 0.06), 0x202226, -0.2, 0.42, -0.2, -0.1], [cyl(0.006, 0.006, 0.2, 5), 0x17191e, -0.22, 0.56, -0.19],   // Funkgerät
+      [B(0.35, 0.4, 0.15), OLIVE, 0, 0.32, 0.26], [B(0.24, 0.17, 0.07), 0x434834, 0, 0.23, 0.36], [B(0.37, 0.06, 0.17), STRAP, 0, 0.42, 0.26],   // Rucksack
+      [cyl(0.062, 0.062, 0.38, 10), CLOTH, 0, 0.56, 0.26, 0, 0, Math.PI / 2],
+      ...[-0.12, 0.12].map((x) => [cyl(0.066, 0.066, 0.025, 10), STRAP, x, 0.56, 0.26, 0, 0, Math.PI / 2])
+    ]);
+    return kit = { head, torso };
+  }
+
+  /** Ego-Modell ohne Hände und Glas, zu ein bis drei Meshes verschmolzen; die Farben stecken in den Ecken. */
+  function heldGun(id, paint, sim) {
+    const key = [id, paint, !!sim].join();
+    if (held.has(key)) return held.get(key);
+    const model = FPS.viewmodels[id](), { group } = model;
+    group.userData.paint = paint ? FPS.attachments.PAINTS[paint].colors : null;
+    FPS.viewmodelKit.tone(group, false, sim);
+    if (model.animate) model.animate({ reload: 0, ammo: 1, sinceShot: 9, time: 0, dt: 0 });
+    group.updateMatrixWorld(true);
+    const kinds = new Map();   // Material des Ganzen → Teile
+    const skip = (o) => { for (let p = o; p; p = p.parent) if (p.userData.hand || !p.visible) return true; return false; };
+    group.traverse((o) => {
+      if (!o.isMesh || o.material.isShaderMaterial || skip(o)) return;
+      const { material } = o;
+      const kind = material.customProgramCacheKey() === 'camo' ? material : material.isMeshBasicMaterial ? HELD_LIT : material.metalness > 0.3 ? HELD_METAL : HELD_MATT;
+      kinds.set(kind, [...(kinds.get(kind) || []), o]);
+    });
+    const parts = [...kinds].map(([material, meshes]) => [painted(meshes), material]);
+    group.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+    const hands = {};   // wo rechte und linke Hand zufassen
+    for (const o of group.children) if (o.userData.hand) hands[o.userData.hand.left ? 'left' : 'right'] = o.userData.hand.at;
+    const gun = { parts, hands };
+    held.set(key, gun);
+    return gun;
+  }
+
+  // ---------- Arme ----------
+  const DOWN = new THREE.Vector3(0, -1, 0);
+  const GUN_AT = new THREE.Vector3(0.1, -0.12, -0.34);
+  const GRIP = new THREE.Vector3(0.01, -0.1, 0.06), FORE = new THREE.Vector3(-0.01, -0.07, -0.25);
+  const euler = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z));
+  const BELT = [euler(0.2, 0, 0.2), euler(0.9, 0, 0.15)];   // Oberarm, Unterarm: Griff zum Gürtel
+  const UPPER = 0.28, LOWER = 0.27;
+
+  /** Drehung von Ober- und Unterarm, damit die Hand von der Schulter aus nach hand reicht (so weit der Arm eben geht); Ellbogen nach unten außen. */
+  function reach(shoulder, hand) {
+    const way = hand.clone().sub(shoulder);
+    const length = Math.min(way.length(), UPPER + LOWER - 0.005);
+    way.normalize();
+    const bend = Math.acos(clamp((UPPER * UPPER + length * length - LOWER * LOWER) / (2 * UPPER * length), -1, 1));
+    const pole = new THREE.Vector3(Math.sign(shoulder.x) * 0.6, -1, 0.2);
+    pole.addScaledVector(way, -pole.dot(way)).normalize();
+    const upper = way.clone().multiplyScalar(Math.cos(bend)).addScaledVector(pole, Math.sin(bend));
+    const lower = way.multiplyScalar(length).addScaledVector(upper, -UPPER).normalize();
+    const arm = new THREE.Quaternion().setFromUnitVectors(DOWN, upper);
+    return [arm, arm.clone().invert().multiply(new THREE.Quaternion().setFromUnitVectors(DOWN, lower))];
+  }
 
   class Figure {
     /** color: Farbe (Hex). dummy: Übungsgegner ohne Waffe und Rucksack, mit Zielscheibe auf der Brust. */
@@ -158,10 +259,11 @@
       } else {
         add(this.torso, B(0.1, 0.05, 0.03), light, 0.09, 0.4, -0.24, -0.12);
         // Schubdüsen auf dem Rücken: daher der Doppelsprung
-        add(this.torso, B(0.3, 0.34, 0.12), dark, 0, 0.32, 0.24);
+        this.back = [add(this.torso, B(0.3, 0.34, 0.12), dark, 0, 0.32, 0.24)];
         for (const x of [-0.12, 0.12]) {
           tinted(add(this.torso, cyl(0.075, 0.085, 0.36, 7), main, x, 0.3, 0.32));
           this.glow.push(add(this.torso, cyl(0.06, 0.04, 0.07, 7), light, x, 0.09, 0.32));
+          this.back.push(...this.torso.children.slice(-2));
         }
       }
       add(this.torso, cyl(0.12, 0.17, 0.09, 7), darker, 0, 0.54, 0);
@@ -177,6 +279,8 @@
         add(this.head, B(0.07, 0.06, 0.34), plate, 0, 0.37, 0.03)
       ];
       this.glow.push(skull[2]);
+      this.helmet = skull[1];
+      this.civil = skull.slice();   // verschwindet unter der Feldausrüstung, ebenso der Rücken
       for (const x of [-0.21, 0.21]) skull.push(add(this.head, cyl(0.07, 0.07, 0.05, 7), dark, x, 0.17, 0.02, 0, 0, Math.PI / 2));
       for (const mesh of skull) mesh.userData.head = true;
       const belly = this.torso.children[0];
@@ -217,6 +321,16 @@
       this.field = on;
       for (const [mesh, normal, field] of this.fieldParts) mesh.material = on ? field : normal;
       this.hatSlot.visible = !on;
+      if (this.dummy) return;
+      if (!this.kit) {   // Treffer zählen weiter gegen die alten Teile, die Ausrüstung ist nur Schmuck
+        const { head, torso } = fieldKit();
+        const dome = add(this.head, DOME, this.helmet.material);
+        this.kit = [add(this.head, head, HELD_MATT), add(this.torso, torso, HELD_MATT), dome];
+        this.tint.push(dome);
+        for (const mesh of this.kit) { mesh.raycast = () => {}; mesh.userData.shared = true; }
+      }
+      for (const mesh of this.kit) mesh.visible = on;
+      for (const mesh of [...this.civil, ...this.back]) mesh.visible = !on;
     }
 
     setMain(material) {
@@ -226,7 +340,7 @@
     clear(group) {
       if (!group) return;
       group.removeFromParent();
-      group.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+      group.traverse((o) => { if (o.geometry && !o.userData.shared) o.geometry.dispose(); });
     }
 
     /** Taktische Lampe: Lichtkegel vor der Waffe (nur ansehen, beleuchtet nichts). */
@@ -236,7 +350,7 @@
         this.cone = new THREE.Group();
         const ray = new THREE.Mesh(BEAM, BEAM_MAT), lens = new THREE.Mesh(LENS, LENS_MAT);
         ray.raycast = lens.raycast = () => {};
-        this.cone.position.set(0.16, -0.14, -0.86);
+        this.cone.position.set(GUN_AT.x, -0.14, -0.86);
         this.cone.add(ray, lens);
         this.aim.add(this.cone);
       }
@@ -244,28 +358,35 @@
     }
 
     /** paint: Anstrich aus dem Aufsatz-Menü (nur Kriegsmodi) */
-    setGun(id, paint = null) {
+    setGun(id, paint = null, sim = FPS.sim) {
       this.clear(this.gun);
       this.gunId = id;
       this.gunPaint = paint;
       this.swap = 1;
-      this.gun = joint(this.aim, 0.16, -0.12, -0.34);
-      for (const [w, h, l, x, y, z, color, lit] of GUNS[id]) add(this.gun, B(w, h, l), flat(color, lit ? { emissive: color, emissiveIntensity: 0.9 } : undefined), x, y, z);
-      if (paint) for (const mesh of this.gun.children) if (!mesh.material.emissive.getHex() && FPS.viewmodelKit.painted(mesh)) mesh.material = FPS.viewmodelKit.camo(FPS.attachments.PAINTS[paint].colors, mesh.material);
+      this.gun = joint(this.aim, ...GUN_AT.toArray());
+      let hands = {};
+      if (Object.hasOwn(FPS.milsim.GUNS, id)) {
+        const model = heldGun(id, paint, sim);
+        hands = model.hands;
+        for (const [geometry, material] of model.parts) add(this.gun, geometry, material).userData.shared = true;
+      } else for (const [w, h, l, x, y, z, color, lit] of GUNS[id]) add(this.gun, B(w, h, l), flat(color, lit ? { emissive: color, emissiveIntensity: 0.9 } : undefined), x, y, z);
+      if (paint) for (const mesh of this.gun.children) if (!mesh.userData.shared && !mesh.material.emissive.getHex() && FPS.viewmodelKit.painted(mesh)) mesh.material = FPS.viewmodelKit.camo(FPS.attachments.PAINTS[paint].colors, mesh.material);
       // beide Hände an die Waffe
-      this.arms[1].rotation.set(0.35, 0, -0.25);
-      this.elbows[1].rotation.set(1.25, 0, 0.1);
-      this.arms[0].rotation.set(0.95, 0, 0.55);
-      this.elbows[0].rotation.set(0.65, 0, 0.35);
+      this.hold = [[0, hands.left || FORE], [1, hands.right || GRIP]].map(([i, at]) => {
+        const pose = reach(this.arms[i].position, at.clone().add(GUN_AT));
+        this.arms[i].quaternion.copy(pose[0]);
+        this.elbows[i].quaternion.copy(pose[1]);
+        return pose;
+      });
     }
 
     /** Linke Hand beim Nachladen (0..1): holt ein Magazin am Gürtel und schiebt es ein, die Waffe kippt dazu. */
     handle(reload) {
       const fetch = reload * (0.5 + 0.5 * Math.sin(this.time * 4.6));
-      this.arms[0].rotation.set(0.95 - fetch * 0.75, 0, 0.55 - fetch * 0.35);
-      this.elbows[0].rotation.set(0.65 + reload * 0.25, 0, 0.35 - fetch * 0.2);
+      this.arms[0].quaternion.slerpQuaternions(this.hold[0][0], BELT[0], fetch);
+      this.elbows[0].quaternion.slerpQuaternions(this.hold[0][1], BELT[1], fetch);
       this.gun.rotation.set(reload * 0.2, 0, reload * 0.5);
-      this.gun.position.z = -0.34 + this.shot * 0.05;
+      this.gun.position.z = GUN_AT.z + this.shot * 0.05;
     }
 
     setHat(id) {
