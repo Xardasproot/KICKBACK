@@ -587,8 +587,9 @@
         // Slide: kaum Reibung, leicht lenkbar.
         const s = mv.slide;
         this.slideTime += dt;
+        if (this.space.world.terrain) this.slope(dt);
         if (moving && hs > 0.1) this.steer(dirX, dirZ, s.steer * dt);
-        const next = Math.max(0, hs - (hs * s.friction + s.drag) * dt);
+        const next = Math.max(0, hs - (hs * s.friction + s.drag) * (this.space.world.terrain ? s.glide : 1) * dt);
         if (hs > 0) {
           this.velocity.x *= next / hs;
           this.velocity.z *= next / hs;
@@ -747,6 +748,23 @@
         this.bobPhase += dt * Math.min(this.speed, 12) * 1.55;
         if (this.onGround && Math.floor(this.bobPhase / Math.PI) !== before) this.sound.step();
       }
+    }
+
+    /** Slide auf dem Gelände: bergab schneller, bergauf langsamer; wo der Hang unter einem wegkippt, hebt man ab. */
+    slope(dt) {
+      const { terrain } = this.space.world, { x, z } = this.position, v = this.velocity;
+      const s = FPS.CONFIG.player.move.slide, g = FPS.CONFIG.player.gravity;
+      if (this.position.y > terrain.height(x, z) + 0.3) { this.rise = 0; return; }   // rutscht auf einer Brücke
+      const gx = (terrain.height(x + 1, z) - terrain.height(x - 1, z)) / 2, gz = (terrain.height(x, z + 1) - terrain.height(x, z - 1)) / 2;
+      const rise = v.x * gx + v.z * gz;
+      const pull = g * (rise < 0 ? s.downhill : s.uphill) * dt;
+      v.x -= gx * pull;
+      v.z -= gz * pull;
+      if (this.slideTime > dt && this.rise > 3 && rise < this.rise - g * dt) {
+        v.y = Math.min(this.rise, s.crest);
+        this.onGround = false;
+      }
+      this.rise = rise;
     }
 
     /** Dreht die horizontale Geschwindigkeit um höchstens maxAngle zur Wunschrichtung, Tempo bleibt. */

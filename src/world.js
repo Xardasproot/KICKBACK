@@ -13,7 +13,7 @@
       this.pads = [];       // Sprungpads: { x, y, z, radius, power, push, ring }
       this.pits = [];       // Senken im Boden (Minen): [x0, z0, x1, z1, Tiefe, offen = ohne Bodenfliese darüber]
       this.gates = [];      // Boost-Ringe: { x, y, z, axis, radius, ring, flash }
-      this.vents = [];      // Aufwinde: { x, z, radius, top, rings }
+      this.vents = [];      // Aufwinde: { x, y = Fuß, z, radius, top, rings }
       this.posts = [];      // Schützenstände für Bots: [x, z, y, Blickrichtung, Seite 0/1/2 = beide]
       this.bushes = [];     // dichtes Laub: [x, y, z, Radius], nimmt Bots die Sicht
       this.barrels = [];    // Treibstofffässer (hazards.js)
@@ -425,22 +425,22 @@
     }
 
     /** Aufwind: trägt Spieler in der Säule bis zur Höhe top. */
-    vent(x, z, radius, top) {
+    vent(x, z, radius, top, y = 0) {
       const base = new THREE.Mesh(new THREE.CylinderGeometry(radius + 0.2, radius + 0.5, 0.16, 12), flat(0x2c3b55));
-      base.position.set(x, 0.08, z);
+      base.position.set(x, y + 0.08, z);
       this.root.add(base);
-      const column = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, top, 14, 1, true),
+      const column = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, top - y, 14, 1, true),
         new THREE.MeshBasicMaterial({ color: 0x8be9ff, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false }));
-      column.position.set(x, top / 2, z);
+      column.position.set(x, (top + y) / 2, z);
       this.root.add(column);
       const rings = Array.from({ length: 5 }, (_, i) => {
         const ring = new THREE.Mesh(new THREE.TorusGeometry(radius * 0.92, 0.05, 4, 14), flat(0x8be9ff, { emissive: 0x35e8ff }));
         ring.rotation.x = Math.PI / 2;
-        ring.position.set(x, (i / 5) * top, z);
+        ring.position.set(x, y + (i / 5) * (top - y), z);
         this.root.add(ring);
         return ring;
       });
-      this.vents.push({ x, z, radius, top, rings });
+      this.vents.push({ x, y, z, radius, top, rings });
     }
 
     /** Pfeil auf dem Boden, zeigt die Laufrichtung des Rundkurses. */
@@ -604,7 +604,7 @@
         gate.glow.emissiveIntensity = 1 + gate.flash * 4;
       }
       for (const vent of this.vents) {
-        for (const ring of vent.rings) ring.position.y = (ring.position.y + dt * 9) % vent.top;
+        for (const ring of vent.rings) ring.position.y = vent.y + (ring.position.y - vent.y + dt * 9) % (vent.top - vent.y);
       }
       for (const cloud of this.clouds) {
         cloud.position.x += dt * 0.8;

@@ -29,11 +29,13 @@ Game modes (100 HP; all weapons allowed – Supernova and Ragnarök blasts kill 
 
 Party rules (host ticks them in the lobby): **Big heads**, **Low gravity**, **Instagib**, **Short match** (half the score limit, tickets and time) and **CHAOS**: every 35 seconds a new random rule (giants, tiny players, kicks only, bouncy bullets, exploding bodies …; not in the serious modes). At the end the winner, the final ranking and awards (MVP, On fire, Eagle eye, Kickboxer, Punching bag) are shown. Players who join while a match is running jump straight in.
 
+**Killcam** (movement modes only): after your death you see the last seconds over the shoulder of your killer, with a short slow motion on the hit. **Space** skips it. The war modes have none on purpose, there you should not learn where the shot came from.
+
 You see other players' tracers and hear their shots. Rail-Cannon explosions and the slam hurt other players and launch them through the air – the launching works in free roam too. An announcer calls FIRST BLOOD, DOUBLE/TRIPLE/MULTI KILL, RAMPAGE and UNSTOPPABLE. Killed players (and dummies) fall as ragdolls that explosions throw around, a scoreboard sits top right, and after a respawn you are protected for 2 seconds. Press **T** to honk: your figure spins and everyone hears it. Other players' figures show their weapon and crouch, and when you die the camera shows who killed you for 2 seconds. In a match, player kills count double towards the gunship (5 kills) – and its shells hit other players. A red arrow at the crosshair shows where hits come from, the kill feed keeps the last 4 kills, and medipacks (+50 HP, back after 20 s) wait behind cover walls. Every 3 kills without dying trigger **WALLHACK**: for 8 seconds enemies show up red through walls.
 
 **Power-ups** float on fixed spots during a match and rotate: double damage, speed (12 s each) and +100 shield. The sole leader wears a **crown**. Pick a **hat and color** on the start screen; they are saved in the browser, and so is your career (kills, wins, level). **Enter** opens the text chat.
 
-Maps: **OUTPOST** (desert, hill, mines), **OVERDRIVE** (huge speed map, see below), **RUSH** (big 130 × 130 m speed map: wallrun alleys and fins, launch pads that shoot you through the alleys, walkways at 6 m, corner halls, an underpass and a roofed plateau in the middle – cover against air strikes), **FRONTLINE** (trenches, made for Realistic, see below), **IRON VALLEY** (400 × 400 m of hills with vehicles, made for Conquest) and **TEST PLACE**.
+Maps: **OUTPOST** (desert, hill, mines), **OVERDRIVE**, **SKYLINE** and **SLIPSTREAM** (huge speed maps, see below), **RUSH** (big 130 × 130 m speed map: wallrun alleys and fins, launch pads that shoot you through the alleys, walkways at 6 m, corner halls, an underpass and a roofed plateau in the middle – cover against air strikes), **FRONTLINE** (trenches, made for Realistic, see below), **IRON VALLEY** (400 × 400 m of hills with vehicles, made for Conquest) and **TEST PLACE**.
 
 The shooter reports the hit, the victim takes the damage and reports the kill; the host decides the winner. Everyone then returns to the lobby. Code: `src/net.js`, `src/match.js`.
 
@@ -122,6 +124,7 @@ Numbers of all weapons: `SCHOOL_REPORT.md`.
 | `src/space.js` | Grid over all collision boxes: ground height, line of sight, what is near |
 | `src/terrain.js`, `src/breakables.js` | Hills (height field) · house walls and trees that break |
 | `src/world.js` | Building blocks (floor, walls, crates, huts, jump pads), lights, collision boxes, Test Place course |
+| `src/speedmaps.js` | SKYLINE and SLIPSTREAM |
 | `src/maps.js` | Map pool: OUTPOST, RUSH, OVERDRIVE, FRONTLINE, IRON VALLEY and TEST PLACE (spawns, layout, enemy lanes) |
 | `src/frontline.js` | FRONTLINE: height grid (trenches, craters), bunkers, nests, villages |
 | `src/valley.js` | IRON VALLEY: hills, village, farms, forest, flags, HQs |
@@ -166,6 +169,7 @@ Numbers of all weapons: `SCHOOL_REPORT.md`.
 | `src/thermal.js` | Thermal sight (attachment) |
 | `src/vehicles.js` | Tanks, jeeps, helicopters and snowmobiles: driving, seats, guns, damage |
 | `src/rearm.js` | Weapon choice on the death screen |
+| `src/killcam.js` | Killcam: recording and replay of your own death |
 | `src/conquest.js` | Conquest and Breakthrough: flags, sectors, tickets, deploying |
 | `src/tactics.js` | Spotting, grenades, recon, barrage, air strike |
 | `src/medic.js` | Reviving fallen team mates in the realistic modes |
@@ -247,6 +251,10 @@ Pick the map in the lobby, for a practice run on the start screen (in a room the
 **OUTPOST** – a point-symmetric low-poly desert outpost: roofed spawn shelters, four huts, roofed arcades on both flanks, a terraced hill in the middle with a tunnel through it, a few cover walls in the midfield, and a network of underground mine shafts: a back shaft behind each spawn, shafts along both flanks, a wide shaft under the hill and one through the middle, with 12 stair ramps up to the spawns, flanks and midfield. A few crates and a low wall give cover underground. No dummies or target boards: OUTPOST is for PvP. Every roof, the tunnel and the mines block the gunship.
 
 **OVERDRIVE** – 180 × 180 m, the same in all four directions, with levels at 0, 6, 12 and 18 m: wallrun canyons on the axes with sky bridges above, a ring road at 6 m, stacked corner platforms, big roofed halls and towers. **Updrafts** carry you up, **boost rings** speed you up in your direction of travel, launch pads connect the levels.
+
+**SKYLINE** – 220 × 220 m night city, the same in all four directions: high roads at 8 m lead from every side into a building shell with open floors at 8 (King of the Hill), 16 and 24 m and a crane on top. Glass towers with roofs at 12 and 20 m, four hollow towers with an updraft in the shaft, bridges at 20 m, wallrun walls, catapults and boost rings on the ring road. Falling never kills: updrafts and pads throw you back up.
+
+**SLIPSTREAM** – 240 × 240 m canyon made for sliding: hold **C** downhill to gain speed, coast up the next hill and take off over the crest. A plateau in the middle under a stone roof, a ring of hills with four walled passes (boost ring below, bridge above), geysers up to hot-air balloons and catapults. Values: `player.move.slide` (`downhill`, `uphill`, `glide`, `crest`).
 
 **FRONTLINE toys** – only in the fun modes MAYHEM and ARMS RACE, never in the serious war modes. All marked on the big map (**M**):
 

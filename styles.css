@@ -236,6 +236,15 @@ h1 span { color: #ff7a3d; }
 #announce.show { animation: announce 1.8s ease-out; }
 @keyframes announce { 0% { opacity: 0; transform: translateX(-50%) scale(2.2); } 12% { opacity: 1; transform: translateX(-50%) scale(1); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateX(-50%) scale(1); } }
 #death { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: clamp(30px, 6vmin, 60px); font-weight: 700; letter-spacing: 5px; color: #ff4757; text-shadow: 0 5px 0 rgba(0, 0, 0, .55); background: radial-gradient(ellipse at center, transparent 35%, rgba(90, 0, 0, .55)); }
+#killcam { position: absolute; inset: 0; display: none; box-shadow: inset 0 9vh 0 rgba(6, 8, 14, .92), inset 0 -9vh 0 rgba(6, 8, 14, .92); text-align: center; }
+.replay #killcam { display: block; }
+.replay :is(#death, #crosshair, #hitmarker, #damage, #hit-dir, #lowhp, #announce, #match, #match-board, #score, #move, #ammo, #tacmap, #help, #speedlines, #pull, #wallrun, #reload, #charge, #popups) { visibility: hidden; }
+.replay #rearm { bottom: calc(9vh + 14px); }
+#killcam em { position: absolute; left: 26px; top: calc(9vh + 18px); padding: 6px 14px; font-style: normal; font-weight: 700; letter-spacing: 4px; color: #fff; background: #ff4757; animation: menuIn .2s ease-out; }
+#killcam div { position: absolute; left: 0; right: 0; bottom: 0; height: 9vh; display: flex; align-items: center; justify-content: center; gap: 14px; }
+#killcam b { font-size: clamp(20px, 3.4vmin, 34px); letter-spacing: 3px; color: #ffd32a; }
+#killcam span { font-size: clamp(14px, 2vmin, 20px); letter-spacing: 2px; opacity: .85; }
+#killcam small { position: absolute; right: 26px; top: calc(9vh + 24px); font-size: 14px; font-weight: 700; letter-spacing: 2px; text-shadow: 0 2px 0 rgba(0, 0, 0, .6); }
 #match-banner { position: absolute; left: 50%; top: 30%; transform: translateX(-50%); font-size: clamp(36px, 7vmin, 72px); font-weight: 700; letter-spacing: 6px; color: #ffd32a; text-shadow: 0 6px 0 rgba(0, 0, 0, .5); white-space: nowrap; }
 
 /* ---------- Supernova ---------- */

@@ -527,11 +527,16 @@
   net.onMap = (id) => menu.pickMap(id, false);   // der Host gibt die Map vor
 
   const match = new FPS.Match({ net, player, hud, sound, scene });
-  match.onDeath = ({ at, velocity, head }) => {
+  const fall = ({ at, velocity, head }) => {
     mirror.setGun(weapons.current ? weapons.current.cfg.id : 'ar15', net.paint);
     mirrorGun = '';
-    const doll = ragdolls.spawn(mirror, { at, head, velocity: vec(...velocity), material: match.bodyMaterial(net.peer.id) || undefined });
-    medic.fell(net.peer.id, at, doll);
+    return ragdolls.spawn(mirror, { at, head, velocity: vec(...velocity), material: match.bodyMaterial(net.peer.id) || undefined });
+  };
+  const killcam = new FPS.KillCam({ net, match, player, scene, hud, camera, tracers, sound, ragdolls, space: world.space, fall });
+  match.onDeath = (args) => {
+    const doll = fall(args);
+    medic.fell(net.peer.id, args.at, doll);
+    killcam.begin(match.killer, doll, args);
     return doll;
   };
 
@@ -623,6 +628,9 @@
       sound.explosion(end.distanceTo(camera.position));
       return;
     }
+    const cfg = Object.hasOwn(FPS.CONFIG.weapons, msg.w) ? FPS.CONFIG.weapons[msg.w] : FPS.CONFIG.weapons.ar15;
+    killcam.shot(start, end, msg.w);
+    if (killcam.on && !(cfg.singularity || cfg.orbital || cfg.moon || cfg.bang)) return;   // laufende Schüsse stören die Wiederholung
     nearMiss(start, end);
     if (end.distanceTo(camera.position) < 60) {   // Einschläge fremder Schüsse
       for (let i = 0; i < 3; i++) debris.spawn(end, vec(rand(-2, 2), rand(1, 4), rand(-2, 2)), rand(0.03, 0.06), 0x9a8f7c, rand(0.3, 0.7));
@@ -634,7 +642,6 @@
       sound.turretShot(start.distanceTo(camera.position));
       return;
     }
-    const cfg = Object.hasOwn(FPS.CONFIG.weapons, msg.w) ? FPS.CONFIG.weapons[msg.w] : FPS.CONFIG.weapons.ar15;
     const power = Number.isFinite(msg.p) ? Math.min(1, Math.max(0.3, msg.p)) : 1;
     if (cfg.singularity) {
       const dir = end.clone().sub(start).normalize();
@@ -1225,6 +1232,7 @@
       tactics.update(dt);
       medic.update(dt);
     }
+    killcam.update(paused ? 0 : dt, playing);
     singularities.update(dt);
     orbital.update(dt);
     remoteNova.update(dt);
@@ -1255,7 +1263,7 @@
       player.hook = null;
       if (conquest.active) conquest.pick(input);
       medic.wait(input);
-      match.deathView(camera, input.pressed.has('Space'), realDt);   // Todesbildschirm: keine Steuerung, Blick auf den Killer
+      if (!killcam.frame(dt, input.pressed.has('Space'))) match.deathView(camera, input.pressed.has('Space'), realDt);   // Todesbildschirm: keine Steuerung, Blick auf den Killer
       input.dx = input.dy = 0;
     } else if (playing && equipment.frame(dt, input, camera)) {
       hud.update(realDt, { weapons, player, camera, rig });
@@ -1464,7 +1472,7 @@
       projectiles, vehicles, conquest, tactics, gunrun, medic, tacmap,
       bots,
       ballistics, soldier,
-      ragdolls,
+      ragdolls, killcam,
       chat,
       mirror,
       renderer,

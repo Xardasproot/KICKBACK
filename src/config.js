@@ -66,6 +66,10 @@ FPS.CONFIG = {
         cooldown: 0.9,       // so lange gibt es keinen neuen Schub
         friction: 0.6,       // Abbremsen pro Sekunde (Anteil)
         drag: 1.6,           // konstantes Abbremsen (m/s²)
+        downhill: 1.8,       // Hangabtrieb bergab (× Schwerkraft), nur auf Maps mit Gelände
+        uphill: 0.4,         // … und bergauf
+        glide: 0.45,         // so viel Reibung bleibt auf Gelände übrig: der Schwung reicht über den nächsten Hügel
+        crest: 13,           // so schnell geht es höchstens nach oben, wenn man über eine Kuppe schießt
         steer: 2.2,          // Lenken während des Slides (rad/s)
         endSpeed: 4.2,       // darunter endet der Slide
         jumpBoost: 1.5,      // Slide-Jump: zusätzliches Tempo

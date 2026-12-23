@@ -1084,5 +1084,5 @@
   FPS.MODES = MODES;
   FPS.RULES = RULES;
   FPS.ruleFits = ruleFits;
-  FPS.Match = Match;
+  FPS.Match = Object.assign(Match, { DEATH_TIME });
 })();
