@@ -9,7 +9,7 @@
     gg: { name: 'GUN GAME', info: 'Every third kill gives you the next weapon: AR-15 → Super Shotgun → Sniper → Rail-Cannon → Shotgun → Sniper. First through the ladder wins.', limit: LADDER.length, unit: ' kills' },
     bomb: { name: 'HOT POTATO', info: 'One player carries a ticking bomb. Kick or touch someone to pass it on. When it blows, everyone else scores. First to 20. Guns only push.', limit: 20, unit: ' pts' },
     conq: { name: 'CONQUEST', info: 'Red vs Blue: capture flags, drive tanks and jeeps, call in air strikes. Every death costs a ticket, holding fewer flags bleeds them. After 20 minutes the team with more tickets wins. Realistic movement and damage.', limit: 0, time: 1200, unit: ' pts', map: 'valley', real: true, teams: true },
-    brk: { name: 'BREAKTHROUGH', info: 'Red attacks, Blue defends. Take most flags of a sector to open the next one – taken flags stay taken. Red wins with the last flag, Blue wins when Red runs out of tickets. Great on FRONTLINE and IRON VALLEY.', limit: 0, unit: ' pts', map: 'frontline', real: true, teams: true },
+    brk: { name: 'BREAKTHROUGH', info: 'Red attacks, Blue defends. Take most flags of a sector to open the next one – taken flags stay taken. Red wins with the last flag, Blue wins when Red runs out of tickets or after 25 minutes. Great on FRONTLINE and IRON VALLEY.', limit: 0, time: 1500, unit: ' pts', map: 'frontline', real: true, teams: true },
     inf: { name: 'INFECTED', info: 'One player is infected and hunts with claws and hook. Whoever dies twice joins the hunt. Survive 5:00 to win.', limit: 0, unit: ' kills', teams: true },
     real: { name: 'TEAM BATTLE', info: 'Red vs Blue. Bullets fly, drop and go through walls. Armor, bleeding, stamina, counted magazines – and no crosshair or hit markers. 20 minutes, the team with more kills wins. Best on FRONTLINE.', limit: 0, time: 1200, unit: ' kills', map: 'frontline', real: true, sim: true, teams: true },
     mad: { name: 'MAYHEM', info: 'The war simulation without common sense: every weapon in the game unlocked, plus flamethrower, minigun, chicken cannon and a pocket nuke. A new war event every half minute. 20 minutes, the team with more kills wins.', limit: 0, time: 1200, unit: ' kills', map: 'frontline', real: true, sim: true, fun: true, teams: true }
@@ -1056,7 +1056,7 @@
         this.announce(left > 60 ? `${Math.ceil(left / 60)} MINUTES LEFT` : 'ONE MINUTE LEFT');
       }
       if (left <= 0 && !this.byRounds && this.net.session.mode === 'host') {   // Runden entscheidet onelife.js
-        const [red, blue] = this.conquest.active ? this.conquest.tickets : teamScore;
+        const [red, blue] = this.mode === 'brk' ? [0, 1] : this.conquest.active ? this.conquest.tickets : teamScore;
         if (red !== blue) this.finish(`${TEAMS[red > blue ? 0 : 1].name} TEAM`);
       }
       // Wer allein führt, trägt die Krone
