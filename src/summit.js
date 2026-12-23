@@ -50,7 +50,8 @@
         const top = c.top < Infinity ? c.top : Math.max(height(ex - dj * 1.2, ez - di * 1.2), height(ex + dj * 1.2, ez + di * 1.2)) + 0.45;
         let from = c.y;
         const want = [];
-        for (const o of others) { if (o.y > from + 0.01) want.push([from, o.y]); from = Math.max(from, o.top); }
+        // 1 m Unterschied gibt es nur auf Treppen: die Stufen füllen die Kante schon, eine Wand bündig dazu hielte beim Hochlaufen auf
+        for (const o of others) { if (o.y > from + 0.01 && o.y - c.y !== 1) want.push([from, o.y]); from = Math.max(from, o.top); }
         if (from < top - 0.01) want.push([from, top]);
         for (const [y0, y1] of want) {
           const name = `${di},${dj},${di ? i : j},${y0.toFixed(2)},${y1.toFixed(2)},${c.rock ? 1 : 0}`;
