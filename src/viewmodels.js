@@ -17,22 +17,26 @@
     const half = [w / 2, h / 2, d / 2];
     // Ecke (Vorzeichen s) auf der Fläche der Achse a: dort voll außen, auf den beiden anderen Achsen eingerückt
     const point = (s, a) => half.map((v, i) => s[i] * (i === a ? v : v - cut));
-    const at = [];
+    const at = [], edge = [];
+    let rim = 0;   // 1 = gebrochene Kante, dort ist das Metall blank gescheuert (skin)
     const face = (...points) => {   // konvex um den Ursprung: Reihenfolge so drehen, dass die Fläche nach außen zeigt
       const [a, b, c] = points.map((p) => new THREE.Vector3(...p));
       if (b.clone().sub(a).cross(c.clone().sub(a)).dot(a) < 0) points.reverse();
-      for (let i = 2; i < points.length; i++) at.push(...points[0], ...points[i - 1], ...points[i]);
+      for (let i = 2; i < points.length; i++) { at.push(...points[0], ...points[i - 1], ...points[i]); edge.push(rim, rim, rim); }
     };
     const signs = [-1, 1];
     for (let a = 0; a < 3; a++) {
       const b = (a + 1) % 3, c = (a + 2) % 3;
       const sign = (x, y, z) => { const s = []; s[a] = x; s[b] = y; s[c] = z; return s; };
+      rim = 0;
       for (const x of signs) face(...[[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([y, z]) => point(sign(x, y, z), a)));
+      rim = 1;
       for (const y of signs) for (const z of signs) face(point(sign(-1, y, z), b), point(sign(1, y, z), b), point(sign(1, y, z), c), point(sign(-1, y, z), c));
     }
     for (const x of signs) for (const y of signs) for (const z of signs) face(...[0, 1, 2].map((a) => point([x, y, z], a)));
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+    geometry.setAttribute('edge', new THREE.Float32BufferAttribute(edge, 1));
     geometry.computeVertexNormals();
     return geometry;
   }
@@ -54,7 +58,7 @@
   };
 
   /** Zylinder entlang der Z-Achse. */
-  const tube = (parent, color, radius, length, x, y, z, segments = 14) => {
+  const tube = (parent, color, radius, length, x, y, z, segments = 18) => {
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, length, segments), flat(color));
     mesh.rotation.x = Math.PI / 2;
     mesh.position.set(x, y, z);
@@ -63,23 +67,80 @@
   };
 
   /**
+   * Platte der Dicke w aus Umrissen (x, y), Kanten um b gebrochen. ExtrudeGeometry reißt an schmalen Stellen auf, hier bleibt der Körper immer dicht:
+   * die Fase weicht dort zurück, wo sie auf eine andere Kante träfe. contours: außen gegen, Aussparungen im Uhrzeigersinn, das Material liegt also immer links.
+   */
+  function slab(w, contours, b) {
+    const V = THREE.Vector2, h = w / 2, low = h - b, at = [], edge = [];
+    const sides = contours.flatMap((list) => list.map((p, i) => [p, list[(i + 1) % list.length]]));
+    const gap = (p, [a, c]) => {   // Abstand zu einer Kante
+      const d = c.clone().sub(a), t = Math.min(1, Math.max(0, p.clone().sub(a).dot(d) / d.lengthSq()));
+      return a.clone().addScaledVector(d, t).distanceTo(p);
+    };
+    const inner = contours.map((list) => {
+      const n = list.length, next = (i) => (i + 1) % n;
+      const left = list.map((p, i) => { const d = list[next(i)].clone().sub(p).normalize(); return new V(-d.y, d.x); });
+      const shift = list.map((p, i) => {
+        const u = left[(i + n - 1) % n], v = left[i], move = u.clone().add(v).multiplyScalar(b / Math.max(0.5, 1 + u.dot(v)));
+        const mine = sides.filter(([a, c]) => a === p || c === p), others = contours.flat().filter((q) => !mine.some((side) => side.includes(q)));
+        const room = Math.min(...sides.filter((side) => !mine.includes(side)).map((side) => gap(p, side)), ...others.flatMap((q) => mine.map((side) => gap(q, side)))) * 0.45;
+        return move.length() > room ? move.setLength(room) : move;
+      });
+      const point = (i) => list[i].clone().add(shift[i]);
+      for (let pass = 0, tight = true; tight && pass < 24; pass++) {
+        tight = false;
+        list.forEach((p, i) => {
+          const d = list[next(i)].clone().sub(p);
+          if (point(next(i)).sub(point(i)).dot(d) > d.lengthSq() * 0.1) return;
+          shift[i].multiplyScalar(0.7); shift[next(i)].multiplyScalar(0.7);
+          tight = true;
+        });
+      }
+      return list.map((p, i) => point(i));
+    });
+    const face = (rim, ...points) => { for (let i = 2; i < points.length; i++) for (const [p, z] of [points[0], points[i - 1], points[i]]) { at.push(z, p.y, -p.x); edge.push(rim); } };
+    contours.forEach((list, k) => list.forEach((a, i) => {
+      const m = (i + 1) % list.length, c = list[m], a1 = inner[k][i], c1 = inner[k][m];
+      face(0, [a, -low], [c, -low], [c, low], [a, low]);
+      face(1, [a, low], [c, low], [c1, h], [a1, h]);
+      face(1, [a1, -h], [c1, -h], [c, -low], [a, -low]);
+    }));
+    const all = inner.flat();
+    for (const t of THREE.ShapeUtils.triangulateShape(inner[0], inner.slice(1))) {
+      const [p, q, r] = t.map((i) => all[i]), front = q.clone().sub(p).cross(r.clone().sub(p)) > 0 ? [p, q, r] : [p, r, q];
+      face(0, ...front.map((v) => [v, h]));
+      face(0, ...front.reverse().map((v) => [v, -h]));
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+    geometry.setAttribute('edge', new THREE.Float32BufferAttribute(edge, 1));
+    geometry.computeVertexNormals();
+    return geometry;
+  }
+
+  /**
    * Seitenprofil [[z, y], …] auf Breite w gezogen, Kanten um b gebrochen: Schäfte, Gehäuse und Griffe bekommen so ihre echte Form.
    * hole / holes: Aussparungen im Profil (Abzugsbügel, Skelettschaft).
    */
   function plate(parent, color, w, points, { b = 0.005, x = 0, hole, holes = hole ? [hole] : [] } = {}) {
-    const trace = (Path, list) => new Path(list.map(([z, y]) => new THREE.Vector2(-z, y)));
-    const shape = trace(THREE.Shape, points);
-    for (const list of holes) shape.holes.push(trace(THREE.Path, list));
-    const bevel = Math.min(b, w * 0.4), depth = w - bevel * 2;
-    const geometry = new THREE.ExtrudeGeometry(shape, { depth, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 1, steps: 1 });
-    const mesh = new THREE.Mesh(geometry.translate(0, 0, -depth / 2).rotateY(Math.PI / 2), flat(color));
+    const contours = [points, ...holes].map((list, k) => {
+      const at = list.map(([z, y]) => new THREE.Vector2(-z, y));
+      return THREE.ShapeUtils.isClockWise(at) === (k > 0) ? at : at.reverse();
+    });
+    const mesh = new THREE.Mesh(slab(w, contours, Math.min(b, w * 0.4)), flat(color));
     mesh.position.x = x;
     parent.add(mesh);
     return mesh;
   }
+  {   // dicht? Jede Kante muss genau einmal in jeder Richtung vorkommen, auch mit Loch und zu breiter Fase
+    const { position: p } = plate(new THREE.Group(), 0, 0.05, [[0, 0], [0, 0.03], [0.1, 0.03], [0.12, 0]], { b: 0.02, hole: [[0.02, 0.01], [0.02, 0.02], [0.05, 0.02]] }).geometry.attributes;
+    const seen = new Map(), key = (i) => [p.getX(i), p.getY(i), p.getZ(i)].map((v) => Math.round(v * 1e6)).join();
+    for (let i = 0; i < p.count; i++) { const a = key(i), c = key(i % 3 === 2 ? i - 2 : i + 1); seen.set(a + '|' + c, (seen.get(a + '|' + c) || 0) + 1); }
+    console.assert([...seen].every(([k, n]) => seen.get(k.split('|').reverse().join('|')) === n), 'viewmodels: slab is closed');
+  }
 
   /** Kegelstumpf entlang der Z-Achse, vorn Radius front, hinten back. */
-  const cone = (parent, color, front, back, length, x, y, z, segments = 14) => {
+  const cone = (parent, color, front, back, length, x, y, z, segments = 18) => {
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(back, front, length, segments), flat(color));
     mesh.rotation.x = Math.PI / 2;
     mesh.position.set(x, y, z);
@@ -168,23 +229,70 @@
   };
 
   const POLYMER = new Set([0x202226, 0x2c221d]);   // matte Kunststoffe, sonst sähen sie wie Metall aus
+  const METALLIC = { metalness: 0.62, roughness: 0.36 };
 
-  /** Metall glänzt, Kunststoff und Holz schimmern nur. Tauscht das Material einer Farbe aus flat(), Stoff und Leuchtendes bleiben. */
-  function polish(mesh) {
-    const { material } = mesh;
-    if (!material.isMeshStandardMaterial || material !== flat(material.color.getHex())) return;
-    if (POLYMER.has(material.color.getHex())) { mesh.material = flat(material.color.getHex(), { metalness: 0.04, roughness: 0.66 }); return; }
+  /** Metall glänzt, Kunststoff und Holz schimmern nur. Nur für Farben aus flat(), Stoff und Leuchtendes bleiben. */
+  function polish(material) {
+    const hex = material.color.getHex();
+    if (!material.isMeshStandardMaterial || material !== flat(hex)) return null;
+    if (POLYMER.has(hex)) return { color: hex, grain: 3, metalness: 0.04, roughness: 0.66 };
     const { h, s, l } = material.color.getHSL({});
     const brass = s > 0.6 && h > 0.09 && h < 0.14 && l > 0.4;
-    mesh.material = flat(material.color.getHex(), brass || s < 0.17 ? { metalness: 0.62, roughness: 0.36 } : { metalness: 0.05, roughness: 0.55 });
+    if (brass || s < 0.17) return { color: hex, grain: 1, ...METALLIC };
+    const look = material.color.getHSL({}, THREE.SRGBColorSpace);
+    const wood = look.h > 0.02 && look.h < 0.1 && look.s > 0.3 && look.l < 0.46;
+    return { color: hex, grain: wood ? 2 : 0, metalness: 0.05, roughness: wood ? 0.5 : 0.55 };
+  }
+
+  /**
+   * Oberfläche einer Waffe, gerechnet aus den Koordinaten des Teils: grain 0 = Lack, 1 = Metall (blanke Kanten, feine Schlieren), 2 = Holz (Maserung), 3 = Kunststoff (genarbt).
+   * round: Zylinder und Kugeln weich schattieren, sonst sehen Läufe vieleckig aus.
+   */
+  const skins = new Map();
+  function skin({ color, grain, metalness, roughness }, round) {
+    const key = [color, grain, metalness, roughness, round].join();
+    if (skins.has(key)) return skins.get(key);
+    const material = new THREE.MeshStandardMaterial({ color, metalness, roughness, flatShading: !round });
+    material.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute float edge;\nvarying vec3 vSkin;\nvarying float vEdge;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkin = position;\nvEdge = edge;');
+      shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
+        #define GRAIN ${grain}
+        varying vec3 vSkin;
+        varying float vEdge;
+        float skinHash(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+        float skinNoise(vec3 p) {
+          vec3 i = floor(p), f = fract(p);
+          f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(mix(skinHash(i), skinHash(i + vec3(1, 0, 0)), f.x), mix(skinHash(i + vec3(0, 1, 0)), skinHash(i + vec3(1, 1, 0)), f.x), f.y),
+            mix(mix(skinHash(i + vec3(0, 0, 1)), skinHash(i + vec3(1, 0, 1)), f.x), mix(skinHash(i + vec3(0, 1, 1)), skinHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+        }`).replace('#include <color_fragment>', `
+        vec3 at = vSkin + 40.0;
+        float worn = vEdge * (0.35 + 0.65 * skinNoise(at * 90.0));   // Abrieb an den Kanten, mal mehr, mal weniger
+        #if GRAIN == 2
+          float ring = skinNoise(vec3(at.x * 60.0, at.y * 130.0 + skinNoise(at * vec3(20.0, 20.0, 7.0)) * 5.0, at.z * 7.0));
+          float pore = skinNoise(at * vec3(420.0, 420.0, 26.0));
+          diffuseColor.rgb *= 0.66 + 0.5 * ring - 0.16 * step(0.68, pore) + 0.22 * worn;
+        #elif GRAIN == 3
+          diffuseColor.rgb *= 0.88 + 0.3 * skinHash(floor(at * 700.0)) + 0.35 * worn;
+        #elif GRAIN == 1
+          diffuseColor.rgb = mix(diffuseColor.rgb * (0.86 + 0.28 * skinNoise(at * vec3(120.0, 120.0, 22.0))), vec3(0.46, 0.47, 0.49), worn * 0.72);
+        #else
+          diffuseColor.rgb = mix(diffuseColor.rgb * (0.92 + 0.16 * skinNoise(at * 45.0)), diffuseColor.rgb * 1.25 + 0.03, worn * 0.7);
+        #endif`).replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        ${grain === 1 ? 'roughnessFactor = clamp(roughnessFactor + 0.22 * (skinNoise(at * vec3(60.0, 60.0, 14.0)) - 0.45) - 0.08 * worn, 0.1, 1.0);' : ''}`);
+    };
+    material.customProgramCacheKey = () => `skin${grain}`;
+    skins.set(key, material);
+    return material;
   }
 
   /** Tarnmuster aus kleinen Kästchen; es klebt am Teil, weil es aus dessen eigenen Koordinaten entsteht. */
   const camos = new Map();
-  function camo(colors, { metalness, roughness, side = THREE.FrontSide }) {
-    const key = [...colors, metalness, side].join();
+  function camo(colors, { metalness, roughness, side = THREE.FrontSide, flatShading = true }) {
+    const key = [...colors, metalness, side, flatShading].join();
     if (camos.has(key)) return camos.get(key);
-    const material = new THREE.MeshStandardMaterial({ side, flatShading: true, metalness: metalness * 0.4, roughness: Math.max(roughness, 0.6) });
+    const material = new THREE.MeshStandardMaterial({ side, flatShading, metalness: metalness * 0.4, roughness: Math.max(roughness, 0.6) });
     material.onBeforeCompile = (shader) => {
       colors.forEach((c, i) => { shader.uniforms[`uCamo${i}`] = { value: new THREE.Color(c) }; });
       shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCamo;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCamo = position;');
@@ -217,16 +325,23 @@
   function tone(group, snow = false, sim = FPS.sim) {
     group.traverse((o) => {
       if (!o.isMesh) return;
-      if (o.userData.vivid) { o.material = o.userData.vivid; delete o.userData.vivid; }
-      polish(o);
-      if (!sim || !o.material.isMeshStandardMaterial || o.material.transparent || o.material.emissive.getHex()) return;
-      if (group.userData.paint && painted(o)) { o.userData.vivid = o.material; o.material = camo(group.userData.paint, o.material); return; }
-      if (snow && o.userData.sleeve) { o.userData.vivid = o.material; o.material = camo([0xd3dade, 0x8f9a96, 0x6d7770], o.material); return; }
-      if (o.material.color.getHex() === ACCENT) { o.userData.vivid = o.material; o.material = flat(0x565b61, { metalness: 0.62, roughness: 0.36 }); return; }
-      const { h, s, l } = o.material.color.getHSL({}, THREE.SRGBColorSpace);   // im linearen Raum würden Holz und Oliv rosa
-      if (s < 0.2) return;
-      const { roughness, metalness, side } = o.userData.vivid = o.material;
-      o.material = flat(new THREE.Color().setHSL(h, s * 0.64, l * 0.82, THREE.SRGBColorSpace).getHex(), { roughness, metalness, side });   // ohne side wären offene Rohre von innen durchsichtig
+      if (o.userData.raw) o.material = o.userData.raw;
+      const raw = o.userData.raw = o.material;
+      if (!raw.isMeshStandardMaterial) return;
+      const { type, parameters: { radialSegments = 0, widthSegments = 0 } = {} } = o.geometry;
+      const round = type === 'TorusGeometry' || Math.max(radialSegments, widthSegments) >= 12;
+      const look = polish(raw);
+      const wear = () => { if (look) o.material = skin(look, round); };
+      if (!sim || raw.transparent || raw.emissive.getHex()) return wear();
+      const base = look || raw;
+      if (group.userData.paint && painted(o)) { o.material = camo(group.userData.paint, { metalness: base.metalness, roughness: base.roughness, side: raw.side, flatShading: !round }); return; }
+      if (snow && o.userData.sleeve) { o.material = camo([0xd3dade, 0x8f9a96, 0x6d7770], { metalness: 0, roughness: 0.95, flatShading: false }); return; }
+      if (look && raw.color.getHex() === ACCENT) { o.material = skin({ color: 0x565b61, grain: 1, ...METALLIC }, round); return; }
+      const { h, s, l } = raw.color.getHSL({}, THREE.SRGBColorSpace);   // im linearen Raum würden Holz und Oliv rosa
+      if (s < 0.2) return wear();
+      const color = new THREE.Color().setHSL(h, s * 0.64, l * 0.82, THREE.SRGBColorSpace).getHex();
+      if (look) o.material = skin({ ...look, color }, round);
+      else o.material = flat(color, { roughness: raw.roughness, metalness: raw.metalness, side: raw.side });   // ohne side wären offene Rohre von innen durchsichtig
     });
   }
 
@@ -264,16 +379,17 @@
     cloth(box(parent, GLOVE, 0.02, 0.022, 0.056, x + (to.x < 0 ? 0.034 : -0.034), y + 0.036, z - 0.012, 0.2), GLOVE);          // Daumen
     const outside = to.x < 0 ? -1 : 1;
     cloth(box(parent, KNUCKLE, 0.012, 0.046, 0.034, x + outside * 0.036, y + 0.004, z - 0.006), KNUCKLE);                     // Knöchelschutz
-    const along = (color, size, length, share) => {
-      const part = cloth(box(parent, color, size, size, length, 0, 0, 0), color);
+    const along = (color, size, length, share, wide = size) => {   // wide: Dicke am Ende zur Schulter hin
+      const part = cloth(new THREE.Mesh(new THREE.CylinderGeometry(wide / 2, size / 2, length, 16, 1).rotateX(Math.PI / 2).rotateZ(Math.PI / 16), null), color);
+      parent.add(part);
       part.position.copy(from).lerp(to, share);
       part.lookAt(to);
       return part;
     };
     const reach = from.distanceTo(to);
-    along(SLEEVE, 0.066, reach, 0.58).userData.sleeve = true;
-    along(KNUCKLE, 0.074, 0.03, 0.04 / reach + 0.05);   // Bündchen
-    along(CUFF, 0.071, 0.045, 0.11 / reach + 0.05);
+    along(SLEEVE, 0.07, reach, 0.58, 0.1).userData.sleeve = true;
+    along(KNUCKLE, 0.08, 0.03, 0.04 / reach + 0.05);   // Bündchen
+    along(CUFF, 0.079, 0.045, 0.11 / reach + 0.05, 0.083);
   };
 
   function buildAR15() {

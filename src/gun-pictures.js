@@ -40,6 +40,7 @@
       const { group } = model;
       FPS.attachments.dress(model, id, FPS.attachments.list(id));
       FPS.viewmodelKit.tone(group);
+      if (model.animate) model.animate({ reload: 0, ammo: 1, sinceShot: 9, time: 0, dt: 0 });   // Ruhelage, sonst liegt etwa die Sehne der Armbrust quer
       const hide = [];
       group.traverse((o) => { if (o.userData.hand || (o.isMesh && o.material.isShaderMaterial) || o.isSprite) hide.push(o); });
       for (const o of hide) o.removeFromParent();
