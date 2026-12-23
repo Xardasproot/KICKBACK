@@ -40,7 +40,7 @@
     proneHeight: 0.6,
     lean: { reach: 0.44, tilt: 0.2 },
 
-    stamina: { sprint: 0.075, jump: 0.13, mantle: 0.1, recover: 0.085, rest: 0.6, breath: 0.17 },   // Anteil pro Sekunde oder Aktion; rest = Pause vor dem Erholen (s)
+    stamina: { sprint: 0.0625, jump: 0.11, mantle: 0.085, recover: 0.085, rest: 0.6, breath: 0.17 },   // Anteil pro Sekunde oder Aktion; rest = Pause vor dem Erholen (s)
     // Schwanken der Waffe (Radiant). Faktoren je Haltung; tired/arm/hurt kommen dazu, breath = Luft angehalten
     sway: { base: 0.0026, crouch: 0.62, prone: 0.22, bipod: 0.5, tired: 2.6, arm: 1.9, move: 2.2, suppressed: 0.006, breath: 0.12 },
     // Rückstoß-Faktoren je Haltung
