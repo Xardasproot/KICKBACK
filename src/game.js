@@ -188,7 +188,8 @@
   weapons.isBusy = (w) => (!!w.cfg.orbital && orbital.active) || (!!(w.cfg.moon || w.cfg.bang) && skyBusy());
 
   // ---------- Gunship-Killstreak ----------
-  const gunship = new FPS.Gunship({ scene, camera, canvas, targets, world, debris, smoke, decals, explosions, tracers, sound, hud, player, hot: () => net.hittables() });
+  const gunship = new FPS.Gunship({ scene, camera, canvas, targets, world, debris, smoke, decals, explosions, tracers, sound, hud, player, match: () => match,
+    hot: () => net.hittables((id) => !(match.real && match.teams && match.teamOf(id) === match.teamOf(net.peer.id))) });   // im Krieg glühen nur Gegner
   const missile = new FPS.Missile(gunship);   // Rakete: kleinere Killstreak auf dem Weg zum Gunship
   const streakNeeded = FPS.CONFIG.gunship.kills;
   let streak = 0;
@@ -217,10 +218,19 @@
     if (streak >= streakNeeded || before < missileReady() + runReady() + mgReady()) sound.streakReady();
   };
 
+  let airHush = 0;           // Sekunden, in denen Kills aus Gunship und Rakete noch eintreffen
   /** Gunship oder Rakete rufen und, solange sie fliegen, statt des Spielers steuern. Liefert true, wenn eins fliegt. */
   function gunshipFrame(dt, realDt) {
     showStreak();
-    if (match.unarmed || match.real) return false;   // ernste Modi: G und X gehören den Granaten
+    airHush = gunship.active || missile.active ? 1 : airHush - dt;
+    if (match.unarmed) return false;
+    if (match.real) {   // gerufen wird mit Funkpunkten (tactics.js); wer am Boden stirbt, verliert die Steuerung
+      if (match.dead > 0) { gunship.exit(); missile.exit(); }
+      if (gunship.active && input.pressed.has('KeyG')) gunship.exit();
+      if (missile.active) missile.update(dt, input); else if (gunship.active) gunship.update(dt, input); else return false;
+      hud.update(realDt, { weapons, player, camera, rig });
+      return true;
+    }
     if (match.dead > 0 && !gunship.active && !missile.active) return false;
     if (input.pressed.has('KeyG') && !missile.active) {
       if (gunship.active) {
@@ -528,7 +538,8 @@
   // Gunship im Multiplayer: Einschläge treffen Mitspieler, die anderen sehen die Explosion.
   const GUNSHIP_DAMAGE = { 25: 34, 40: 75, 105: 160, m: 250 };   // m = Rakete
   gunship.ctx.onImpact = (point, gun) => {
-    match.blast(point, gun, GUNSHIP_DAMAGE[gun.id], gun.id === 'm' ? 'missile' : 'gunship');
+    const above = match.real && point.clone().setY(point.y + 0.6);
+    match.blast(above || point, gun, match.real ? gun.damage : GUNSHIP_DAMAGE[gun.id], gun.id === 'm' ? 'missile' : 'gunship', above ? (body) => artillery.covered(above, body) : null);
     const at = point.toArray().map((v) => Math.round(v * 100) / 100);
     net.event({ e: 'shot', a: [...at, ...at], w: `gs${gun.id}` });
   };
@@ -567,7 +578,7 @@
     if (msg.e === 'proj' || msg.e === 'bang') return projectiles.receive(id, msg);
     if (msg.e === 'seat' || msg.e === 'veh' || msg.e === 'gun' || msg.e === 'vhit' || msg.e === 'vh') return vehicles.receive(id, msg);
     if (msg.e === 'a10') return gunrun.receive(id, msg);
-    if (msg.e === 'spot' || msg.e === 'uav' || msg.e === 'plane') return tactics.receive(id, msg);
+    if (msg.e === 'spot' || msg.e === 'uav' || msg.e === 'air' || msg.e === 'plane') return tactics.receive(id, msg);
     if (msg.e === 'chaos' || msg.e === 'infect') return match.party.receive(msg);
     if (msg.e === 'round') return rounds.receive(msg);
     if (msg.e === 'bridge') return match.express.start();
@@ -705,7 +716,10 @@
     menu.setMatch(true, (id) => match.allowed(id));
     if (net.hosting && bots.list.length) bots.start();
   };
+  match.airborne = () => gunship.active || missile.active;
   match.onRespawn = () => {
+    equip();
+    deployed = playing;   // wer beim Einstieg im Menü ist, darf noch zu Ende wählen
     weapons.refill();
     tactics.refill();
     if (match.sim) soldier.reset();
@@ -750,7 +764,22 @@
   let primary = 'ar15';
   let simShown = 0;         // 0 normal, 1 REALISTIC, 2 MAYHEM
   let borrowed = false;
-  const secondary = () => (match.sim ? menu.side : 'deagle');   // in REALISTIC wählbar
+  let sidearm = 'pistol';
+  const secondary = () => (match.sim ? sidearm : 'deagle');   // in REALISTIC wählbar
+  // Im Match kämpft man mit dem, womit man eingestiegen ist: Was man im Menü wählt, gilt ab dem nächsten Leben.
+  let deployed = false;
+  const unfitted = new Set();   // Waffen mit geänderten Aufsätzen
+  const locked = () => !!match.mode && deployed && match.mode !== 'drill';
+  function equip() {
+    if (menu.selected && match.allowed(menu.selected)) { if (ownGun) ownGun = menu.selected; else primary = menu.selected; }
+    sidearm = menu.side;
+    FPS.milsim.role = menu.role;
+    for (const id of unfitted) weapons.weapons[id].fit();
+    unfitted.clear();
+    weapons.select(match.forced || primary);
+    if (playing) hud.setWeapon(weapons.current.cfg);
+  }
+  const choose = () => { if (!locked()) equip(); };
   function swapWeapon() {
     if (match.forced) return;
     const held = weapons.current.cfg.id;
@@ -777,8 +806,8 @@
     scene, world, player, net, match, targets, sound, hud, rig, weapons, camera,
     eye: eyePosition,
     aim: () => new THREE.Vector3(0, 0, -1).applyQuaternion(rig.aimQuaternion(player, aim)),
-    ready: mgReady,
-    used: () => { mgUsed = true; },
+    ready: () => (match.real ? tactics.can('mg') : mgReady()),
+    used: () => { if (match.real) tactics.pay('mg'); else mgUsed = true; },
     dust: (at) => dustRing(at, 24, 5, 0.4),
     shoot: (origin, start, direction, turret) => {
       if (match.sim) return heavyShot(origin, start, direction, turret);
@@ -822,6 +851,10 @@
   const gunrun = new FPS.GunRun({ scene, world, net, match, targets, artillery, explosions, debris, smoke, tracers, sound, rig, hud, camera });
   const tactics = match.tactics = new FPS.Tactics({
     scene, world, net, match, player, bots: () => bots, vehicles, artillery, projectiles, gunrun, sound, hud, camera, aimPoint,
+    air: {
+      busy: () => airHush > 0 || !!(turrets.mounted && turrets.mounted.mine),
+      launch: (id) => { weapons.cancelCharge(); (id === 'gunship' ? gunship : missile).enter(); }
+    },
     streak: { ready: runReady, spend: () => { runUsed = true; showStreak(); } },
     eye: eyePosition,
     aim: () => new THREE.Vector3(0, 0, -1).applyQuaternion(rig.aimQuaternion(player, aim))
@@ -898,7 +931,9 @@
   const menu = new FPS.Menu({
     sound, input, video,
     onBots: (count, level) => bots.setup(count, level),
-    onFit: (id) => weapons.weapons[id].fit(),
+    onFit: (id) => { unfitted.add(id); choose(); },
+    onGear: choose,
+    note: () => (!locked() || match.forced ? '' : match.dead > 0 ? 'Pick your gear for the next life.' : `You keep your ${FPS.gun(primary).name} until you die. What you pick here counts from your next life.`),
     net,
     onMap: loadMap,
     onMatch: (mode) => {
@@ -911,14 +946,14 @@
       match.stop();
       match.onEnd();
     },
-    onSelect: (id) => {
+    onSelect: () => {
       sound.unlock();
-      weapons.select(primary = id);
+      choose();
       sound.select();
     },
-    onStart: async (id) => {
+    onStart: async () => {
       sound.unlock();
-      weapons.select(match.forced || (primary = id));   // im Gun Game bestimmt die Stufe die Waffe
+      choose();
       if (debug) {
         setPlaying(true);
         return;
@@ -937,6 +972,7 @@
     freeze: (seconds) => { freeze = Math.max(freeze, seconds); }
   });
   const cheats = match.cheats = new FPS.Cheats({ net, match, player, weapons, gadgets, tactics, vehicles, bots, giveStreak: () => hud.onKills(streakNeeded) });
+  const rearm = new FPS.Rearm({ menu, match });
   const chat = new FPS.Chat({ net, input, sound, playing: () => playing });
   const matchJoin = net.onJoin;
   net.onJoin = (id) => {
@@ -974,6 +1010,7 @@
       tactics.placing = null;
       tacmap.big = false;
     }
+    if (value) deployed = true;
     menu.show(!value);
     hud.show(value);
     if (value) hud.setWeapon(weapons.current.cfg);
@@ -1211,6 +1248,7 @@
     hud.pull = Math.max(singularities.pullAmount, remoteNova.pullAmount);
     hud.orbital = moonfall.status || remoteMoon.status || bigbang.status || remoteBang.status || orbital.status;
 
+    if (playing) rearm.update(input);
     if (playing && gunshipFrame(dt, realDt)) {
       // Das Gunship steuert die Kamera, der Spieler wartet am Boden.
     } else if (playing && match.dead > 0) {

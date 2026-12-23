@@ -175,6 +175,7 @@ h1 span { color: #ff7a3d; }
 #career { white-space: pre-line; line-height: 1.6; font-size: 13px; letter-spacing: 1px; opacity: .85; }
 #career::first-line { color: #ffd32a; font-weight: 700; }
 #career:empty { display: none; }
+#gear-note { margin: 0 0 10px; padding: 8px 14px; font-size: 15px; font-weight: 700; color: #ffd32a; background: rgba(0, 0, 0, .45); border: 2px solid #ffd32a; }
 #menu-hint { min-height: 20px; margin-top: 12px; color: #ffd32a; font-size: 14px; }
 .options { display: grid; grid-template-columns: auto 260px 64px; gap: 16px 18px; align-items: center; width: max-content; max-width: 100%; margin: 10px auto 14px; padding: 22px 26px; text-align: left; font-size: 13px; letter-spacing: 2px; background: rgba(20, 30, 48, .88); border: 3px solid #33445f; }
 .options label { display: contents; cursor: pointer; }
@@ -464,6 +465,10 @@ h1 span { color: #ff7a3d; }
 #marks small { font-size: 11px; letter-spacing: 1px; }
 #deploy { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: max-content; max-width: calc(100vw - 2 * (min(200px, 26vmin) + 44px)); }
 #deploy span { padding: 9px 14px; font-size: 14px; font-weight: 700; letter-spacing: 1px; background: rgba(10, 16, 28, .75); border: 2px solid #33445f; white-space: nowrap; }
+#rearm { position: absolute; left: 50%; bottom: 190px; transform: translateX(-50%); padding: 8px 22px 10px; text-align: center; background: rgba(10, 16, 28, .72); border: 2px solid #33445f; }
+#rearm canvas { display: block; width: 210px; height: 74px; margin: 0 auto; object-fit: contain; }
+#rearm b { display: block; font-size: 20px; letter-spacing: 2px; color: #ffd32a; }
+#rearm small { font-size: 12px; letter-spacing: 1px; opacity: .85; }
 #deploy span.on { border-color: #ffd32a; color: #ffd32a; }
 #tacmap { position: absolute; left: 22px; bottom: 22px; width: min(200px, 26vmin); height: min(200px, 26vmin); border: 2px solid rgba(255, 255, 255, .35); opacity: .92; }
 #tacmap.full { left: 50%; bottom: 50%; width: 76vmin; height: 76vmin; transform: translate(-50%, 50%); opacity: .96; z-index: 3; }
@@ -472,6 +477,7 @@ h1 span { color: #ff7a3d; }
 #hud.real #streak { display: block; }
 #hud.real #streak :is(span, .bar) { display: none; }
 #hud.real #streak { opacity: .9; }
+#hud.real.gunship #streak, #hud:has(#match-banner:not(.hidden)) #streak { display: none; }
 #hud:is(.gunship, .spotting) :is(#tacmap, #marks, #conquest) { display: none; }
 .cards { flex-wrap: wrap; justify-content: center; }
 .card { flex: 1 1 190px; max-width: 260px; }
@@ -494,7 +500,7 @@ h1 span { color: #ff7a3d; }
 }
 /* Große Bildschirme: Anzeige und Menü mitwachsen lassen. Marken, Fadenkreuz und Vollbild-Effekte rechnen in Pixeln und bleiben. */
 @media (min-height: 1250px) and (min-width: 2000px) {
-  :is(#match, #match-banner, #announce, #death, #bomb-alert, #power, #mg, #arty, #arty-sight span, #arty-sight i, #toy, #ride-hint, #vehicle, #medic, #conquest, #deploy, #tacmap, #charge, #uplink, #wallrun, #move, #reload, #score, #ammo, #help), .panel, #chat { zoom: 1.4; }
+  :is(#match, #match-banner, #announce, #death, #bomb-alert, #power, #mg, #arty, #arty-sight span, #arty-sight i, #toy, #ride-hint, #vehicle, #medic, #conquest, #deploy, #rearm, #tacmap, #charge, #uplink, #wallrun, #move, #reload, #score, #ammo, #help), .panel, #chat { zoom: 1.4; }
   #tacmap.full { zoom: 1; }   /* rechnet schon in Fensterhöhe */
 }
 

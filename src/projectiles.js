@@ -110,7 +110,7 @@
       }
       if (cfg.sting) {
         for (let i = 0; i < 5; i++) smoke.spawn(at, new THREE.Vector3(rand(-2, 2), rand(0, 2), rand(-2, 2)), { size: rand(0.06, 0.14), life: rand(0.2, 0.4), color: 0xffc312 });
-        sound.place(at, () => sound.buzz(distance));
+        sound.place(at, () => sound.sting(distance));
         return;
       }
       if (kind === 'bowling') sound.place(at, () => sound.pins(distance));
@@ -263,7 +263,7 @@
 
     /** Hornisse: dreht im Flug auf den nächsten Gegner ein. */
     seek(p, dt) {
-      if ((p.look = (p.look || 0) - dt) <= 0) { p.look = 0.25; p.to = this.prey(p, 45); if (Math.random() < 0.15) this.ctx.sound.buzz(p.at.distanceTo(this.ctx.camera.position)); }
+      if ((p.look = (p.look || 0) - dt) <= 0) { p.look = 0.25; p.to = this.prey(p, 45); if (Math.random() < 0.15) this.ctx.sound.sting(p.at.distanceTo(this.ctx.camera.position)); }
       if (p.to) p.v.lerp(p.to.clone().setY(p.to.y + 1.1).sub(p.at).setLength(p.cfg.speed), 1 - Math.exp(-p.cfg.seek * dt));
     }
 

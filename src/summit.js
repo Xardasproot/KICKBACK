@@ -656,10 +656,10 @@
   FPS.MAPS.summit = {
     name: 'COLD SUMMIT', sim: true, step: 'snow', old: true,
     info: 'The biggest map: 640 × 640 m of jagged mountains with a fortress inside. Winding tunnels on four levels, casemates with guns and machine guns that fire out of the rock, batteries, two passes and a cable car to the summit. Ski down the slopes, ride the ropes and the mine train, burn the enemy shell store, break the ice under a tank. Watch out for blizzards and avalanches. Matches run twice as long here: 100 kills in TEAM BATTLE, 500 tickets in CONQUEST.',
-    half: HALF, sky: 0xb4c3d1, dusk: true, fog: [90, 470], sides: true, long: 2, weather: 'snow', roof: 230, not: ['convoy'], front: 105, blizzard: true, skis: true,
+    half: HALF, sky: 0xb4c3d1, dusk: true, fog: [90, 470], sides: true, weather: 'snow', roof: 230, not: ['convoy'], front: 105, blizzard: true, skis: true,
     spawns: [[0, 146, 0], [0, -146, Math.PI], [-20, 148, 0], [20, -148, Math.PI], [22, 150, 0], [-22, -150, Math.PI], [-10, 156, 0], [10, -156, Math.PI], [12, 158, 0], [-12, -158, Math.PI], [40, 162, 0], [-40, -162, Math.PI]],
     zone: [0, 0, TOP, 8], stand: [0, 128, 0],
-    push: { tickets: 110, reward: 12, pace: 0.36, hold: 0 },   // BREAKTHROUGH: lange Wege, Verteidiger kommen sonst zu spät (long verdoppelt noch)
+    push: { tickets: 130, reward: 14, pace: 0.3, hold: 0 },   // BREAKTHROUGH: lange Wege, Verteidiger kommen sonst zu spät
     flags: FLAGS, lakes: LAKES.flatMap(([x, z, r]) => [[x, z, r], [-x, -z, r]]), peaks: PEAKS.flatMap(([x, z]) => [[x, z], [-x, -z]]),
     rooms: ROOMS.flatMap((r) => [1, -1].map((s) => [r.name.toUpperCase(), (r.x0 + r.x1) / 2 * s, (r.z0 + r.z1) / 2 * s, r.y])).filter(([name], i) => name !== 'GUARD' && (name !== 'HALL' || i === 0)),
     names: [['SUMMIT', 0, 16], ['WEST PASS', -135, 0], ['EAST PASS', 135, 0], ['RED HQ', 0, 266], ['BLUE HQ', 0, -266], ['RED VILLAGE', 62, 172], ['BLUE VILLAGE', -62, -172]],

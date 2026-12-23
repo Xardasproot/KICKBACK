@@ -147,11 +147,23 @@ FPS.CONFIG = {
   revive: { time: 2, reach: 2.4, hp: 50, skip: 2.5, help: 14, show: 70 },
 
   // Modus CONQUEST. captureTime: Sekunden von neutral bis erobert (allein), bleedTime: Takt, in dem das schwächere Team Tickets verliert.
-  conquest: { tickets: 250, captureTime: 9, maxCrew: 3, bleedTime: 5 },
+  conquest: { tickets: 500, captureTime: 9, maxCrew: 3, bleedTime: 5 },
   // BREAKTHROUGH: Tickets der Angreifer, Nachschub pro eroberter Flagge; pace = so viel schneller als in CONQUEST wechselt eine Flagge; Maps überschreiben Werte mit push: {…}; hold = so viele Sekunden länger warten Verteidiger auf den Wiedereinstieg; line = Grenze des mittleren Abschnitts (Anteil der halben Map)
   breakthrough: { tickets: 140, reward: 24, pace: 0.75, hold: 8, line: 0.1 },
   // Unterstützung in REALISTIC und CONQUEST: Kosten in Punkten (Kill 1, Flagge 2, Fahrzeug 2), dazu Granaten pro Leben. boing: Sekunden zwischen zwei Schleudergranaten.
-  support: { recon: 2, barrage: 4, strike: 6, gunrun: 5, max: 9, reconTime: 25, shells: 10, spotTime: 7, frags: 2, smokes: 1, boing: 5 },
+  support: { recon: 2, barrage: 4, strike: 6, gunrun: 5, max: 9, reconTime: 25, shells: 10, spotTime: 7, frags: 2, smokes: 1, boing: 5,
+    // Killstreaks des Movement Shooters im Krieg: Preis in Punkten, schwächer als dort, Wände und Dächer schützen, Kills damit bringen keine Punkte.
+    mg: 5, missile: 5, gunship: 9,
+    rocket: { id: 'm', radius: 6.5, damage: 130, fade: 0.9, vehicle: 260, launchSpeed: 18, launchLift: 11 },
+    plane: {
+      duration: 12,
+      guns: [
+        { id: '25', name: '25 MM', auto: true, interval: 0.11, spread: 0.012, velocity: 520, radius: 1.6, damage: 16, fade: 0.6, vehicle: 6, launchSpeed: 4, launchLift: 2, kick: 0.08, tracer: 0.12 },
+        { id: '40', name: '40 MM', auto: false, interval: 0.9, spread: 0.004, velocity: 380, radius: 3.5, damage: 60, fade: 0.8, vehicle: 45, launchSpeed: 10, launchLift: 6, kick: 0.35, tracer: 0.22 },
+        { id: '105', name: '105 MM', auto: false, interval: 5, spread: 0, velocity: 240, radius: 7, damage: 115, fade: 0.9, vehicle: 190, launchSpeed: 18, launchLift: 11, kick: 1, tracer: 0 }
+      ]
+    }
+  },
 
   // Geschosse mit Flugbahn. vehicle: Schaden an Fahrzeugen, cover: Wände schützen, soft: bricht keine Mauern, jump: Schub für den Schützen selbst (m/s)
   projectiles: {

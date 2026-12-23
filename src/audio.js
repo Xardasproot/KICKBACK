@@ -92,7 +92,7 @@
     }
     bowl() { this.tone({ from: 150, to: 55, duration: 0.25, gain: 0.9 }); this.click(420, 0, 0.6); }
     pins(distance) { const g = Math.max(0, 1 - distance / 110); if (g > 0.04) for (let i = 0; i < 10; i++) this.click(900 + Math.random() * 1500, Math.random() * 0.4, 0.7 * g); }
-    buzz(distance = 0) { const g = Math.max(0, 1 - distance / 35); if (g > 0.05) this.tone({ wave: 'sawtooth', from: 210 + Math.random() * 70, to: 170, duration: 0.22, gain: 0.11 * g }); }
+    sting(distance = 0) { const g = Math.max(0, 1 - distance / 35); if (g > 0.05) this.tone({ wave: 'sawtooth', from: 210 + Math.random() * 70, to: 170, duration: 0.22, gain: 0.11 * g }); }
     moo(distance) { const g = Math.max(0, 1 - distance / 130); if (g > 0.05) { this.tone({ wave: 'sawtooth', from: 150, to: 105, duration: 1.1, gain: 0.3 * g, wet: 0.4 }); this.tone({ wave: 'square', from: 76, to: 54, duration: 1.1, gain: 0.12 * g }); } }
     siren() { for (const [from, to, delay] of [[280, 620, 0], [620, 280, 1.5]]) this.tone({ wave: 'sawtooth', from, to, duration: 1.6, gain: 0.22, delay, wet: 0.5 }); }
     doom(distance) { const g = 1 / (1 + distance / 160); this.noise({ duration: 5, gain: 1.3 * g, from: 300, to: 30, delay: 0.2, long: 1 }); this.tone({ from: 52, to: 18, duration: 4, gain: 1.4 * g, delay: 0.1 }); }
@@ -143,6 +143,11 @@
       this.tone({ from: 210, to: 55, duration: 0.16, gain: 0.7 });
       this.tone({ wave: 'triangle', from: 1320, duration: 0.07, gain: 0.2, delay: 0.03 });
       this.tone({ wave: 'triangle', from: head ? 2640 : 1980, duration: 0.14, gain: 0.2, delay: 0.09, wet: 0.2 });
+    }
+    /** Bestätigung eines Abschusses in den ernsten Kriegsmodi. */
+    killTick() {
+      this.tone({ from: 170, to: 70, duration: 0.09, gain: 0.6 });
+      this.tone({ wave: 'triangle', from: 940, to: 760, duration: 0.06, gain: 0.22, delay: 0.015 });
     }
     heartbeat() { for (const delay of [0, 0.17]) this.tone({ from: delay ? 62 : 74, to: 38, duration: 0.13, gain: delay ? 0.5 : 0.75, delay }); }
     /** Kugel zischt am Kopf vorbei. */

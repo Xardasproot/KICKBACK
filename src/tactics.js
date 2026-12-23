@@ -9,6 +9,10 @@
     { id: 'barrage', key: 'Digit4', name: 'BARRAGE', cost: CFG.barrage, radius: 15 },
     { id: 'strike', key: 'Digit5', name: 'AIRSTRIKE', cost: CFG.strike, radius: 9, line: 64 },
     { id: 'gunrun', key: 'KeyJ', name: 'GUN RUN', cost: CFG.gunrun, radius: FPS.CONFIG.gunrun.width / 2, line: FPS.CONFIG.gunrun.length },
+    // Killstreaks des Movement Shooters: selbst bedient statt gerufen; low: geht auch unter der Erde
+    { id: 'mg', key: 'KeyI', name: 'HEAVY MG', cost: CFG.mg, own: true, low: true },
+    { id: 'missile', key: 'KeyU', name: 'MISSILE', cost: CFG.missile, own: true },
+    { id: 'gunship', key: 'KeyP', name: 'GUNSHIP', cost: CFG.gunship, own: true },
     // nur MAYHEM
     { id: 'piano', key: 'Digit8', name: 'PIANO', cost: 1, radius: 6, fun: true },
     { id: 'napalm', key: 'Digit9', name: 'NAPALM', cost: 3, radius: 7, line: 70, fun: true },
@@ -16,7 +20,7 @@
   ];
 
   class Tactics {
-    /** ctx: { scene, world, net, match, player, bots(), vehicles, artillery, projectiles, gunrun, streak, sound, hud, camera, eye, aim, aimPoint } – streak: { ready(), spend() } des Movement Shooters */
+    /** ctx: { scene, world, net, match, player, bots(), vehicles, artillery, projectiles, gunrun, streak, air, sound, hud, camera, eye, aim, aimPoint } – streak: { ready(), spend() } des Movement Shooters */
     constructor(ctx) {
       this.ctx = ctx;
       this.spots = new Map();     // Spieler-ID → Sekunden, die er noch markiert ist
@@ -58,12 +62,20 @@
     }
 
     /** Rufe, die es in diesem Modus gibt. */
-    get calls() { return this.ctx.match.steps ? [] : CALLS.filter((c) => !c.fun || this.ctx.match.fun); }
+    get calls() {
+      const { match, world } = this.ctx;
+      const low = (FPS.MAPS[world.mapId].roof ?? 90) < 20;   // U-Bahn und Zug: keine Sicht von oben
+      return match.steps ? [] : CALLS.filter((c) => (!c.fun || match.fun) && !(c.own && !c.low && low));
+    }
+
+    can(id) { const kind = this.calls.find((c) => c.id === id); return !!kind && this.points >= this.price(kind); }
+    pay(id) { this.points -= this.price(CALLS.find((c) => c.id === id)); }
 
     /** Der OFFICER der Kriegssimulation zahlt einen Punkt weniger. */
     price(kind) { return Math.max(1, kind.cost - (this.ctx.match.sim ? FPS.milsim.role.cost : 0)); }
 
-    earn(n) { if (!this.ctx.match.steps) this.points = Math.min(CFG.max, this.points + n); }
+    /** Kills mit Rakete, Gunship und eigenem MG zahlen nicht auf den nächsten Ruf ein. */
+    earn(n) { if (!this.ctx.match.steps && !this.ctx.air.busy()) this.points = Math.min(CFG.max, this.points + n); }
 
     /** Kennt mein Team gerade den Ort dieses Gegners? */
     known(id) { return this.spots.has(id); }
@@ -106,6 +118,12 @@
         if (match.sim) match.soldier.contact(net.remotes.get(msg.to).group.position, match.nameOf(id)); else this.mark(msg.to);
       }
       if (msg.e === 'uav' && this.friend(id)) { this.uav = CFG.reconTime; match.log(`${match.nameOf(id)} called RECON`); }
+      if (msg.e === 'air' && (msg.n === 0 || msg.n === 1)) {
+        const name = msg.n ? 'GUNSHIP' : 'MISSILE';
+        if (this.friend(id)) return match.log(`${match.nameOf(id)} called a ${name}`);
+        match.announce(`ENEMY ${name} – GET UNDER A ROOF`);
+        this.ctx.sound.siren();
+      }
       if (msg.e === 'plane' && Array.isArray(msg.a) && msg.a.length === 4 && msg.a.every(Number.isFinite)) this.plane(msg.a[0], msg.a[1], Math.atan2(msg.a[2], msg.a[3]));
     }
 
@@ -188,9 +206,15 @@
       if ((input.pressed.has('KeyG') || input.pressed.has('KeyH')) && this.cooldown <= 0) { if (this.frags > 0) { this.frags--; throwIt('frag'); } else sound.empty(); }
       if (input.pressed.has('KeyX') && this.cooldown <= 0) { if (this.smokes > 0) { this.smokes--; throwIt('smoke'); } else sound.empty(); }
       for (const kind of this.calls) {
-        if (!input.pressed.has(kind.key)) continue;
+        if (!input.pressed.has(kind.key) || kind.id === 'mg') continue;   // das MG stellt turret.js auf
         if (this.placing === kind) this.placing = null;
         else if (this.points < this.price(kind)) sound.empty();
+        else if (kind.own) {
+          this.placing = null;
+          this.pay(kind.id);
+          this.ctx.net.event({ e: 'air', n: kind.id === 'gunship' ? 1 : 0 });
+          return this.ctx.air.launch(kind.id);
+        }
         else if (kind.radius) this.placing = kind;
         else this.call(kind);
       }

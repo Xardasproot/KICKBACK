@@ -19,9 +19,9 @@
     && Object.entries(FPS.MODES).every(([id, mode]) => !mode.map || fits(id, mode.map)), 'menu: fits');
   // Kurzbeschreibung auf den Modus-Knöpfen der Kriegssimulation
   const MODE_TAGS = {
-    real: 'Red vs Blue, first to 50 kills', conq: 'Capture flags, drive tanks', brk: 'Attack or hold, sector by sector', convoy: 'Escort or stop the truck',
+    real: 'Red vs Blue, 20 minutes', conq: 'Capture flags, drive tanks', brk: 'Attack or hold, sector by sector', convoy: 'Escort or stop the truck',
     elim: 'Rounds without respawn', sab: 'Plant or defuse the charge', wave: 'Survive 8 waves', dead: '10 waves of zombies',
-    drill: 'Try every weapon in peace', mad: 'All weapons, crazy events', race: 'New weapon every second kill'
+    drill: 'Try every weapon in peace', mad: 'All weapons, crazy events', race: 'New weapon every third kill'
   };
   // Waffen der Kriegssimulation nach Art, damit nie alle auf einmal zu sehen sind
   const GUN_GROUPS = {
@@ -76,7 +76,7 @@
   console.assert(loadSetting({ id: '__test', value: 7 }) === 7, 'loadSetting default');
 
   class Menu {
-    constructor({ net, sound, input, video, onSelect, onStart, onMap, onMatch, onStop, onFit, onBots }) {
+    constructor({ net, sound, input, video, onSelect, onStart, onMap, onMatch, onStop, onFit, onBots, onGear, note }) {
       this.net = net;
       net.onChange = () => this.info();
       this.root = document.getElementById('menu');
@@ -211,6 +211,9 @@
       this.buildGear();
       this.cards = [...this.root.querySelectorAll('.card:not(.side)')];
       this.onSelect = onSelect;
+      this.onGear = onGear;      // Zweitwaffe oder Rolle gewählt
+      this.note = note;          // Hinweis, wenn die Wahl erst im nächsten Leben gilt
+      this.gearNote = document.getElementById('gear-note');
       for (const card of this.cards) card.addEventListener('click', () => this.select(card.dataset.weapon));
       this.onFit = onFit;
       this.showParts('deagle');   // die Zweitwaffe ist immer dabei, auch bevor eine Hauptwaffe gewählt ist
@@ -382,13 +385,14 @@
 
     /** Reiter mit der jeweiligen Wahl darunter; nur die, die der Modus braucht. */
     drawGear() {
+      this.showNote();
       const gun = (id) => (id ? FPS.gun(id).name : '–');
       const fitted = [this.selected, this.sim ? this.side : 'deagle'].reduce((n, id) => n + (id ? FPS.attachments.list(id).length : 0), 0);
       const tabs = [
         this.armed && ['weapon', 'WEAPON', gun(this.selected)],
         this.armed && this.sim && ['side', 'SIDEARM', gun(this.side)],
         this.armed && ['parts', 'ATTACHMENTS', fitted ? `${fitted} fitted` : 'none'],
-        this.sim && ['role', 'ROLE', FPS.milsim.role.name],
+        this.sim && ['role', 'ROLE', this.role.name],
         ['keys', 'CONTROLS', 'all keys']
       ].filter(Boolean);
       if (!tabs.some(([id]) => id === this.gear)) this.gear = tabs[0][0];
@@ -412,7 +416,7 @@
       const key = FPS.keys.name;
       const war = isWar(this.net.gameMode);
       const skis = FPS.MAPS[this.net.map].skis ? [[key('KeyK'), 'Skis on or off · look downhill to ride, S brakes']] : [];
-      const both = [...skis, [key('KeyF'), 'Machine gun, artillery · hold: revive a mate'], [key('KeyE'), 'Get into or out of a vehicle'], ['3 / 4 / 5', 'Recon, barrage, air strike'], [key('KeyJ'), 'A-10 gun run'], ['1 / 2 / WHEEL', 'Switch weapon'], [key('KeyM'), 'Big map'], [key('KeyN'), 'Hold: scoreboard'], ['ENTER', 'Chat (with friends)'], ['TAB / ESC', 'This menu']];
+      const both = [...skis, [key('KeyF'), 'Machine gun, artillery · hold: revive a mate'], [key('KeyE'), 'Get into or out of a vehicle'], ['3 / 4 / 5', 'Recon, barrage, air strike'], [key('KeyI'), 'Heavy MG you place yourself'], [key('KeyU'), 'Guided missile'], [key('KeyP'), 'Gunship'], [key('KeyJ'), 'A-10 gun run'], ['1 / 2 / WHEEL', 'Switch weapon'], [key('KeyM'), 'Big map'], [key('KeyN'), 'Hold: scoreboard'], ['ENTER', 'Chat (with friends)'], ['TAB / ESC', 'This menu']];
       const wasd = [['KeyW', 'KeyA', 'KeyS', 'KeyD'].map(key).join(' '), 'Move'];
       const { KILLS } = FPS.Missile;
       const climb = [`HOLD ${key('Space')}`, 'Climb a ledge (with W)'];
@@ -468,9 +472,10 @@
     }
 
     pickRole(id) {
-      FPS.milsim.role = FPS.milsim.ROLES[id];
+      this.role = FPS.milsim.ROLES[id];
       for (const b of this.roles.children) b.setAttribute('aria-checked', String(b.dataset.role === id));
       try { localStorage.setItem('kickback.role', id); } catch (err) { /* kein Speicher verfügbar */ }
+      this.onGear?.();   // fehlt noch, während das Menü entsteht
       this.drawGear();
     }
 
@@ -478,6 +483,7 @@
       this.side = id;
       try { localStorage.setItem('kickback.sidearm', id); } catch (err) { /* kein Speicher verfügbar */ }
       this.markSide();
+      this.onGear();
       this.showParts(this.selected || id);
     }
 
@@ -493,8 +499,8 @@
       this.startButton.disabled = false;
       this.info();
       this.hint.textContent = '';
-      this.showParts(id);
       this.onSelect(id);
+      this.showParts(id);
     }
 
     deselect() {
@@ -789,6 +795,21 @@
     show(visible) {
       this.root.classList.toggle('hidden', !visible);
       if (visible) this.hint.textContent = '';
+      this.showNote();
+    }
+
+    showNote() {
+      if (!this.note) return;   // Menü entsteht gerade
+      const text = this.note();
+      this.gearNote.textContent = text;
+      this.gearNote.classList.toggle('hidden', !text);
+    }
+
+    /** Wählbare Hauptwaffen nach Art: [[Art, [Waffen]]]. */
+    get choices() {
+      const ids = this.cards.filter((c) => c.classList.contains('sim') === !!this.sim && !c.disabled && !c.classList.contains('hidden')).map((c) => c.dataset.weapon);
+      if (!this.sim) return [['', ids]];
+      return Object.entries(GUN_GROUPS).map(([group, list]) => [group, list.filter((id) => ids.includes(id))]).filter(([, list]) => list.length);
     }
 
     message(text) {

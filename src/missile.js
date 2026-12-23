@@ -33,7 +33,10 @@
       this.active = true;
       this.time = CFG.time;
       this.speed = CFG.speed;
-      this.pos.set(p.position.x * 0.4, CFG.altitude, p.position.z * 0.4);
+      this.real = this.ctx.match().real;   // Krieg: senkrecht über dem Rufer, über Berge hinweg, schwächere Ladung
+      this.gun = this.real ? FPS.CONFIG.support.rocket : GUN;
+      if (this.real) this.pos.copy(p.position).setY(this.gs.ceiling(p.position, 60) + CFG.altitude);
+      else this.pos.set(p.position.x * 0.4, CFG.altitude, p.position.z * 0.4);
       this.yaw = p.yaw;
       this.pitch = -1.25;
       this.gs.thermal(true);
@@ -79,7 +82,7 @@
       if (hit) return this.impact(hit.point);
       this.pos.addScaledVector(this.dir, step);
       const near = ctx.hot().some((m) => m.getWorldPosition(new THREE.Vector3()).distanceTo(this.pos) < CFG.hitRange);
-      if (near || this.pos.y <= 0.3 || this.time <= 0 || input.pressed.has('KeyX')) return this.impact(this.pos.clone());
+      if (near || this.pos.y <= (this.real ? -40 : 0.3) || this.time <= 0 || input.pressed.has('KeyX')) return this.impact(this.pos.clone());
 
       const camera = ctx.camera;
       camera.position.copy(this.pos);
@@ -97,11 +100,11 @@
 
     impact(point) {
       const ctx = this.ctx;
-      ctx.explosions.spawn(point, UP, { radius: GUN.radius, shockwaveTime: 0.7, debris: 140 });
-      ctx.decals.spawn(point.clone().setY(Math.max(0.01, point.y)), UP, 5);
+      ctx.explosions.spawn(point, UP, { radius: this.gun.radius, shockwaveTime: 0.7, debris: 140 });
+      ctx.decals.spawn(point.clone().setY(this.real ? point.y + 0.02 : Math.max(0.01, point.y)), UP, 5);
       const { count, points } = ctx.targets.blast(point.clone().setY(point.y + 0.5), UP.clone().negate(), GUN, null);
       if (count) ctx.hud.registerHit({ points, killed: true, head: true, kills: count, label: ` ${count}× MISSILE` });
-      if (ctx.onImpact) ctx.onImpact(point, GUN);
+      if (ctx.onImpact) ctx.onImpact(point, this.gun);
       ctx.sound.gunshipImpact('105');
       this.exit();
     }

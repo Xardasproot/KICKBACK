@@ -73,7 +73,7 @@
       this.marks = [0];
       for (let i = 1; i < this.points.length; i++) this.marks.push(this.marks[i - 1] + Math.hypot(this.points[i].x - this.points[i - 1].x, this.points[i].z - this.points[i - 1].z));
       this.length = this.marks[this.marks.length - 1];
-      this.pace = clamp(this.length / CFG.ride, 0.9, 3.4);
+      this.pace = clamp(this.length / CFG.ride, 0.35, 3.4);
       Object.assign(this, { s: 0, v: 0, time: CFG.time, stage: 0, state: 'CRAWLING', sync: 0, supply: 0, spoke: -99, sound: 0 });
       this.truck = lorry();
       this.truck.traverse((m) => { if (m.isMesh && m !== this.truck.userData.mark) { m.userData.roll = true; world.solids.push(m); } });

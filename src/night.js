@@ -67,7 +67,7 @@
       const { match, scene } = this.ctx;
       this.thick = !!(match.sim && match.mode && match.rules.includes('f'));
       const { storm } = match.mountain;   // Schneesturm auf COLD SUMMIT: Sicht rund 85 m
-      const [near, far] = this.clear, goal = this.thick ? [2, 52] : [near + (4 - near) * storm, far + (85 - far) * Math.sqrt(storm)];
+      const [near, far] = this.clear, goal = match.airborne() ? [200, 800] : this.thick ? [2, 52] : [near + (4 - near) * storm, far + (85 - far) * Math.sqrt(storm)];
       if (scene.fog.near !== goal[0] || scene.fog.far !== goal[1]) [scene.fog.near, scene.fog.far] = goal;
     }
 

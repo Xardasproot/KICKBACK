@@ -4,7 +4,7 @@
   const BINDS = {
     KeyW: 'Forward', KeyS: 'Backward', KeyA: 'Left', KeyD: 'Right', Space: 'Jump', ShiftLeft: 'Sprint', KeyC: 'Crouch · Slide · Slam', KeyZ: 'Lie down',
     KeyQ: 'Dash · War: lean left, spot', KeyE: 'Hook · War: lean right, vehicle', KeyF: 'Use MG · War: revive, artillery', KeyV: 'Kick · War: knife', KeyR: 'Reload', KeyG: 'Gunship · War: grenade',
-    KeyH: 'Bounce grenade · War: bandage', KeyX: 'Missile · War: smoke', KeyB: 'Heavy MG · War: fire mode', KeyJ: 'A-10 gun run', KeyT: 'Honk · War: report contact', KeyL: 'War: night vision', KeyO: 'War: squad orders', KeyK: 'War: skis (COLD SUMMIT)', KeyM: 'Big map', KeyN: 'Scoreboard (hold)'
+    KeyH: 'Bounce grenade · War: bandage', KeyX: 'Missile · War: smoke', KeyB: 'Heavy MG · War: fire mode', KeyJ: 'A-10 gun run', KeyT: 'Honk · War: report contact', KeyL: 'War: night vision', KeyO: 'War: squad orders', KeyK: 'War: skis (COLD SUMMIT)', KeyU: 'War: guided missile', KeyI: 'War: heavy MG', KeyP: 'War: gunship', KeyM: 'Big map', KeyN: 'Scoreboard (hold)'
   };
   const held = {};      // Aktion → gedrückte Taste, nur Abweichungen vom Standard
   let actions = {};     // gedrückte Taste → Aktion
@@ -12,7 +12,8 @@
   const store = () => { try { localStorage.setItem('kickback.binds', JSON.stringify(held)); } catch (err) { /* kein Speicher verfügbar */ } };
   function rebuild() {
     actions = {};
-    for (const action of Object.keys(BINDS)) actions[keyOf(action)] = action;
+    // umbelegte zuletzt: kommt später eine Aktion mit derselben Standardtaste dazu, behält die eigene Belegung recht
+    for (const action of Object.keys(BINDS).sort((a, b) => !!held[a] - !!held[b])) actions[keyOf(action)] = action;
   }
   try {
     for (const [action, code] of Object.entries(JSON.parse(localStorage.getItem('kickback.binds')) || {})) {
@@ -52,8 +53,8 @@
     resetBinds();
     bind('KeyE', 'KeyF');
     console.assert(translate('KeyF') === 'KeyE' && translate('KeyE') === 'KeyF' && translate('Digit1') === 'Digit1', 'input: swap keys');
-    bind('KeyE', 'KeyP');
-    console.assert(translate('KeyP') === 'KeyE' && translate('KeyE') === 'KeyF' && translate('KeyF') === '', 'input: free key');
+    bind('KeyE', 'F9');
+    console.assert(translate('F9') === 'KeyE' && translate('KeyE') === 'KeyF' && translate('KeyF') === '', 'input: free key');
     for (const a of Object.keys(held)) delete held[a];
     Object.assign(held, before);
     rebuild();
@@ -73,6 +74,7 @@
       this.aim = false;
       this.dx = 0;
       this.dy = 0;
+      this.wheel = 1;             // Richtung des letzten Drehs am Mausrad
       this.onLockChange = null;
 
       window.addEventListener('keydown', (e) => {
@@ -119,7 +121,7 @@
         this.dx += e.movementX;
         this.dy += e.movementY;
       });
-      window.addEventListener('wheel', () => { if (this.locked) this.pressed.add('Wheel'); }, { passive: true });
+      window.addEventListener('wheel', (e) => { if (this.locked) { this.pressed.add('Wheel'); this.wheel = Math.sign(e.deltaY) || 1; } }, { passive: true });
       window.addEventListener('contextmenu', (e) => e.preventDefault());
       window.addEventListener('blur', () => this.reset());
 

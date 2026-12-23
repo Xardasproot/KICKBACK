@@ -55,10 +55,15 @@
 
     enter() {
       const ctx = this.ctx;
+      const { real } = ctx.match();
+      this.cfg = real ? { ...FPS.CONFIG.gunship, ...FPS.CONFIG.support.plane } : FPS.CONFIG.gunship;
       this.active = true;
       this.time = this.cfg.duration;
+      // Im Krieg kreist es um den Rufer statt um die Mitte der Map und hoch genug über Berge und Dächer
+      this.home = real ? ctx.player.position.clone().setY(this.ceiling(ctx.player.position, this.cfg.orbitRadius)) : new THREE.Vector3();
       this.angle = Math.atan2(ctx.player.position.z, ctx.player.position.x) + Math.PI;
-      this.aim.set(ctx.player.position.x * 0.5, 0, ctx.player.position.z * 0.5 - 10);
+      if (real) this.aim.copy(ctx.player.position);
+      else this.aim.set(ctx.player.position.x * 0.5, 0, ctx.player.position.z * 0.5 - 10);
       this.gun = 0;
       this.cooldowns = this.cfg.guns.map(() => 0);
       this.zoom = 0;
@@ -72,6 +77,14 @@
       ctx.sound.gunshipEnter();
       ctx.hud.flash(0.7, 6);
       this.selectGun(0);
+    }
+
+    /** Höchster Boden im Umkreis. */
+    ceiling({ x, z }, radius) {
+      const { space } = this.ctx.world;
+      let top = space.floor(x, z);
+      for (let i = 0; i < 12; i++) for (const r of [radius / 2, radius]) top = Math.max(top, space.floor(x + Math.cos(i * Math.PI / 6) * r, z + Math.sin(i * Math.PI / 6) * r));
+      return top;
     }
 
     exit() {
@@ -113,7 +126,7 @@
           let next = null;
           if (players.has(o)) next = enemyMaterial;
           else if (hot.has(o)) next = o.userData.target && o.userData.target.legs ? enemyMaterial : boardMaterial;
-          else if (o.isInstancedMesh) next = debrisMaterial;
+          else if (o.isInstancedMesh && (o === this.ctx.debris.mesh || !this.ctx.match().real)) next = debrisMaterial;   // im Krieg sind auch Bäume Instanzen
           else if (!m.transparent && !m.isMeshBasicMaterial) next = coldFor(m);
           if (!next) return;
           this.swapped.push([o, m]);
@@ -160,7 +173,7 @@
 
       // Flugbahn: Kreis über der Arena
       this.angle += dt * cfg.orbitSpeed;
-      const pos = new THREE.Vector3(Math.cos(this.angle) * cfg.orbitRadius, cfg.altitude, Math.sin(this.angle) * cfg.orbitRadius);
+      const pos = new THREE.Vector3(Math.cos(this.angle) * cfg.orbitRadius, cfg.altitude, Math.sin(this.angle) * cfg.orbitRadius).add(this.home);
 
       // Zoom (Rechtsklick)
       this.zoom += clamp((input.aim ? 1 : 0) - this.zoom, -dt * 5, dt * 5);
@@ -177,6 +190,7 @@
       const limit = FPS.CONFIG.arena.half + 15;
       this.aim.x = clamp(this.aim.x, -limit, limit);
       this.aim.z = clamp(this.aim.z, -limit, limit);
+      if (ctx.match().real) this.aim.y += (ctx.world.space.floor(this.aim.x, this.aim.z) - this.aim.y) * Math.min(1, dt * 5);   // Gelände statt ebener Arena
 
       // Kamera ausrichten, mit leichtem Schwanken und Rückstoß der Kanonen
       const dir = this.aim.clone().sub(pos).normalize();
@@ -214,7 +228,7 @@
       const dir = new THREE.Vector3(rand(-1, 1) * gun.spread, rand(-1, 1) * gun.spread, -1).normalize().applyQuaternion(ctx.camera.quaternion);
       this.raycaster.set(from, dir);
       const hit = this.raycaster.intersectObjects(ctx.world.solids.concat(ctx.targets.hittables()), false)[0];
-      const point = hit ? hit.point.clone() : from.clone().addScaledVector(dir, from.y / -Math.min(-0.05, dir.y));
+      const point = hit ? hit.point.clone() : from.clone().addScaledVector(dir, (from.y - this.home.y) / -Math.min(-0.05, dir.y));
       const normal = hit && hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : UP.clone();
       const travel = from.distanceTo(point) / gun.velocity;
       this.shells.push({ gun, point, normal, time: travel, from: from.clone(), dir });

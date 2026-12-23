@@ -398,7 +398,7 @@
 
     // ---------- Einsatzbericht ----------
     /** Zeile für das Siegerbanner. */
-    get report() {
+    get summary() {
       const r = this.tour;
       const share = r.shots ? Math.round(r.hits / r.shots * 100) : 0;
       return `AFTER-ACTION REPORT: ${r.shots} ROUNDS FIRED · ${r.hits} HITS (${share}%) · ${r.wounds} WOUNDS · ${r.treated} TREATED · ${(r.walked / 1000).toFixed(1)} km ON FOOT`;

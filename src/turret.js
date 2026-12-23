@@ -245,7 +245,8 @@
 
     /** Zu Fuß: aufstellen (B) und aufsteigen (F). Schluckt beim Aufstellen die Maustasten, damit die Waffe nicht schießt. */
     control(input) {
-      if (input.pressed.has('KeyB')) {
+      const { match } = this.ctx;
+      if (input.pressed.has(match.real ? 'KeyI' : 'KeyB')) {   // im Krieg schaltet B den Feuermodus um
         if (this.placing) this.cancel();
         else if (this.ctx.ready()) this.placing = true;
         else this.ctx.sound.empty();

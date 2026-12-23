@@ -105,9 +105,9 @@
     }
 
     /** Treffbare Teile der Mitspieler (ohne Namensschild: Sprites brauchen beim Raycast eine Kamera). */
-    hittables() {
+    hittables(wanted = () => true) {
       const list = [];
-      for (const remote of this.remotes.values()) if (!remote.stowed) remote.group.traverse((o) => { if (o.isMesh && !o.userData.xray && !o.userData.ghost) list.push(o); });   // Wallhack-Silhouette, Hut und Krone sind kein Ziel
+      for (const [id, remote] of this.remotes) if (!remote.stowed && wanted(id)) remote.group.traverse((o) => { if (o.isMesh && !o.userData.xray && !o.userData.ghost) list.push(o); });   // Wallhack-Silhouette, Hut und Krone sind kein Ziel
       return list;
     }
 

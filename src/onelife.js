@@ -20,8 +20,7 @@
     get active() { return this.ctx.match.byRounds; }
     /** Rundensiege bis zum Matchsieg. */
     get goal() { return Math.ceil(CFG.wins * (this.ctx.match.rules.includes('h') ? 0.5 : 1)); }
-    /** Sekunden pro Runde; auf großen Maps sind die Wege länger. */
-    get span() { return CFG.time * (FPS.MAPS[this.ctx.net.map]?.long || 1); }
+    get span() { return CFG.time; }
     get charge() { return this.ctx.match.charge; }   // Munitionslager im Modus SABOTAGE
 
     start() { Object.assign(this, { wins: [0, 0], round: 1, time: this.span, pause: 0, gap: 0, watching: null }); this.charge.begin(); }
@@ -53,7 +52,9 @@
       if (winner < 2) wins[winner]++;
       net.event({ e: 'round', n: winner, a: [...wins, this.round] });
       this.finish(winner, wins);
+      const lead = wins[0] === wins[1] ? -1 : wins[0] > wins[1] ? 0 : 1;
       if (winner < 2 && wins[winner] >= this.goal) match.finish(`${NAMES[winner]} TEAM`);
+      else if (match.left <= 0 && lead >= 0) match.finish(`${NAMES[lead]} TEAM`);   // Zeit um: wer nach Runden führt
       else sound.streakReady();
     }
 

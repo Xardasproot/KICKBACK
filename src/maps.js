@@ -453,7 +453,7 @@
       spawns: [[0, 180, 0], [0, -180, Math.PI], [-12, 180, 0], [12, -180, Math.PI], [12, 180, 0], [-12, -180, Math.PI], [-4, 176, 0], [4, -176, Math.PI]],
       zone: [0, 0, 0, 8],
       flags: FPS.valley.FLAGS,
-      push: { tickets: 90, reward: 20, pace: 0.32, hold: 0 },   // Angreifer haben hier Fahrzeuge
+      push: { tickets: 135, reward: 30, pace: 0.21, hold: 0 },   // Angreifer haben hier Fahrzeuge
       packs: [[6, -14], [-6, 14], [-128, 22], [128, -22], [-46, 90], [46, -90], [0, 162], [0, -162]],
       build: (w) => FPS.valley.build(w),
       targets: {}
