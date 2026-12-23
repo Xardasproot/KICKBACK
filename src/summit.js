@@ -27,8 +27,8 @@
     if (light) w.lamps.push([x, y - 0.5, z]);
   }
 
-  /** Öffnung (Tor oder Scharte), zu der die Kante mit Mittelpunkt (x, z) gehört. */
-  const doorway = (list, x, z) => list.find((g) => [1, -1].some((s) => Math.abs((x * s - g.x) * g.dx + (z * s - g.z) * g.dz) < 0.1 && Math.abs((x * s - g.x) * g.dz - (z * s - g.z) * g.dx) < g.half));
+  /** Öffnung (Tor oder Scharte), zu der die Kante mit Mittelpunkt (x, z) am Hohlraum c gehört. Die Höhe zählt mit: unter einer Kasematte kann ein Stollen liegen. */
+  const doorway = (list, x, z, c) => list.find((g) => g.y > c.y - 1.5 && g.y < c.top && [1, -1].some((s) => Math.abs((x * s - g.x) * g.dx + (z * s - g.z) * g.dz) < 0.1 && Math.abs((x * s - g.x) * g.dz - (z * s - g.z) * g.dx) < g.half));
 
   /** Stollen auskleiden: Boden, Decke und Wände, wo kein weiterer Hohlraum anschließt. */
   function line(w) {
@@ -45,12 +45,13 @@
       for (const c of spans) for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const ex = (i + 0.5 + di / 2) * CELL, ez = (j + 0.5 + dj / 2) * CELL;
         const others = (cells.get(`${i + di},${j + dj}`) || []).filter((o) => o.y < c.top && o.top > c.y);
-        if (!others.length && (doorway(GATES, ex, ez) || doorway(PORTS, ex, ez))) continue;
+        if (!others.length && (doorway(GATES, ex, ez, c) || doorway(PORTS, ex, ez, c))) continue;
         // nach oben offen: Wand bis knapp übers Gelände
         const top = c.top < Infinity ? c.top : Math.max(height(ex - dj * 1.2, ez - di * 1.2), height(ex + dj * 1.2, ez + di * 1.2)) + 0.45;
         let from = c.y;
         const want = [];
-        for (const o of others) { if (o.y > from + 0.01) want.push([from, o.y]); from = Math.max(from, o.top); }
+        // 1 m Unterschied gibt es nur auf Treppen: die Stufen füllen die Kante schon, eine Wand bündig dazu hielte beim Hochlaufen auf
+        for (const o of others) { if (o.y > from + 0.01 && o.y - c.y !== 1) want.push([from, o.y]); from = Math.max(from, o.top); }
         if (from < top - 0.01) want.push([from, top]);
         for (const [y0, y1] of want) {
           const name = `${di},${dj},${di ? i : j},${y0.toFixed(2)},${y1.toFixed(2)},${c.rock ? 1 : 0}`;
@@ -482,6 +483,7 @@
       w.root.add(mesh);
       w.solids.push(mesh);
     }
+    w.root.add(T.rims(ROCK));
     line(w);
     FPS.freezeLakes(w, FPS.MAPS.summit.lakes);
     portals(w, k);
@@ -653,8 +655,8 @@
 
   FPS.MAPS.summit = {
     name: 'COLD SUMMIT', sim: true, step: 'snow', old: true,
-    info: 'The biggest map: 640 × 640 m of jagged mountains with a fortress inside. Winding tunnels on four levels, casemates with guns and machine guns that fire out of the rock, batteries, two passes and a cable car to the summit. Ski down the slopes, ride the ropes and the mine train, burn the enemy shell store, break the ice under a tank. Watch out for blizzards and avalanches.',
-    half: HALF, sky: 0xb4c3d1, dusk: true, fog: [90, 470], sides: true, weather: 'snow', roof: 230, not: ['convoy'], front: 105, blizzard: true, skis: true,
+    info: 'The biggest map: 640 × 640 m of jagged mountains with a fortress inside. Winding tunnels on four levels, casemates with guns and machine guns that fire out of the rock, batteries, two passes and a cable car to the summit. Ski down the slopes, ride the ropes and the mine train, burn the enemy shell store, break the ice under a tank. Watch out for blizzards and avalanches. Matches run twice as long here: 100 kills in TEAM BATTLE, 500 tickets in CONQUEST.',
+    half: HALF, sky: 0xb4c3d1, dusk: true, fog: [90, 470], sides: true, long: 2, weather: 'snow', roof: 230, not: ['convoy'], front: 105, blizzard: true, skis: true,
     spawns: [[0, 146, 0], [0, -146, Math.PI], [-20, 148, 0], [20, -148, Math.PI], [22, 150, 0], [-22, -150, Math.PI], [-10, 156, 0], [10, -156, Math.PI], [12, 158, 0], [-12, -158, Math.PI], [40, 162, 0], [-40, -162, Math.PI]],
     zone: [0, 0, TOP, 8], stand: [0, 128, 0],
     flags: FLAGS, lakes: LAKES.flatMap(([x, z, r]) => [[x, z, r], [-x, -z, r]]), peaks: PEAKS.flatMap(([x, z]) => [[x, z], [-x, -z]]),

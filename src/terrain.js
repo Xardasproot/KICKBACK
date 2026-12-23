@@ -10,7 +10,7 @@
       this.half = half;
       this.cell = cell;
       this.n = Math.round((half * 2) / cell);
-      this.holes = new Set();   // Felder ohne Boden: Tunneleingänge und Schächte
+      this.holes = new Map();   // Felder ohne Boden (Tunneleingänge und Schächte) → Decke des obersten Stollens darunter
       this.h = known.get(shape);   // dieselbe Map noch einmal: Höhen nicht neu rechnen
       if (this.h) return;
       known.set(shape, this.h = new Float32Array((this.n + 1) * (this.n + 1)));
@@ -39,12 +39,38 @@
           for (let i = at(x0); i < at(x1); i++) {
             const k = j * (this.n + 1) + i;
             const low = Math.min(this.h[k], this.h[k + 1], this.h[k + this.n + 1], this.h[k + this.n + 2]);
-            if (low < top) this.holes.add(j * this.n + i);
+            const field = j * this.n + i;
+            if (low < top) this.holes.set(field, Math.max(top, this.holes.get(field) ?? -Infinity));
             else if (low < top + 0.7) thin.push([i * this.cell - this.half, j * this.cell - this.half, low, top]);
           }
         }
       }
       return thin;
+    }
+
+    /** Schnittflächen am Rand der offenen Felder: wo das Gelände daneben höher liegt als die Stollendecke, sähe man sonst unter die Map. */
+    rims(color) {
+      const { n, cell, half, h } = this, at = [];
+      for (const [field, top] of this.holes) {
+        if (top === Infinity) continue;   // Schacht: seine Wände reichen bis über das Gelände
+        const i = field % n, j = Math.floor(field / n);
+        for (const [di, dj, a, b, c, d] of [[-1, 0, 0, 0, 0, 1], [1, 0, 1, 0, 1, 1], [0, -1, 0, 0, 1, 0], [0, 1, 0, 1, 1, 1]]) {   // Nachbar, dann die beiden Enden der Kante
+          if (i + di < 0 || j + dj < 0 || i + di >= n || j + dj >= n || this.holes.has((j + dj) * n + i + di)) continue;
+          let [p, q] = [[a, b], [c, d]].map(([u, v]) => [(i + u) * cell - half, h[(j + v) * (n + 1) + i + u], (j + v) * cell - half]);
+          if (Math.max(p[1], q[1]) <= top) continue;
+          const cross = p.map((v, m) => v + (q[m] - v) * (top - p[1]) / (q[1] - p[1]));   // hier taucht das Gelände unter die Decke
+          if (p[1] < top) p = cross;
+          if (q[1] < top) q = cross;
+          const low = (e) => [e[0], top, e[2]];
+          at.push(...p, ...q, ...low(q), ...p, ...low(q), ...low(p));
+        }
+      }
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+      geometry.computeVertexNormals();
+      const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.96, side: THREE.DoubleSide }));
+      mesh.receiveShadow = mesh.castShadow = true;
+      return mesh;
     }
 
     /** Bodenfarbe an einer Stelle: [r, g, b] von 0 bis 1. */
@@ -117,6 +143,12 @@
     return (l(0, 0) * (1 - a) * (1 - b) + l(1, 0) * a * (1 - b) + l(0, 1) * (1 - a) * b + l(1, 1) * a * b) * 2 - 1;
   }
 
+  {   // Selbsttest: eine Stufe neben einem offenen Feld bekommt eine Schnittfläche von der Decke bis zum Gelände
+    const t = new Terrain(4, 2, (x) => (x > 0 ? 5 : 0));
+    t.open([{ x0: -2, z0: -2, x1: 2, z1: 0, top: 3 }]);
+    const p = t.rims(0).geometry; p.computeBoundingBox();
+    console.assert(t.holes.size === 2 && p.boundingBox.max.y === 5 && p.boundingBox.min.y === 3, 'terrain: rims close the cut');
+  }
   // Selbsttest: height() trifft die Eckpunkte, ist stetig über die Diagonale und deckt sich mit dem Mesh.
   {
     const t = new Terrain(8, 2, (x, z) => x * 0.3 + Math.sin(z));

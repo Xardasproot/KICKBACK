@@ -254,7 +254,8 @@
     const w = smooth(clamp((z + 26) / 52, 0, 1));   // die beiden Hälften gehen am Grat ineinander über
     let h = w >= 1 ? range(x, z) : w <= 0 ? range(-x, -z) : lerp(range(-x, -z), range(x, z), w);
     const [d, y] = path(x, z);
-    h = lerp(h, y, 1 - smooth(clamp((d - 2.8) / 7, 0, 1)));
+    const off = Math.max(0, d - 2.8);
+    h = Math.min(lerp(h, y, 1 - smooth(clamp(off / 7, 0, 1))), y + 2 + off * 3 + off * off * 0.15);   // Hohlwege: steil, aber nie senkrecht, sonst steckt der Kopf im Hang
     for (const s of [1, -1]) for (const [px, pz, r, up, fall] of PADS) if (Math.abs(x - px * s) < r + fall && Math.abs(z - pz * s) < r + fall) h = lerp(h, up, 1 - smooth(clamp((Math.hypot(x - px * s, z - pz * s) - r) / fall, 0, 1)));
     for (const s of [1, -1]) for (const [x0, z0, x1, z1] of DITCHES) {
       const u = x * s, v = z * s;
@@ -270,7 +271,7 @@
       const v = px * p.dx + pz * p.dz, u = Math.abs(px * p.dz - pz * p.dx);
       if (v < -0.01 || v > 70) continue;
       const limit = Math.max(p.low, p.y - 2.6 - v * 0.3, (v > 25 ? need : under[p.y])(x, z)) + Math.max(0, u - p.half - 1.5 - v * 0.8) * 2.2;
-      h = Math.min(h, limit + smooth(clamp((v - 45) / 25, 0, 1)) * 30);
+      h = lerp(Math.min(h, limit), h, smooth(clamp((v - 40) / 30, 0, 1)));   // läuft bis 70 m aus, sonst steht am Ende eine 50 m hohe Wand
     }
     for (const s of [1, -1]) for (const g of GATES) {
       const px = x * s - g.x, pz = z * s - g.z;

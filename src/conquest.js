@@ -105,8 +105,11 @@
         const start = this.push ? { value: 1, owner: 1, last: 1, sector: sectorOf(f.z, FPS.CONFIG.arena.half) } : { value: 0, owner: -1 };
         return { ...f, y, ...start, cloth, ring, mark, count: [0, 0] };
       });
+      const long = FPS.MAPS[net.map].long || 1;
       this.rate = { ...PUSH, ...FPS.MAPS[net.map].push };   // Werte für BREAKTHROUGH auf dieser Map
-      this.tickets = [0, 0].map(() => Math.round((this.push ? this.rate : CFG).tickets * (match.rules.includes('h') ? 0.5 : 1)));
+      this.rate.reward *= long;
+      this.rate.pace /= long;   // doppelte Tickets, dafür fallen die Flaggen halb so schnell: gleich fair, nur länger
+      this.tickets = [0, 0].map(() => Math.round((this.push ? this.rate : CFG).tickets * match.length));
       this.full = this.tickets[0];
       this.bleed = 0;
       this.sync = 0;

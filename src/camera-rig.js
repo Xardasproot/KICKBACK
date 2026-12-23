@@ -127,6 +127,13 @@
         player.position.y + player.eye + sy * 0.07 + this.dip.x,
         player.position.z + player.side.z
       );
+      const { terrain } = player.space.world;
+      if (terrain) {   // Kopf aus steilen Hängen halten, sonst schneidet das Bild sie an und man sieht unter die Map
+        const { x, y, z } = camera.position, up = y - terrain.height(x, z);
+        const gx = terrain.height(x + 0.5, z) - terrain.height(x - 0.5, z), gz = terrain.height(x, z + 0.5) - terrain.height(x, z - 0.5), steep = Math.hypot(gx, gz);
+        const push = 0.3 - up / steep;   // im Stollen liegt das Gelände darüber: up < 0
+        if (up > 0 && steep > 0.5 && push > 0) { camera.position.x -= gx / steep * push; camera.position.z -= gz / steep * push; }
+      }
       camera.rotation.set(
         clamp(player.pitch + this.offPitch, -MAX_PITCH, MAX_PITCH) + this.breath.y + sy * 0.035,
         player.yaw + this.offYaw + this.breath.x + sx * 0.035,

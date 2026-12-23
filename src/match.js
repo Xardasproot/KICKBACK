@@ -504,6 +504,8 @@
     }
 
     /** Modus mit Runden ohne Wiedereinstieg (onelife.js)? */
+    /** Faktor für Punktziel und Tickets: große Maps spielen länger (long), „Short match“ halbiert. */
+    get length() { return (FPS.MAPS[this.net.map].long || 1) * (this.rules.includes('h') ? 0.5 : 1); }
     get byRounds() { return !!this.mode && !!MODES[this.mode].rounds; }
 
     /** Punktetafel oben rechts; end() zeigt sie als Endstand im Siegerbanner. */
@@ -1042,7 +1044,7 @@
       }
       this.drawBoard(all);
       // Erst nach einer Sekunde prüfen: alte Punktstände aus dem letzten Match sind dann überschrieben.
-      const limit = Math.ceil(cfg.limit * (this.rules.includes('h') ? 0.5 : 1));
+      const limit = Math.ceil(cfg.limit * (this.steps ? 1 : this.length));   // Waffenleiter (GUN GAME, ARMS RACE): so viele Stufen, wie es Waffen gibt
       if (this.net.session.mode === 'host' && this.since > 1 && limit && lead.score >= limit) this.finish(lead.name);
       // Wer allein führt, trägt die Krone
       const first = Math.max(...all.map((p) => p.score));
