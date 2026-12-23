@@ -114,7 +114,7 @@
       this.session = session;
       await loadPeerJS();
       const isHost = session.mode === 'host';
-      const peer = new window.Peer(isHost ? roomId(session.room) : undefined);
+      const peer = new window.Peer(isHost ? roomId(session.room) : undefined, { config: { iceServers: FPS.CONFIG.iceServers } });
       this.peer = peer;
 
       await new Promise((resolve, reject) => {
@@ -122,6 +122,7 @@
           const messages = {
             'unavailable-id': 'This room code is already taken – please create a new one.',
             'peer-unavailable': `Room ${session.room} not found.`,
+            blocked: 'Room found, but a network blocks the connection. Try the same Wi-Fi or a phone hotspot.',
             network: 'No connection to the matchmaking server.',
             'server-error': 'Matchmaking server unreachable.'
           };
@@ -136,7 +137,9 @@
           }
           const conn = peer.connect(roomId(session.room), { reliable: false });
           conn.on('open', () => { this.attach(conn); resolve(); });
-          setTimeout(() => fail({ type: 'peer-unavailable' }), 8000);   // kein Fehler-Event bei manchen Netzen
+          // Einen falschen Code meldet der Vermittlungsserver selbst (nach etwa 5 s); alles andere heißt: kein Weg zum Host
+          conn.on('error', () => fail({ type: 'blocked' }));
+          setTimeout(() => fail({ type: 'blocked' }), 15000);
         });
       });
       // Nach dem Verbinden: Fehler nur noch melden, nicht mehr werfen.

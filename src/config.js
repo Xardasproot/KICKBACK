@@ -5,6 +5,10 @@ FPS.CONFIG = {
   // Spielfeld: halbe Kantenlänge (Meter) und Startpunkt.
   arena: { half: 45, spawn: [0, 30] },
 
+  // Multiplayer: STUN findet den direkten Weg zwischen zwei Netzen. Sperrt ein Netz den (Schule, Firma, Handynetz), hilft nur ein TURN-Relay:
+  // { urls: 'turns:HOST:443?transport=tcp', username: '…', credential: '…' }. Die Relays, die PeerJS selbst mitbringt, gibt es nicht mehr.
+  iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }],
+
   player: {
     eyeHeight: 1.62,
     height: 1.8,
