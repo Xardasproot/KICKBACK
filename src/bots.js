@@ -1,5 +1,6 @@
-// Bots für den Einzelspieler. Jeder Bot ist ein Mitspieler ohne Netz: er schickt dieselben Pakete wie ein echter Gast
-// (net.receive) und bekommt Treffer über net.onSend. Dadurch gelten für ihn alle Modi, Waffen und Anzeigen.
+// Bots, allein oder zusammen mit Freunden. Jeder Bot ist ein Mitspieler ohne Netz: er schickt dieselben Pakete wie ein echter Gast
+// (net.receive) und bekommt Treffer über net.onSend und net.onGuest. Dadurch gelten für ihn alle Modi, Waffen und Anzeigen.
+// Gerechnet werden sie nur beim Host; der verteilt ihre Pakete an die Gäste wie die eines Mitspielers.
 (() => {
   const { rand, clamp } = FPS.util;
   const NAMES = ['Rusty', 'Bolt', 'Pixel', 'Moss', 'Turbo', 'Nacho', 'Biscuit', 'Ziggy', 'Gizmo', 'Waffle', 'Tank', 'Pepper',
@@ -11,6 +12,7 @@
     hard: { name: 'HARD', react: 0.2, turn: 11, error: 0.014, damage: 1 }
   };
   const SEND = 1 / 20;
+  const SEND_ONLINE = 1 / 15;   // mit Gästen: so oft wie echte Spieler
   const REVIVE = FPS.CONFIG.revive;
   const SAFE = 1.5;             // Sekunden unverwundbar nach dem Respawn
   const GUNS = ['ar15', 'ar15', 'shotgun', 'sniper', 'deagle'];
@@ -39,7 +41,7 @@
     /** Zustand eines frischen Lebens. */
     reset() {
       Object.assign(this, {
-        hp: 100, dead: 0, safe: SAFE, target: null, seen: 0, lost: null, alert: null, look: rand(0, 0.2), path: null, goal: null, wait: 0,
+        hp: 100, dead: 0, told: 0, safe: SAFE, target: null, seen: 0, lost: null, alert: null, look: rand(0, 0.2), path: null, goal: null, wait: 0,
         stuck: 0, stuckTime: 0, stuckAt: null, side: 1, strafe: 0, errX: 0, errY: 0, errTime: 0,
         ...FPS.BotTactics.fresh(), ammo: FPS.gun(this.weapon).magSize, cooldown: 0, reload: 0, burst: 0, turret: null, headOnly: false, ride: null,
         frags: FPS.CONFIG.support.frags, smokes: FPS.CONFIG.support.smokes, nade: rand(0.4, 2.5)
@@ -50,6 +52,38 @@
     get eye() {
       const p = this.player.position;
       return new THREE.Vector3(p.x, p.y + this.player.eye, p.z);
+    }
+  }
+
+  /** Körper eines Gasts, so weit ihn die Bots sehen: aus seinen Positionspaketen, mit denselben Feldern wie FPS.Player. */
+  class Ghost {
+    constructor(remote) {
+      this.remote = remote;
+      this.position = remote.group.position.clone();
+      this.velocity = new THREE.Vector3();
+      this.speed = 0;
+    }
+
+    get height() {
+      const { height, move } = FPS.CONFIG.player;
+      const { pose } = this.remote;
+      return pose === 4 ? FPS.CONFIG.milsim.proneHeight : pose === 1 || pose === 2 ? move.crouchHeight : height;
+    }
+
+    get eye() {
+      const { eyeHeight, move } = FPS.CONFIG.player;
+      const { pose } = this.remote;
+      return pose === 4 ? FPS.CONFIG.milsim.proneEye : pose === 1 || pose === 2 ? move.crouchEye : eyeHeight;
+    }
+
+    update(dt) {
+      const at = this.remote.group.position;
+      if (dt > 0) {
+        const now = at.clone().sub(this.position).divideScalar(dt);
+        if (now.length() > 60) this.velocity.set(0, 0, 0); else this.velocity.lerp(now, 1 - Math.exp(-10 * dt));   // Respawn ist kein Tempo
+        this.speed = Math.hypot(this.velocity.x, this.velocity.z);
+      }
+      this.position.copy(at);
     }
   }
 
@@ -64,11 +98,16 @@
       this.level = LEVELS.normal;
       this.ray = new THREE.Raycaster();
       this.ray.far = 250;
+      this.ghosts = new Map();   // Gast-ID → Ghost
+      this.beaten = 0;
       ctx.net.onSend = (msg) => this.receive(msg);
+      ctx.net.onGuest = (id, msg) => { if (this.list.length && !this.byId(id)) this.receive(msg, id); };
+      ctx.net.onBeat = () => this.beat();
     }
 
-    get local() {
-      return !!(this.ctx.net.session && this.ctx.net.session.local);
+    /** Rechnet dieser Rechner die Bots? */
+    get host() {
+      return this.ctx.net.hosting;
     }
 
     byId(id) {
@@ -79,7 +118,11 @@
     setup(count, level) {
       const { net, world } = this.ctx;
       this.level = LEVELS[level];
-      while (this.list.length > count) net.drop(this.list.pop().id);
+      while (this.list.length > count) {
+        const { id } = this.list.pop();
+        net.drop(id);
+        net.broadcast({ id, gone: true });
+      }
       while (this.list.length < count) {
         const n = this.list.length;
         this.list.push(new Bot(`bot${n}`, NAMES[n], world));
@@ -89,7 +132,7 @@
 
     /** Lobby: Bots stehen bei den Startpunkten herum. */
     park() {
-      if (!this.local) { this.list = []; return; }   // Reste der letzten Bot-Runde nicht ins Online-Spiel mitnehmen
+      if (!this.host) { this.list = []; return; }   // Reste der letzten Bot-Runde nicht als Gast mitnehmen
       const { spawns } = FPS.MAPS[this.ctx.net.map];
       this.list.forEach((bot, i) => {
         const [x, z, yaw = 0] = spawns[i % spawns.length];
@@ -191,22 +234,73 @@
       this.ctx.net.receive(bot.id, msg);
     }
 
+    /** Nur an die Gäste: was der Host selbst schon ausgeführt hat (Kugeln, Granaten, Fahrzeuge). */
+    relay(bot, msg) {
+      this.ctx.net.broadcast({ ...msg, id: bot.id });
+    }
+
+    /** Etwas melden, das der Spieler oder ein Bot (Objekt oder ID) getan hat. */
+    post(by, msg) {
+      const bot = by && (typeof by === 'object' ? by : this.byId(by));
+      if (bot) this.relay(bot, msg); else this.ctx.net.event(msg);
+    }
+
+    /** Host-Tab im Hintergrund: die Spielschleife steht, aber die Bots sollen bei den Gästen nicht verschwinden. */
+    beat() {
+      if (!this.host || performance.now() - this.beaten < 700) return;
+      this.beaten = performance.now();
+      for (const bot of this.list) this.state(bot);
+    }
+
     // ---------- Wer ist da, wer ist zu sehen ----------
     friends(a, b) {
       const { match } = this.ctx;
       return match.teams && match.teamOf(a) === match.teamOf(b);
     }
 
-    /** Lebende Gegner: { id, at, height, eye }. */
-    enemies(bot) {
+    /** Lebende echte Spieler: { id, at, body } – der Host selbst (me) und seine Gäste. */
+    people() {
       const { match, player, net } = this.ctx;
       const list = [];
-      const at = match.sim ? match.soldier.at : player.position;
+      if (!(match.dead > 0)) list.push({ id: net.peer.id, at: match.sim ? match.soldier.at : player.position, body: player, me: true });
+      for (const [id, remote] of net.remotes) {
+        if (FPS.isBot(id) || remote.target.y < -50) continue;
+        let ghost = this.ghosts.get(id);
+        if (!ghost || ghost.remote !== remote) this.ghosts.set(id, ghost = new Ghost(remote));
+        list.push({ id, at: ghost.position, body: ghost });
+      }
+      return list;
+    }
+
+    /** Wo steht dieser Spieler oder Bot? */
+    whereIs(id) {
+      if (id === this.ctx.net.peer.id) return this.ctx.player.position;
+      const bot = this.byId(id), remote = this.ctx.net.remotes.get(id);
+      return bot ? bot.player.position : remote ? remote.group.position : null;
+    }
+
+    /** Steht ein echter Spieler aus dem Team des Bots näher als r an dieser Stelle? */
+    mateNear(bot, at, r) {
+      return this.people().some((p) => this.friends(bot.id, p.id) && Math.hypot(p.body.position.x - at.x, p.body.position.z - at.z) < r);
+    }
+
+    /** Ist dieses Ziel inzwischen gefallen oder weg? */
+    fallen(foe) {
+      if (foe.vehicle) return foe.vehicle.dead > 0;
+      if (foe.me) return this.ctx.match.dead > 0;
+      if (foe.bot) return foe.bot.dead > 0;
+      const remote = this.ctx.net.remotes.get(foe.id);
+      return !remote || remote.target.y < -50;
+    }
+
+    /** Lebende Gegner: { id, at, height, eye, body }, dazu me (der Host) oder bot. */
+    enemies(bot) {
+      const list = [];
       const { vehicles } = this.ctx;   // wer im Panzer sitzt, ist kein Ziel – der Panzer schon
-      if (!(match.dead > 0) && !this.friends(bot.id, net.peer.id) && !vehicles.armored(net.peer.id)) list.push({ id: net.peer.id, at, height: player.height, eye: player.eye, me: true });
+      for (const p of this.people()) if (!this.friends(bot.id, p.id) && !vehicles.armored(p.id)) list.push({ ...p, height: p.body.height, eye: p.body.eye });
       for (const other of this.list) {
         if (other === bot || other.dead > 0 || this.friends(bot.id, other.id) || (other.ride && vehicles.armored(other.id))) continue;
-        list.push({ id: other.id, at: other.player.position, height: other.player.height, eye: other.player.eye, bot: other });
+        list.push({ id: other.id, at: other.player.position, height: other.player.height, eye: other.player.eye, body: other.player, bot: other });
       }
       return list;
     }
@@ -251,24 +345,32 @@
       if (found) bot.headOnly = this.nav.blocked(bot.eye, { x: found.at.x, y: found.at.y + found.height * 0.62, z: found.at.z });
       if (found && (!bot.target || bot.target.id !== found.id)) bot.seen = 0;
       if (found && !found.vehicle && bot.seen > 0.6 && this.ctx.match.real && this.friends(bot.id, this.ctx.net.peer.id)) this.ctx.tactics.mark(found.id, 3);   // Kameraden melden, was sie sehen
+      if (found && !found.vehicle && bot.seen > 0.6 && this.ctx.match.real && this.ctx.match.since > bot.told) {   // den Gästen im selben Team auch
+        bot.told = this.ctx.match.since + 3;
+        this.relay(bot, { e: 'spot', to: found.id });
+      }
       if (!found && bot.target) bot.lost = { at: bot.target.at.clone(), time: 6 };
       bot.target = found;
     }
 
     // ---------- Schaden ----------
-    /** Eigene Nachrichten des Spielers: Treffer auf Bots, Kills, Bombe. */
-    receive(msg) {
-      if (!this.local) return;
-      const me = this.ctx.net.peer.id;
+    /** Nachrichten des Spielers oder eines Gasts (from): Treffer auf Bots, Kills, Hilfe, Bombe. */
+    receive(msg, from = this.ctx.net.peer?.id) {
+      if (!this.host) return;
+      const own = from === this.ctx.net.peer.id;
       if (msg.e === 'hit') {
         const bot = this.byId(msg.to);
         if (!bot) return;
-        if (msg.k && !(bot.dead > 0)) this.ctx.match.knock(msg.k, bot.player);
-        if (msg.d > 0) this.hurt(bot, me, msg.d, msg.w, msg.n === 1, msg.n);
+        // trust boundary: Gäste schicken nur endliche Zahlen, höchstens einen tödlichen Treffer und gültige Körperzonen
+        if (Array.isArray(msg.k) && msg.k.length === 3 && msg.k.every(Number.isFinite) && !(bot.dead > 0)) this.ctx.match.knock(msg.k, bot.player);
+        const zone = Number.isInteger(msg.n) && msg.n >= 1 && msg.n <= 5 ? msg.n : undefined;
+        if (Number.isFinite(msg.d) && msg.d > 0) this.hurt(bot, from, Math.min(msg.d, 1000), String(msg.w || ''), zone === 1, zone);
       }
-      if (msg.e === 'shot' && this.ctx.match.sim) this.tactics.hear(me, this.ctx.player.position, msg.n & 1 ? 0.25 : Object.hasOwn(FPS.milsim.GUNS, msg.w) ? FPS.milsim.GUNS[msg.w].loud : 1, !(msg.n & 5));
+      const at = msg.e === 'shot' && this.ctx.match.sim && this.whereIs(from);
+      if (at) this.tactics.hear(from, at, msg.n & 1 ? 0.25 : Object.hasOwn(FPS.milsim.GUNS, msg.w) ? FPS.milsim.GUNS[msg.w].loud : 1, !(msg.n & 5));
       if (msg.e === 'died' && msg.by) this.credit(this.byId(msg.by));
-      if (msg.e === 'aid') this.aided(this.byId(msg.to), me, msg.n);
+      if (msg.e === 'aid') this.aided(this.byId(msg.to), from, msg.n);
+      if (!own) return;
       if (msg.e === 'end') for (const bot of this.list) this.tell(bot, { e: 'stats', a: [bot.kills, bot.deaths, 0, 0, bot.best] });
       if (msg.e === 'boom') {
         for (const bot of this.list) if (bot.id === msg.to) this.die(bot, null, 'bomb'); else bot.score++;
@@ -305,7 +407,7 @@
         bot.body.hit(zone || cause === 'kick' || cause === 'fall' ? damage : damage * match.harm(bot.id), zone, cause, from);
         bot.hp = bot.body.hp;
         if (match.range.active) match.range.note(bot, before, zone, cause);
-        const shooter = from === this.ctx.net.peer.id ? this.ctx.player.position : this.byId(from)?.player.position;
+        const shooter = this.whereIs(from);
         if (shooter) this.tactics.suppress(bot, 0.4, shooter);
       } else bot.hp -= damage * match.harm(bot.id);
       if (cause === 'cryo') match.mayhem.chill(bot.player);
@@ -352,24 +454,25 @@
     /** Ein Bot kniet neben einem Gefallenen. */
     help(bot, dt) {
       const { goal } = bot;
-      const { medic, net } = this.ctx;
+      const { medic } = this.ctx;
       const { aid } = goal;
       if (aid.done || medic.fallen.get(aid.id) !== aid || aid.at.distanceTo(bot.player.position) > REVIVE.reach * 1.5) { bot.goal = null; return; }
       bot.input.keys.add('KeyC');
       const n = goal.time === undefined ? 0 : (goal.time += dt) >= REVIVE.time ? 1 : -1;
       if (n < 0) return;
       goal.time = goal.time || 0;
-      if (aid.id === net.peer.id) this.tell(bot, { e: 'aid', to: aid.id, n }); else this.aided(this.byId(aid.id), bot.id, n);
+      const mate = this.byId(aid.id);
+      if (mate) this.aided(mate, bot.id, n); else this.tell(bot, { e: 'aid', to: aid.id, n });
       if (n === 1) { aid.done = true; bot.goal = null; }
     }
 
     /** Treffer eines Bots auf einen Gegner. */
     strike(bot, foe, damage, head, k, cause, zone) {
-      const { match, net } = this.ctx;
+      const { match } = this.ctx;
       if (match.mode === 'bomb') return;
       damage = match.party.damage(damage, cause, bot.id);
       if (damage <= 0 && !k) return;
-      if (foe.me) this.tell(bot, { e: 'hit', to: net.peer.id, d: damage * (match.sim ? 1 : this.level.damage), w: cause, k, n: zone || (head ? 1 : undefined) });
+      if (!foe.bot) this.tell(bot, { e: 'hit', to: foe.id, d: damage * (match.sim ? 1 : this.level.damage), w: cause, k, n: zone || (head ? 1 : undefined) });
       else {
         if (k) match.knock(k, foe.bot.player);
         this.hurt(foe.bot, bot.id, damage, cause, head, zone);
@@ -418,7 +521,7 @@
 
     /** Handgranate auf das Ziel (oder dorthin, wo es verschwunden ist), wenn es in Wurfweite ist und kein Mitspieler daneben steht. */
     lobFrag(bot, foe, dt) {
-      const { match, player, net } = this.ctx;
+      const { match } = this.ctx;
       if (!match.real || bot.frags <= 0 || foe.vehicle || (bot.nade -= dt) > 0) return;
       const eye = bot.eye;
       const dx = foe.at.x - eye.x, dz = foe.at.z - eye.z, d = Math.hypot(dx, dz);
@@ -427,7 +530,7 @@
       const team = match.teamOf(bot.id);
       const near = (p) => Math.hypot(p.x - foe.at.x, p.z - foe.at.z) < 8;
       if (this.list.some((b) => b.dead <= 0 && match.teamOf(b.id) === team && near(b.player.position))) return;
-      if (match.teamOf(net.peer.id) === team && !(match.dead > 0) && near(player.position)) return;
+      if (this.mateNear(bot, foe.at, 8)) return;
       bot.nade = rand(6, 14);
       bot.frags--;
       if (match.sim) this.ctx.squad.radio(bot, 'FRAG OUT');
@@ -462,11 +565,17 @@
       const forward = this.aimDir(bot, 0);
       const right = new THREE.Vector3(Math.cos(bot.player.yaw), 0, -Math.sin(bot.player.yaw));
       const start = origin.clone().addScaledVector(forward, 0.8).addScaledVector(right, 0.12).setY(origin.y - 0.12 + forward.y * 0.8);
-      if (gun.flame) return this.ctx.fire.jet(start, forward, gun, bot);
+      if (gun.flame) { this.relayShot(bot, gun, start, forward); return this.ctx.fire.jet(start, forward, gun, bot); }
       for (let i = 0; i < (gun.pellets || 1); i++) ballistics.fire({ gun, origin, dir: this.aimDir(bot, gun.spread.ads), by: bot, start, skip, zero: range });
       ballistics.report(gun, start, forward, false);
+      this.relayShot(bot, gun, start, forward);
       if (bot.turret) turrets.fired(bot.id);
       this.tactics.hear(bot.id, bot.player.position, gun.loud);
+    }
+
+    /** Schuss der Kriegssimulation für die Gäste: dieselbe Nachricht wie von einem Mitspieler (soldier.js). */
+    relayShot(bot, gun, start, dir) {
+      this.relay(bot, { e: 'shot', a: [...start.toArray(), ...start.clone().addScaledVector(dir, 100).toArray()].map(round), w: gun.id });
     }
 
     /** Ein Schuss (oder eine Schrotladung) in Blickrichtung. */
@@ -740,10 +849,9 @@
       if (bot.alert && (bot.alert.time -= dt) <= 0) bot.alert = null;
       if (bot.reload > 0 && (bot.reload -= dt) <= 0) bot.ammo = FPS.gun(bot.weapon).magSize;
       if ((bot.look -= dt) <= 0) { bot.look = rand(0.15, 0.25); if (match.undead.is(bot.id)) match.undead.look(bot); else if (match.sim && !bot.ride) this.tactics.look(bot, 0.2); else this.observe(bot); }
-      if (bot.target && ((bot.target.me && match.dead > 0) || (bot.target.bot && bot.target.bot.dead > 0))) bot.target = bot.lost = null;
-      if (bot.target && bot.target.vehicle && bot.target.vehicle.dead > 0) bot.target = null;
+      if (bot.target && this.fallen(bot.target)) { if (!bot.target.vehicle) bot.lost = null; bot.target = null; }
       if (bot.target && !bot.target.vehicle) {   // Körperhaltung des Ziels kann sich seit dem letzten Blick geändert haben
-        const body = bot.target.me ? this.ctx.player : bot.target.bot.player;
+        const { body } = bot.target;
         bot.target.height = body.height;
         bot.target.eye = body.eye;
       }
@@ -769,6 +877,7 @@
       if (bot.turret && (!bot.goal || bot.turret.user !== bot.id || Math.hypot(p.knock.x, p.knock.z) > FPS.CONFIG.turret.throwOff)) { this.leaveTurret(bot); bot.goal = null; }
       if (bot.turret) {
         const [x, y, z] = bot.turret.at;
+        if ((bot.claim = (bot.claim || 0) - dt) <= 0) { bot.claim = 2; this.relay(bot, { e: 'mgu', to: bot.turret.owner, n: 1 }); }   // für Nachzügler und verlorene Pakete
         p.position.set(x + Math.sin(p.yaw) * 0.95, y, z + Math.cos(p.yaw) * 0.95);
         p.seatEye = 1.58;
         p.velocity.set(0, 0, 0);
@@ -848,7 +957,7 @@
       else if (target) this.fight(bot, dt);
       else if (dir) this.turn(bot, Math.atan2(-dir.x, -dir.z), 0, dt, bot.climbing ? 14 : 7);
       else if (bot.alert && !arrived) {   // getroffen, aber niemand zu sehen: umdrehen
-        const from = bot.alert.id === this.ctx.net.peer.id ? this.ctx.player.position : this.byId(bot.alert.id)?.player.position;
+        const from = this.whereIs(bot.alert.id);
         if (from) this.turn(bot, Math.atan2(p.position.x - from.x, p.position.z - from.z), 0, dt, 6);
       }
 
@@ -954,11 +1063,14 @@
     }
 
     update(dt) {
-      if (!this.local) {
+      if (!this.host) {
         if (this.list.length) this.clear();
         return;
       }
-      const { match } = this.ctx;
+      if (!this.list.length) return;
+      const { match, net } = this.ctx;
+      this.beaten = performance.now();
+      for (const [id, ghost] of this.ghosts) if (net.remotes.get(id) === ghost.remote) ghost.update(dt); else this.ghosts.delete(id);
       this.busy = false;
       const running = !(match.cheats && match.cheats.has('freeze')) && match.mode && !(match.ending > 0) && this.nav;
       // reihum anfangen, damit nicht immer derselbe Bot zuerst einen Weg bekommt
@@ -975,7 +1087,7 @@
           }
         }
         if ((bot.send -= dt) <= 0) {
-          bot.send = SEND;
+          bot.send = net.links.size ? SEND_ONLINE : SEND;
           this.state(bot);
         }
       });

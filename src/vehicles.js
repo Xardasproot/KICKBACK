@@ -365,8 +365,13 @@
     }
 
     // ---------- Netz ----------
-    share(v) {
-      this.ctx.net.event({ e: 'veh', n: v.n, a: [v.position.x, v.position.y, v.position.z, v.yaw, v.aimYaw, v.aimPitch, v.speed].map(round) });
+    /** by: Bot am Steuer (nur beim Host), sonst der Spieler selbst. */
+    share(v, by = null) {
+      this.ctx.bots().post(by, { e: 'veh', n: v.n, a: [v.position.x, v.position.y, v.position.z, v.yaw, v.aimYaw, v.aimPitch, v.speed].map(round) });
+    }
+
+    shareGun(v, by = null) {
+      this.ctx.bots().post(by, { e: 'gun', n: v.n, a: [round(v.gunYaw), round(v.gunPitch)] });
     }
 
     /** Nachrichten der Mitspieler (aus dem Netz: prüfen). */
@@ -377,8 +382,10 @@
       if (msg.e === 'seat' && (msg.d === 0 || msg.d === 1)) {
         if (msg.p !== 1) { if (v.seats[msg.d] === id) v.seats[msg.d] = null; return; }
         const now = v.seats[msg.d];
-        if (now === this.me && this.mine) {   // beide gleichzeitig eingestiegen: die kleinere ID bleibt sitzen
-          if (id > this.me) return;
+        const bot = now !== null && !FPS.isBot(id) && this.ctx.bots().byId(now);
+        if (bot) this.ctx.bots().leaveVehicle(bot);   // echte Spieler gehen vor
+        else if (now === this.me && this.mine) {   // beide gleichzeitig eingestiegen: die kleinere ID bleibt sitzen
+          if (id > this.me || FPS.isBot(id)) return;
           this.leave();
         } else if (now !== null && now !== id && this.ctx.net.remotes.has(now)) return;
         v.seats[msg.d] = id;
@@ -815,8 +822,7 @@
       this.sender -= dt;
       if (this.sender <= 0) {
         this.sender = SEND;
-        if (this.mine.seat === 0) this.share(v);
-        else this.ctx.net.event({ e: 'gun', n: v.n, a: [round(v.gunYaw), round(v.gunPitch)] });
+        if (this.mine.seat === 0) this.share(v); else this.shareGun(v);
       }
       if (match.dead > 0) this.leave(true);
       return true;
@@ -928,7 +934,7 @@
           if (!remote || remote.target.y < -50 || (bot && bot.dead > 0)) v.seats[s] = null;
         });
         const driver = v.seats[0];
-        const ownBot = driver !== null && bots().local && bots().byId(driver);
+        const ownBot = driver !== null && bots().host && bots().byId(driver);
         if (driver !== this.me && !ownBot) {
           if (v.shot) {   // Lage des Fahrers weich nachziehen
             const k = 1 - Math.exp(-11 * dt);

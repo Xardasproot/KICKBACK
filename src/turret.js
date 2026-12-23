@@ -343,8 +343,9 @@
         if (t.user === id) { t.user = null; t.since = 0; }
         return;
       }
-      // Gleichzeitig aufgestiegen: bei allen gewinnt die kleinere ID
-      if (t.user && t.user !== id && !(t.since < 1 && id < t.user)) return;
+      // Gleichzeitig aufgestiegen: bei allen gewinnt die kleinere ID, ein echter Spieler immer gegen einen Bot
+      const wins = FPS.isBot(t.user) === FPS.isBot(id) ? t.since < 1 && id < t.user : FPS.isBot(t.user);
+      if (t.user && t.user !== id && !wins) return;
       if (this.mounted === t) this.dismount();
       t.user = id;
       t.since = 0;

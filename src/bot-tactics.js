@@ -23,12 +23,12 @@
       this.bots = bots;
       this.ctx = bots.ctx;
       this.fired = new Map();   // ID → match.since des letzten Schusses
-      this.called = -9;
+      this.called = [-9, -9];   // letzte Meldung je Team
     }
 
     reset() {
       this.fired.clear();
-      this.called = -9;
+      this.called = [-9, -9];
     }
 
     /** Zustand eines frischen Lebens (Teil von Bot.reset). */
@@ -72,7 +72,7 @@
         const known = bot.target && bot.target.id === foe.id;
         const seen = d < range && (facing < 1.15 || d < 5 || known) && this.bots.canSee(bot, foe);
         if (seen) {
-          const mover = foe.me ? this.ctx.player : foe.bot.player;
+          const mover = foe.body;
           n += step / noticeTime(d, this.bots.level.react, { height: foe.height, moving: mover.speed > 2, fired: match.since - (this.fired.get(foe.id) ?? -99) < 2 || !!mover.torch, aside: facing > 0.6 }) / (d > 12 && match.night.dark && match.mountain.lights.lit(foe.at, (a, b) => this.bots.nav.blocked(a, b)) ? 0.5 : 1 + (d > 12 ? match.night.dark * 2.5 : 0) + (d > 5 && match.mountain.power.out(foe.at) && !mover.torch ? 2.5 : 0)) / (foe.me ? FPS.milsim.role.quiet : 1) / (match.senses.boxed(foe.id) ? 6 : 1);
         } else n -= step * 0.25;
         bot.notice.set(foe.id, clamp(n, 0, 1.4));
@@ -94,8 +94,11 @@
       for (const mate of this.bots.list) {
         if (mate !== bot && mate.dead <= 0 && !mate.target && mate.threatTime < 2 && this.bots.friends(mate.id, bot.id) && mate.player.position.distanceTo(bot.player.position) < 35) this.warn(mate, foe.at.clone(), 8);
       }
-      if (match.since - this.called < 5 || !this.bots.friends(bot.id, net.peer.id) || match.dead > 0) return;
-      this.called = match.since;
+      const team = match.teamOf(bot.id);
+      if (match.since - this.called[team] < 5) return;
+      this.called[team] = match.since;
+      this.bots.relay(bot, { e: 'spot', to: foe.id });   // Gäste im selben Team bekommen dieselbe Meldung
+      if (!this.bots.friends(bot.id, net.peer.id) || match.dead > 0) return;
       match.soldier.contact(foe.at, bot.name.toUpperCase());
     }
 
@@ -327,7 +330,7 @@
       bot.seen += dt;
       this.wobble(bot, dt, gun.scope ? 0.6 : 1);
       // Vorhalt: wo ist der Gegner, wenn die Kugel ankommt?
-      const mover = foe.me ? this.ctx.player : foe.bot.player;
+      const mover = foe.body;
       const flight = foe.at.distanceTo(p.position) / (gun.velocity || 400);
       const aimY = foe.at.y + (foe.height < 0.9 ? 0.3 : bot.headOnly ? foe.eye : foe.height * 0.62);
       const { d, off } = this.aimAt(bot, foe.at.x + mover.velocity.x * flight, aimY, foe.at.z + mover.velocity.z * flight, dt, FPS.CONFIG.projectiles[gun.projectile]);
@@ -349,8 +352,7 @@
       const { threat } = bot;
       this.wobble(bot, dt, 2.2);
       const { d, off } = this.aimAt(bot, threat.x, threat.y + 1.1, threat.z, dt);
-      const mate = this.ctx.net.peer.id;
-      const near = !this.ctx.match.dead && this.bots.friends(bot.id, mate) && this.ctx.player.position.distanceTo(threat) < 6;
+      const near = this.bots.mateNear(bot, threat, 6);
       if (gun.projectile || gun.reach || gun.explosion) return;   // Granaten und Flammen nur auf Sicht
       if (off < 0.06 && !near && !this.bots.nav.blocked(bot.eye, { x: threat.x, y: threat.y + 1.7, z: threat.z })) this.pull(bot, dt, gun, d);
     }

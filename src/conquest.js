@@ -184,7 +184,7 @@
         match.earn(2);
         hud.registerHit({ points: 200, killed: false, head: false, kills: 0, label: ' FLAG CAPTURED' });
       }
-      if (net.session.local) for (const b of bots().list) if (!(b.dead > 0) && match.teamOf(b.id) === owner && this.inside(flag, b.player.position)) b.score += 2;
+      if (net.hosting) for (const b of bots().list) if (!(b.dead > 0) && match.teamOf(b.id) === owner && this.inside(flag, b.player.position)) b.score += 2;
     }
 
     update(dt) {

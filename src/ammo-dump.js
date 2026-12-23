@@ -53,7 +53,7 @@
     /** Hier gezündet: auch den anderen sagen. quick: 1 = eine Explosion hat es erwischt. */
     start(d, by, quick) {
       this.light(d, by, quick);
-      this.ctx.net.event({ e: 'dump', n: this.list.indexOf(d), q: quick });
+      this.ctx.bots().post(by, { e: 'dump', n: this.list.indexOf(d), q: quick });
     }
 
     light(d, by, quick) {
@@ -106,7 +106,7 @@
         if (Math.random() < 0.7) smoke.spawn(d.at.clone().add(new THREE.Vector3(rand(-0.9, 0.9), rand(0, 0.7), rand(-0.5, 0.5))), new THREE.Vector3(rand(-0.3, 0.3), rand(1, 2.6), rand(-0.3, 0.3)), { size: rand(0.15, 0.5), life: rand(0.4, 1), color: Math.random() < 0.6 ? 0xff8a2a : 0x3a3632, opacity: 0.8, rise: 1 });
         if ((d.fuse -= dt) <= 0) this.blow(d);
       }
-      if (!playing || !this.list.length || !net.session || !net.session.local) return;
+      if (!playing || !this.list.length || !net.hosting) return;
       for (const bot of bots().list) {
         const d = !(bot.dead > 0) && bot.goal && bot.goal.dump;
         if (!d) continue;

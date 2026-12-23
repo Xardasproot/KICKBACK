@@ -64,7 +64,7 @@
       f.turn = Math.atan2(f.at.x - from.x, f.at.z - from.z);
       sound.place(f.at, () => sound.caw(f.at.distanceTo(camera.position)));
       // Auch Bots merken, dass dort jemand ist
-      if (by && net.session && net.session.local && match.mode) bots().tactics.hear(by, f.at, 0.3);
+      if (by && net.hosting && match.mode) bots().tactics.hear(by, f.at, 0.3);
     }
 
     /** Wer steht zu nah? */

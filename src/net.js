@@ -6,6 +6,9 @@
   const TIMEOUT = 5;          // Sekunden ohne Paket → Mitspieler gilt als weg
   const roomId = (code) => `kickback-room-${code}`;
 
+  /** Bots tragen feste IDs (bots.js), echte Spieler die zufällige von PeerJS. */
+  FPS.isBot = (id) => /^bot\d+$/.test(id);
+
   let peerjsLoading = null;
   function loadPeerJS() {
     if (window.Peer) return Promise.resolve();
@@ -82,6 +85,8 @@
       this.color = -1;
       this.onEvent = null;        // (id, msg) => {} für Match-Nachrichten (hit, died, start, end)
       this.onSend = null;         // (msg) => {} eigene Nachrichten, für die Bots
+      this.onGuest = null;        // (id, msg) => {} Host: Nachrichten der Gäste, ebenfalls für die Bots
+      this.onBeat = null;         // () => {} läuft mit jedem Positionspaket, auch im Hintergrund-Tab
       this.onJoin = null;         // (id) => {} wenn ein neuer Mitspieler auftaucht
       this.onDrop = null;         // (id, Punkte) => {} wenn einer geht
     }
@@ -106,7 +111,11 @@
       return list;
     }
 
-    get count() { return this.remotes.size + 1; }
+    /** Echte Spieler im Raum, ohne Bots. */
+    get count() { return [...this.remotes.keys()].filter((id) => !FPS.isBot(id)).length + 1; }
+
+    /** Dieser Rechner ist der Host (auch allein gegen Bots) und rechnet damit die Bots. */
+    get hosting() { return !!this.session && this.session.mode === 'host'; }
 
     // Verbindet für 'host' bzw. 'join'. Wirft einen Fehler mit deutscher Meldung, wenn es nicht klappt.
     async connect(session) {
@@ -151,6 +160,7 @@
     }
 
     send() {
+      if (this.onBeat) this.onBeat();
       const p = this.player.position;
       const pl = this.player;
       const pose = pl.prone ? 4 : pl.sliding ? 2 : pl.crouchBlend > 0.5 ? 1 : !pl.onGround ? 3 : 0;   // Haltung der Figur
@@ -159,6 +169,7 @@
     }
 
     attach(conn) {
+      if (FPS.isBot(conn.peer)) return conn.close();   // trust boundary: niemand gibt sich als Bot aus
       this.links.set(conn.peer, conn);
       conn.on('data', (msg) => this.receive(conn.peer, msg));
       conn.on('close', () => {
@@ -186,6 +197,7 @@
         const hostOnly = ['start', 'end', 'bomb', 'boom', 'flag', 'vh', 'broke', 'chaos', 'infect', 'round', 'convoy', 'bridge', 'toys'].includes(msg.e);
         if (hostOnly && (isHost || id !== roomId(this.session.room))) return;
         if (this.onEvent) this.onEvent(id, msg);
+        if (isHost && this.onGuest) this.onGuest(id, msg);
         if (isHost) this.broadcast({ id, e: msg.e, to: msg.to, d: msg.d, by: msg.by, k: msg.k, a: msg.a, w: msg.w, n: msg.n, p: msg.p }, from);
         return;
       }

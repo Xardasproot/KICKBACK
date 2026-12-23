@@ -81,7 +81,7 @@
       match.hazards.reset();
       this.charge.begin();
       match.respawn();
-      if (this.ctx.net.session.local) for (const bot of bots().list) bots().spawn(bot);
+      if (this.ctx.net.hosting) for (const bot of bots().list) bots().spawn(bot);
       match.announce(`ROUND ${this.round}`);
     }
 

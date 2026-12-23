@@ -364,7 +364,7 @@
       const at = this.surface(target.x + rand(-off, off), target.z + rand(-off, off));
       const a = at.toArray().map((v) => Math.round(v * 10) / 10);
       this.drop(at, cfg.flight, bot || 'me', gun, sort);
-      if (!bot) net.event({ e: 'shell', a, d: cfg.flight, n: this.guns.indexOf(gun), k: sort || undefined });
+      this.ctx.bots().post(bot, { e: 'shell', a, d: cfg.flight, n: this.guns.indexOf(gun), k: sort || undefined });
       this.recoil(gun);
     }
 

@@ -180,7 +180,7 @@
       this.pose(1 - Math.exp(-3 * dt));
       for (const w of this.truck.userData.wheels) w.rotation.x -= this.v * dt / 0.5;
       this.push(player);
-      if (net.session.local) for (const b of this.ctx.bots().list) if (!(b.dead > 0)) this.push(b.player);
+      if (net.hosting) for (const b of this.ctx.bots().list) if (!(b.dead > 0)) this.push(b.player);
       if ((this.sound -= dt) <= 0) { this.sound = 0.4; sound.diesel(this.truck.position.distanceTo(camera.position), this.v / this.pace); }
       // Rot füllt am Lastwagen nach
       if (this.mine === 0 && !(match.dead > 0) && (this.supply -= dt) <= 0 && player.position.distanceTo(this.truck.position) < 4.5) { this.supply = CFG.supply; match.soldier.resupply(); }

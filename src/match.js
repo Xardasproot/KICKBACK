@@ -194,7 +194,7 @@
       net.onDrop = (id, score) => { this.gone.set(id, score); };
       // Host: wer während eines Matches dazukommt, steigt sofort ein (neues Team-Mitglied: Blau)
       net.onJoin = (id) => {
-        if (this.mode && !this.ending && net.session && net.session.mode === 'host') net.event({ e: 'start', g: this.mode, t: [...this.red], to: id });
+        if (this.mode && !this.ending && net.hosting && !FPS.isBot(id)) net.event({ e: 'start', g: this.mode, t: [...this.red], to: id });
       };
     }
 

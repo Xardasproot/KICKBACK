@@ -181,14 +181,15 @@
         document.getElementById('rules').appendChild(label);
         return box;
       });
-      // Einzelspieler: Anzahl und Stärke der Bots
+      // Anzahl und Stärke der Bots: allein mindestens einer, im Raum mit Freunden stellt der Host freiwillig welche dazu
+      this.botCounts = { bots: 5, host: 0 };
       this.botField = document.getElementById('bot-field');
       this.botCount = document.getElementById('bot-count');
       this.botCount.max = FPS.MAX_BOTS;
       this.botLevel = document.getElementById('bot-level');
       for (const [id, level] of Object.entries(FPS.BOT_LEVELS)) this.botLevel.add(new Option(level.name, id, id === 'normal', id === 'normal'));
       this.setBots = () => {
-        document.getElementById('bot-number').textContent = this.botCount.value;
+        document.getElementById('bot-number').textContent = this.botCounts[this.session.mode] = this.botCount.value;
         onBots(Number(this.botCount.value), this.botLevel.value);
       };
       this.botCount.addEventListener('input', this.setBots);
@@ -604,7 +605,11 @@
         }
       }
       this.onMap(this.map);   // neu laden: Spawnpunkt hängt davon ab, ob man Host oder Gast ist
-      if (mode === 'bots') this.setBots();
+      if (mode === 'bots' || mode === 'host') {
+        this.botCount.min = mode === 'bots' ? 1 : 0;
+        this.botCount.value = this.botCounts[mode];
+        this.setBots();
+      }
       this.screen(mode === 'solo' ? 'loadout' : 'lobby');
       this.info();
     }
@@ -621,18 +626,19 @@
       if (!mode) return void this.mapButtons.forEach((b) => { b.disabled = false; b.classList.remove('hidden'); });
       const error = this.net.lastError ? ` · ${this.net.lastError}` : '';
       const map = FPS.MAPS[this.map].name;
+      const bots = this.net.remotes.size + 1 - this.net.count;
       this.sessionInfo.textContent = war
         ? `${FPS.MODES[this.net.gameMode].name} · ${map}${room ? ` · ROOM ${room}` : ''} – check your gear, then deploy.${error}`
         : mode === 'solo'
         ? `PRACTICE · ${map} – pick your weapon.`
         : !this.armed ? `GUN GAME · ${map} – the mode gives you the weapons: every second kill the next one.`
-        : mode === 'bots' ? `${name} · VS ${this.net.count - 1} BOTS · ${map} – pick your weapon.`
-        : `${name} · ROOM ${room}${mode === 'host' ? ' (Host – share the code)' : ''} · ${map} · ${this.net.count} ${this.net.count === 1 ? 'player' : 'players'}${error}`;
+        : mode === 'bots' ? `${name} · VS ${this.net.remotes.size} BOTS · ${map} – pick your weapon.`
+        : `${name} · ROOM ${room}${mode === 'host' ? ' (Host – share the code)' : ''} · ${map} · ${this.net.count} ${this.net.count === 1 ? 'player' : 'players'}${bots ? ` + ${bots} ${bots === 1 ? 'bot' : 'bots'}` : ''}${error}`;
       if (mode === 'solo') return void this.mapButtons.forEach((b) => { b.disabled = false; });
 
       const local = mode === 'bots';
       const host = mode === 'host' || local;
-      this.botField.classList.toggle('hidden', !local);
+      this.botField.classList.toggle('hidden', !host);
       this.botCount.disabled = this.botLevel.disabled = !!this.running;
       const { running } = this;
       this.lobbyStart.textContent = running ? 'RESTART MATCH' : 'START MATCH';
@@ -642,7 +648,7 @@
       this.lobbyFree.classList.toggle('hidden', !running && (local || war));
       this.lobbyStop.classList.toggle('hidden', !running || !host);
       this.lobbyInfo.textContent = (war ? 'WAR SIMULATION · ' : 'MOVEMENT SHOOTER · ') + (local ? `VS BOTS · ${map}` : `ROOM ${room}${host ? ' – share the code' : ''} · ${map}${error}`);
-      this.lobbyPlayers.replaceChildren(...[`${name} (you)`, ...[...this.net.remotes.values()].map((r) => r.name)].map((text) => {
+      this.lobbyPlayers.replaceChildren(...[`${name} (you)`, ...[...this.net.remotes].map(([id, r]) => (local || !FPS.isBot(id) ? r.name : `${r.name} (bot)`))].map((text) => {
         const li = document.createElement('li');
         li.textContent = text;
         return li;

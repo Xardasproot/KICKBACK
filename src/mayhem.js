@@ -211,7 +211,7 @@
       return this.ctx.artillery.surface((this.random() * 2 - 1) * h, (this.random() * 2 - 1) * h);
     }
 
-    /** Schaden aus heiterem Himmel: jeder prüft sich selbst, der lokale Host dazu die Bots. */
+    /** Schaden aus heiterem Himmel: jeder prüft sich selbst, der Host dazu die Bots. */
     zap(point, cfg, damage, cause, by = null) {
       const { net, match, player, world } = this.ctx;
       const from = (id) => (by && by !== id && !(match.teams && match.teamOf(by) === match.teamOf(id)) ? by : null);   // eigene Leute zählen nicht
@@ -225,14 +225,14 @@
         hurt(damage * f);
       };
       if (!(match.dead > 0)) each(player.position, (d) => match.hurt(from(net.peer.id), d, cause), player);
-      if (net.session && net.session.local) for (const bot of this.ctx.bots().list) if (!(bot.dead > 0)) each(bot.player.position, (d) => this.ctx.bots().hurt(bot, from(bot.id), d, cause), bot.player);
+      if (net.hosting) for (const bot of this.ctx.bots().list) if (!(bot.dead > 0)) each(bot.player.position, (d) => this.ctx.bots().hurt(bot, from(bot.id), d, cause), bot.player);
     }
 
     /** Alle, für die dieser Rechner zuständig ist: act(Player-Objekt, Schaden(d, Ursache)). */
     bodies(act) {
       const { net, match, player } = this.ctx;
       if (!(match.dead > 0)) act(player, (d, cause) => match.hurt(null, d, cause));
-      if (net.session && net.session.local) for (const bot of this.ctx.bots().list) if (!(bot.dead > 0) && !bot.ride) act(bot.player, (d, cause) => this.ctx.bots().hurt(bot, null, d, cause));
+      if (net.hosting) for (const bot of this.ctx.bots().list) if (!(bot.dead > 0) && !bot.ride) act(bot.player, (d, cause) => this.ctx.bots().hurt(bot, null, d, cause));
     }
 
     /** Absprung: alle unter freiem Himmel hängen plötzlich hoch über der Map. Den Schirm sieht man, solange jemand sinkt. */
@@ -351,10 +351,10 @@
       });
     }
 
-    /** Alle rücken einen Platz weiter. Die Reihenfolge ist überall gleich, jeder versetzt nur sich selbst (der lokale Host dazu die Bots). */
+    /** Alle rücken einen Platz weiter. Die Reihenfolge ist überall gleich, jeder versetzt nur sich selbst (der Host dazu die Bots). */
     swap() {
       const { net, match, player, hud, sound } = this.ctx;
-      const mine = net.peer.id, bots = net.session.local ? this.ctx.bots().list : [];
+      const mine = net.peer.id, bots = net.hosting ? this.ctx.bots().list : [];
       const seat = (id) => { const b = bots.find((e) => e.id === id); return id === mine ? player : b ? b.player : null; };
       const free = (id) => (id === mine ? !(match.dead > 0) && !match.vehicles.mine : !match.vehicles.seatOf(id));
       const ids = [mine, ...net.remotes.keys()].sort().filter((id) => free(id) && (id === mine || net.remotes.get(id).group.position.y > -50) && !(bots.find((e) => e.id === id) || {}).dead);
@@ -503,7 +503,7 @@
           this.wet = 0.5;
           const level = this.water.position.y;
           if (!(match.dead > 0) && player.position.y + player.eye * 0.75 < level) match.hurt(null, 6, 'water');
-          if (net.session.local) for (const bot of this.ctx.bots().list) if (!(bot.dead > 0) && bot.player.position.y + bot.player.eye * 0.75 < level) this.ctx.bots().hurt(bot, null, 6, 'water');
+          if (net.hosting) for (const bot of this.ctx.bots().list) if (!(bot.dead > 0) && bot.player.position.y + bot.player.eye * 0.75 < level) this.ctx.bots().hurt(bot, null, 6, 'water');
         }
       } else if (this.id === 'ice') this.ice(dt);
       else if (this.id === 'para') this.para(t, every);
@@ -530,7 +530,7 @@
           const all = [...FPS.milsim.PRIMARIES, ...FPS.milsim.CRAZY];
           const pick = () => all[Math.floor(Math.random() * all.length)];
           if (!(match.dead > 0)) { this.ctx.give(pick()); match.announce(weapons.current.cfg.name); }
-          if (net.session.local) for (const bot of this.ctx.bots().list) this.ctx.bots().arm(bot, FPS.BotTactics.FUN[Math.floor(Math.random() * FPS.BotTactics.FUN.length)]);
+          if (net.hosting) for (const bot of this.ctx.bots().list) this.ctx.bots().arm(bot, FPS.BotTactics.FUN[Math.floor(Math.random() * FPS.BotTactics.FUN.length)]);
         });
       } else if (this.id === 'disco') {
         every(0.48, () => { sound.beat(Math.round(this.next / 0.48)); if (Math.round(this.next / 0.48) % 2) for (const remote of net.remotes.values()) remote.spin = 1; });
@@ -586,7 +586,7 @@
       this.atom(this.spot(0.35), 2.2);
       // 899: ab 900 würde es auch Panzerbesatzungen töten
       if (!(match.dead > 0) && !this.roofed(player.position)) match.hurt(null, 899, 'nuke');
-      if (net.session.local) for (const bot of this.ctx.bots().list) if (!(bot.dead > 0) && !this.roofed(bot.player.position)) this.ctx.bots().hurt(bot, null, 899, 'nuke');
+      if (net.hosting) for (const bot of this.ctx.bots().list) if (!(bot.dead > 0) && !this.roofed(bot.player.position)) this.ctx.bots().hurt(bot, null, 899, 'nuke');
     }
 
     /** Zusatz in der Statuszeile. */

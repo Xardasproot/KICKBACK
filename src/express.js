@@ -192,7 +192,7 @@
       if (before === null) { sound.trainHorn(); match.log('LOW BRIDGE AHEAD – GET DOWN IF YOU ARE ON A ROOF', true); return; }
       const hit = (p) => p.position.y > ROOF - 0.7 && p.position.y + p.height > BRIDGE.low && p.position.y < BRIDGE.low + 2 && p.position.z > before - 1.5 && p.position.z < z + 1.5;
       if (!(match.dead > 0) && hit(player)) { rig.addShake(1); match.hurt(null, 400, 'bridge'); }
-      if (net.session && net.session.local) for (const bot of bots().list) if (!(bot.dead > 0) && hit(bot.player)) bots().hurt(bot, null, 400, 'bridge');
+      if (net.hosting) for (const bot of bots().list) if (!(bot.dead > 0) && hit(bot.player)) bots().hurt(bot, null, 400, 'bridge');
     }
   }
 

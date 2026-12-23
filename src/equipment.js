@@ -141,9 +141,12 @@
     /** Bots, die sie sehen, schießen auf die Drohne: je näher und langsamer, desto eher trifft einer. */
     gunned(d, dt) {
       const { net, match, world } = this.ctx;
-      if (!net.session || !net.session.local) return false;
       const me = match.teamOf(net.peer.id);
-      const guns = this.ctx.bots().list.filter((b) => !(b.dead > 0) && match.teamOf(b.id) !== me && b.eye.distanceTo(d.at) < 45 && !world.space.blocked(b.eye, d.at)).length;
+      const guns = [...net.remotes].filter(([id, r]) => {   // über die Figuren: gilt so auch für die Drohnen der Gäste
+        if (!FPS.isBot(id) || r.target.y < -50 || match.teamOf(id) === me) return false;
+        const eye = r.group.position.clone().setY(r.group.position.y + 1.6);
+        return eye.distanceTo(d.at) < 45 && !world.space.blocked(eye, d.at);
+      }).length;
       return Math.random() < guns * 0.09 * (CFG.drone.speed / Math.max(CFG.drone.speed, d.speed)) * dt;
     }
 

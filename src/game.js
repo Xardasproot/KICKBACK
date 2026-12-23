@@ -449,7 +449,7 @@
   /** Farbe des Materials, das getroffen wurde: Splitter und Staub sehen aus wie Erde, Holz oder Putz. */
   const surface = new THREE.Color();
   function surfaceColor(hit) {
-    const { material } = hit.object;
+    const material = [].concat(hit.object.material)[hit.face.materialIndex] || hit.object.material;   // manche Bauteile haben mehrere
     if (material.vertexColors && world.terrain) surface.fromArray(world.terrain.tintAt(hit.point.x, hit.point.z)).lerp(new THREE.Color(0x6b5236), 0.5);
     else surface.copy(material.color);
     return surface.getHex();
@@ -703,7 +703,7 @@
       if (playing) hud.setWeapon(weapons.current.cfg);
     }
     menu.setMatch(true, (id) => match.allowed(id));
-    if (net.session.local) bots.start();
+    if (net.hosting && bots.list.length) bots.start();
   };
   match.onRespawn = () => {
     weapons.refill();
@@ -941,7 +941,7 @@
   const matchJoin = net.onJoin;
   net.onJoin = (id) => {
     matchJoin(id);
-    if (!net.session.local) chat.line(`${net.remotes.get(id).name} joined`);
+    if (!net.session.local && !FPS.isBot(id)) chat.line(`${net.remotes.get(id).name} joined`);
   };
 
   // Eigene Figur neben dem Menü: zeigt Hut, Farbe und Waffe

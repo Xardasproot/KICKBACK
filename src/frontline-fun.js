@@ -179,17 +179,18 @@
     get host() { const { session } = this.ctx.net; return !!session && session.mode !== 'join'; }
     get me() { return this.ctx.net.peer && this.ctx.net.peer.id; }
     get time() { return this.ctx.match.mode ? this.ctx.match.since : performance.now() / 1000; }
-    send(w, data = {}) { this.ctx.net.event({ e: 'toy', w, ...data }); }
+    /** by: Bot (Objekt oder ID), wenn es nicht der Spieler war. */
+    send(w, data = {}, by = null) { this.ctx.bots().post(by, { e: 'toy', w, ...data }); }
     tell(w, data = {}) { this.ctx.net.event({ e: 'toys', w, ...data }); }
     who(id) { return id === this.me ? 'YOU' : this.ctx.match.nameOf(id); }
     far(at) { return at.distanceTo(this.ctx.camera.position); }
 
-    /** Punkte für etwas Großes, das kein Kill ist. Jeder schreibt nur die eigenen gut, der lokale Host auch die der Bots. */
+    /** Punkte für etwas Großes, das kein Kill ist. Jeder schreibt nur die eigenen gut, der Host auch die der Bots. */
     award(id) {
       const { match, net, tactics, bots } = this.ctx;
       const counts = match.mode === 'mad';
       if (id && id === this.me) { if (counts) net.score += REWARD; tactics.earn(REWARD); }
-      const bot = net.session && net.session.local && bots().byId(id);
+      const bot = net.hosting && bots().byId(id);
       if (bot && counts) bot.score += REWARD;
     }
 
@@ -213,7 +214,7 @@
       body.launched = true;
       this.flights.push({ body, by, time: 0, puff: 0 });
       this.boom(c, turn);
-      this.send('cannon', { p: this.cannons.indexOf(c), d: round(turn) });
+      this.send('cannon', { p: this.cannons.indexOf(c), d: round(turn) }, by);
       if (by === 'me') { this.ctx.rig.addShake(0.8); this.ctx.rig.fovKick = Math.max(this.ctx.rig.fovKick, 18); this.ring.visible = false; }
     }
 
@@ -245,7 +246,7 @@
         const at = body.position.clone().setY(body.position.y + 0.4);
         this.impact(at);
         if (by === 'me') match.blast(at, CANNON, CANNON.damage, 'cannon'); else { bots().blast(by, at, CANNON, CANNON.damage, 'cannon'); by.goal = null; }
-        this.send('land', { a: at.toArray().map(round) });
+        this.send('land', { a: at.toArray().map(round) }, by);
         return false;
       });
     }
@@ -298,7 +299,7 @@
         g.beat = 0.52;
         const close = (at) => Math.hypot(at.x - g.at.x, at.z - g.at.z) < DANCE && Math.abs(at.y - g.at.y) < 3;
         for (const remote of net.remotes.values()) if (close(remote.group.position)) remote.spin = 0.5;   // net.js lässt die Figur hüpfen und kreiseln
-        if (net.session && net.session.local) for (const bot of bots().list) if (!(bot.dead > 0) && close(bot.player.position)) bot.cooldown = Math.max(bot.cooldown, 0.6);   // wer tanzt, schießt nicht
+        if (net.hosting) for (const bot of bots().list) if (!(bot.dead > 0) && close(bot.player.position)) bot.cooldown = Math.max(bot.cooldown, 0.6);   // wer tanzt, schießt nicht
       }
     }
 
@@ -486,7 +487,7 @@
     shot(kind, by, dir, damage) {
       if (kind === 'ball') { if (this.ball.dead <= 0) this.push(this.ball.v.clone().addScaledVector(dir, 8).add(vec(0, 2.5, 0)), by); return; }
       this.wound(damage, by);
-      this.send('zep', { d: Math.round(damage) });
+      this.send('zep', { d: Math.round(damage) }, by);
     }
 
     /** Irgendwo knallt es: Ball fliegt, Zeppelin leidet. */
@@ -581,12 +582,12 @@
     /** Bots, die an ihrem Spielzeug angekommen sind. */
     crew() {
       const { net, bots } = this.ctx;
-      if (!net.session || !net.session.local) return;
+      if (!net.hosting) return;
       for (const bot of bots().list) {
         if (bot.dead > 0 || bot.ride || !bot.goal || !bot.goal.toy || bot.goal.toy === 'ball') continue;
         const found = this.around(bot.player.position);
         if (!found || found.kind !== bot.goal.toy || found.thing.wait > 0) continue;
-        if (found.kind === 'mine') { this.press(found.thing, bot.id); this.send('mine', { p: this.mines.indexOf(found.thing) }); } else this.launch(found.thing, bot.player, bot, found.thing.yaw + rand(-0.3, 0.3), rand(58, 92));
+        if (found.kind === 'mine') { this.press(found.thing, bot.id); this.send('mine', { p: this.mines.indexOf(found.thing) }, bot); } else this.launch(found.thing, bot.player, bot, found.thing.yaw + rand(-0.3, 0.3), rand(58, 92));
         bot.goal = null;
       }
     }

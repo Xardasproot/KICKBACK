@@ -56,7 +56,7 @@
       const p = { kind, cfg, at: at.clone(), v: velocity.clone(), by, skip, id, mesh, age: 0, fuse: cfg.fuse || cfg.life || 6, trail: 0, hidden: 0 };
       this.list.push(p);
       if (this.list.length > 60) this.remove(this.list.shift(), false);
-      if (by === 'me') this.ctx.net.event({ e: 'proj', w: kind, a: [...at.toArray(), ...velocity.toArray()].map(round) });
+      if (by === 'me' || (by && by.id)) this.ctx.bots().post(by, { e: 'proj', w: kind, a: [...at.toArray(), ...velocity.toArray()].map(round) });
       return p;
     }
 
@@ -137,7 +137,7 @@
       const at = p.at.clone();
       this.remove(p);
       if (!by) return;
-      if (by === 'me') net.event({ e: 'bang', w: kind, a: at.toArray().map(round) });
+      if (by !== 'wild') this.ctx.bots().post(by, { e: 'bang', w: kind, a: at.toArray().map(round) });
       this.show(kind, at, by === 'me' ? net.peer?.id : by.id);
       if (kind === 'smoke') return;
       if (by === 'wild') return match.mayhem.zap(at.setY(at.y + 0.4), cfg, cfg.damage, kind);   // gehört niemandem

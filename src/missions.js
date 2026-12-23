@@ -148,11 +148,12 @@
           continue;
         }
         const bot = this.local && this.ctx.bots().list.find((b) => !(b.dead > 0) && b.player.position.distanceTo(c.at) < CFG.reach);
-        if (bot) { bot.body.reset(100); bot.hp = 100; bot.frags = 2; bot.goal = null; this.open(k, bot.id); }
+        if (bot) { bot.body.reset(100); bot.hp = 100; bot.frags = 2; bot.goal = null; this.ctx.bots().relay(bot, { e: 'crate', n: k }); this.open(k, bot.id); }
       }
     }
 
-    get local() { const { net } = this.ctx; return !!net.session && !!net.session.local; }
+    /** Rechnet dieser Rechner die Bots? */
+    get local() { return this.ctx.net.hosting; }
 
     /** Position eines Trägers (ich, Bot oder Mitspieler) oder null, wenn er tot oder weg ist. */
     carrier() {
@@ -179,7 +180,7 @@
         else if (!(match.dead > 0) && player.position.distanceTo(this.lies) < CFG.reach) { net.event({ e: 'intel', n: 1 }); this.grab(me); }
         else if (this.local) {
           const bot = this.ctx.bots().list.find((b) => !(b.dead > 0) && b.player.position.distanceTo(this.lies) < CFG.reach);
-          if (bot) { this.grab(bot.id); bot.goal = bot.cover = null; }
+          if (bot) { this.ctx.bots().relay(bot, { e: 'intel', n: 1 }); this.grab(bot.id); bot.goal = bot.cover = null; }
         }
       }
       if (this.holder !== null) {
@@ -189,13 +190,13 @@
         if (at) {
           this.last = at.clone();
           if ((mine || bot) && at.distanceTo(this.base(match.teamOf(this.holder))) < CFG.intel.radius) {
-            if (mine) { net.event({ e: 'intel', n: 2 }); net.score += CFG.intel.points; match.tactics.earn(3); } else { bot.score += CFG.intel.points; bot.goal = null; }
+            if (mine) { net.event({ e: 'intel', n: 2 }); net.score += CFG.intel.points; match.tactics.earn(3); } else { this.ctx.bots().relay(bot, { e: 'intel', n: 2 }); bot.score += CFG.intel.points; bot.goal = null; }
             this.deliver(this.holder);
           }
         } else if (mine || bot || !net.remotes.has(this.holder)) {   // gefallen oder Verbindung weg
           const down = this.surface((this.last || this.home()).x, (this.last || this.home()).z);
           if (this.last) down.y = this.ctx.world.space.ground(this.last.x, this.last.y + 0.5, this.last.z);
-          if (mine) net.event({ e: 'intel', n: 0, a: down.toArray().map((v) => Math.round(v * 100) / 100) });
+          if (mine || bot) this.ctx.bots().post(bot, { e: 'intel', n: 0, a: down.toArray().map((v) => Math.round(v * 100) / 100) });
           match.log('THE INTEL WAS DROPPED');
           this.fall(down);
         }

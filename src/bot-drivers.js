@@ -84,7 +84,7 @@
       const { vehicles, match, net } = this.ctx;
       const at = bot.player.position;
       const team = match.teamOf(bot.id);
-      const human = match.teams && team === match.teamOf(net.peer.id);
+      const human = match.teams && [net.peer.id, ...net.remotes.keys()].some((id) => !FPS.isBot(id) && match.teamOf(id) === team);
       const free = vehicles.list.filter((v) => v.dead <= 0 && v.seats[0] === null && v.seats[1] === null && (v.team === team || (v.team === 2 && v.kind !== 'sled')) && /* Gipfelschlitten: das Wegenetz reicht nicht hinauf */ v.position.distanceTo(at) < 45 && !this.bots.list.some((b) => b.goal && b.goal.ride === v));
       // Dem Spieler bleibt von jeder Sorte eins am Hauptquartier
       const allowed = free.filter((v) => !human || v.team === 2 || free.filter((o) => o.kind === v.kind).length > 1);
@@ -113,6 +113,7 @@
       bot.ride = null;
       if (ride.v.seats[ride.seat] === bot.id) ride.v.seats[ride.seat] = null;
       this.bots.tell(bot, { e: 'seat', n: ride.v.n, d: ride.seat, p: 0 });
+      if (ride.seat === 0) this.ctx.vehicles.share(ride.v, bot);
       bot.player.seatEye = null;
       if (!(bot.dead > 0)) this.ctx.vehicles.exitSpot(ride.v, bot.player);
     }
@@ -144,6 +145,11 @@
       if (seat === 0) (v.kind === 'heli' ? this.fly : this.drive).call(this, bot, dt); else this.gun(bot, dt);
       if (!bot.ride) return;
       this.ctx.vehicles.sit(v, p, seat);
+      // Gäste: Lage des Fahrzeugs wie von einem fahrenden Mitspieler, dazu ab und zu der Platz (Nachzügler, verlorene Pakete)
+      if ((ride.claim = (ride.claim ?? 2) - dt) <= 0) { ride.claim = 2; this.bots.relay(bot, { e: 'seat', n: v.n, d: seat, p: 1 }); }
+      if ((ride.send = (ride.send || 0) - dt) > 0) return;
+      ride.send = 1 / 15;
+      if (seat === 0) this.ctx.vehicles.share(v, bot); else this.ctx.vehicles.shareGun(v, bot);
     }
 
     gun(bot, dt) {

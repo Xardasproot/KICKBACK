@@ -134,7 +134,7 @@
       const burning = (id, at) => this.patches.find((p) => Math.hypot(p.at.x - at.x, p.at.z - at.z) < REACH && Math.abs(p.at.y - at.y) < 1.6 && (p.by === id || p.by === 'wild' || !match.teams || match.teamOf(p.by) !== match.teamOf(id)));
       const mine = !(match.dead > 0) && burning(me, player.position);
       if (mine) match.hurt(mine.by === me ? null : mine.by, DAMAGE, 'fire');
-      if (!net.session || !net.session.local) return;
+      if (!net.hosting) return;
       for (const bot of this.ctx.bots().list) {
         const hot = !(bot.dead > 0) && burning(bot.id, bot.player.position);
         if (hot) this.ctx.bots().hurt(bot, hot.by === bot.id ? null : hot.by, DAMAGE, 'fire');

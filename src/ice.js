@@ -65,7 +65,7 @@
       if (mine && this.time > 0.8) match.hurt(null, BITE, 'ice');
       const { vehicles } = match;
       if (vehicles.host) for (const v of vehicles.list) if (!(v.dead > 0) && !v.air && this.wet(v.position, 0.3)) vehicles.damage(v, SINK * EVERY, null, 'ice');
-      if (net.session && net.session.local) for (const bot of bots().list) if (!(bot.dead > 0) && this.wet(bot.player.position)) bots().hurt(bot, null, BITE, 'ice');
+      if (net.hosting) for (const bot of bots().list) if (!(bot.dead > 0) && this.wet(bot.player.position)) bots().hurt(bot, null, BITE, 'ice');
     }
   }
 

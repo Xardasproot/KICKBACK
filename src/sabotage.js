@@ -165,7 +165,7 @@
         }
         if (this.time <= 0) this.boom();
       }
-      if (net.session.local) this.bots(dt);
+      if (net.hosting) this.bots(dt);
     }
 
     judge(alive, late) { return judge(alive, this.attack, this.charge, late); }
@@ -183,6 +183,7 @@
         bot.work = 0;
         bot.goal = null;
         bot.score += CFG.points;
+        this.ctx.bots().relay(bot, { e: 'charge', n: attacker ? 1 : 2, k });
         if (attacker) this.planted(bot.id, k); else this.defused(bot.id);
         for (const b of this.ctx.bots().list) if (!b.climbing) b.goal = null;   // neue Lage, neue Aufträge
       }
