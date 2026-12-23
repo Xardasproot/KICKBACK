@@ -3,7 +3,7 @@
 (() => {
   const { STOREY } = FPS.warkit;
   const T = 0.3, KNEE = 0.95, EAVE = 0.55;   // Wandstärke, Kniestock im Dachboden, Traufe über dem Dachboden
-  const CREAM = 0xe4dccb, IRON = 0x33373c, WOOD = 0x7a5636, WOOD_DARK = 0x4a3524, PARQUET = 0x9a7750, PLASTER = 0xd9d3c6, STEP = 0xa39c8e;
+  const CREAM = 0xe4dccb, IRON = 0x33373c, WOOD = 0x7a5636, WOOD_DARK = 0x4a3524, PARQUET = 0x9a7750, PLASTER = 0xded8cc, STEP = 0xa39c8e, GLOBE = 0xf0e2c0;
   const PAPER = [0xd9d3c6, 0xb9c4b4, 0xd2b9a4, 0xb4bfca];   // Tapeten
   const CLOTH = [0x6f3a3a, 0x3f5a6e, 0x5d6b45, 0x8a7a55];
 
@@ -20,7 +20,7 @@
     /** Freie Form, nur um die Hochachse gedreht. */
     const S = (geometry, color, u, y, v, solid = false) => { const [a, b] = at(u, v); return k.prop(geometry, color, a, y, b, [0, -r * Math.PI / 2, 0], solid); };
     /** Gelochte Mauer: along = läuft in u-Richtung. holes: [von, bis, unten, oben]. */
-    const wall = (along, off, a, b, y0, y1, t, color, holes = []) => { for (const [p, q, lo, hi] of pierce(a, b, y0, y1, holes)) if (along) P((p + q) / 2, lo, off, q - p, hi - lo, t, color); else P(off, lo, (p + q) / 2, t, hi - lo, q - p, color); };
+    const wall = (along, off, a, b, y0, y1, t, color, holes = [], put = P) => { for (const [p, q, lo, hi] of pierce(a, b, y0, y1, holes)) if (along) put((p + q) / 2, lo, off, q - p, hi - lo, t, color); else put(off, lo, (p + q) / 2, t, hi - lo, q - p, color); };
     return { at, P, D, C, S, wall, yaw: -r * Math.PI / 2, turn: -r * Math.PI / 2 };
   }
 
@@ -65,27 +65,9 @@
     return side > 0 ? quad : [quad[0], quad[2], quad[1], quad[3], quad[5], quad[4]];
   }
 
-  const roofs = new Map();
-  /** Biberschwanzziegel in der Farbe color. */
-  function tiles(color) {
-    if (roofs.has(color)) return roofs.get(color);
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 128;
-    const pen = canvas.getContext('2d');
-    pen.fillStyle = '#fff'; pen.fillRect(0, 0, 128, 128);
-    for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) {
-      pen.fillStyle = `rgba(0,0,0,${0.03 + ((i * 5 + j * 11) % 7) * 0.035})`;
-      pen.fillRect(i * 16 + (j % 2) * 8, j * 16, 15, 14); if (j % 2 && i === 7) pen.fillRect(0, j * 16, 7, 14);
-      pen.fillStyle = 'rgba(0,0,0,0.42)'; pen.fillRect(i * 16, j * 16 + 14, 16, 2);
-    }
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-    texture.anisotropy = 4;
-    const material = new THREE.MeshStandardMaterial({ color, map: texture, roughness: 0.85, side: THREE.DoubleSide });
-    roofs.set(color, material);
-    return material;
-  }
+  let glass = null;
+  /** Fensterglas: fast klar, spiegelt den Himmel. */
+  const pane = () => (glass ||= new THREE.MeshStandardMaterial({ color: 0xa9c0c8, transparent: true, opacity: 0.3, roughness: 0.06, metalness: 0.6, envMap: FPS.masonry.mirror(), depthWrite: false }));
 
   /** Beschriftung auf einem Brett. */
   function sign(w, text, x, y, z, turn, wide, back = '#23282a', ink = '#e8d9a8') {
@@ -133,6 +115,7 @@
     const s = site(w, k, x, z, r), { P, D: deco, C, S, at, yaw } = s;
     const X = W / 2, Z = D / 2, stair = X - T - 2, hall = X - T - 4, mid = -2;
     const post = (u, y, v) => { const [a, b] = at(u, v); w.posts.push([a, b, y, yaw, side]); };
+    const shopWood = shop ? parseInt(shop[1].slice(1), 16) : WOOD_DARK;
     const front = Math.round((W - 1) / 2.5), pane = (n, L) => (q) => -L / 2 + (q + 0.5) * L / n;
 
     for (let f = 0; f < floors; f++) {
@@ -148,18 +131,39 @@
         band(hi, STOREY);
         if (ground) s.wall(along, off, -L / 2, L / 2, 0, hi, T, color, [...holes, ...doors.map(([a, b]) => [a, b, 0, hi])]);
         else { band(0, lo); s.wall(along, off, -L / 2, L / 2, y + lo, y + hi, T, color, holes.map(([a, b]) => [a, b, y + lo, y + hi])); }
-        // Fensterrahmen: vorne Verdachung und Sohlbank, sonst nur der Sturz
-        const out = off + e * (T / 2 + 0.06), trim = (c, y0, long, h, t = 0.12) => (along ? deco(c, y0, out, long, h, t, CREAM) : deco(out, y0, c, t, h, long, CREAM));
-        if (!ground) for (const [a, b] of holes) { const c = (a + b) / 2; trim(c, y + hi, half * 2 + 0.4, 0.16); if (face) { trim(c, y + lo - 0.12, half * 2 + 0.36, 0.12, 0.2); if (f === 1) trim(c, y + hi + 0.16, half * 2 + 0.1, 0.12, 0.2); } }
+        // Innen Tapete (im Geschäft Putz), an der Fassade Fenster mit offenen Flügeln, Sohlbank und Verdachung
+        const paper = ground ? PLASTER : PAPER[(f + Math.abs(x)) % 4], open = [...holes, ...doors.map(([a, b]) => [a, b, 0, hi])];
+        s.wall(along, e * ((along ? Z : X) - T - 0.012), -L / 2 + (along ? T : 0), L / 2 - (along ? T : 0), y, y + STOREY - 0.25, 0.024, paper, open.map(([a, b, p, q]) => [a, b, y + p, y + q]), deco);
+        const put = (c, y0, out, long, h, t, color) => { const at = e * ((along ? Z : X) + out); if (along) deco(c, y0, at, long, h, t, color); else deco(at, y0, c, t, h, long, color); };
+        for (const [q, [a, b]] of holes.entries()) {
+          const c = (a + b) / 2, wide = b - a, frame = ground && face && shop ? shopWood : ground ? WOOD_DARK : 0xf1ede2;
+          for (const [u, w0, y0, h] of [[a + 0.035, 0.07, lo, hi - lo], [b - 0.035, 0.07, lo, hi - lo], [c, wide, hi - 0.07, 0.07], [c, wide, lo, 0.05]]) put(u, y + y0, -0.12, w0, h, 0.09, frame);
+          if (ground) { if (face) { put(c, y + hi - 0.5, -0.12, wide, 0.05, 0.07, frame); put(c, y + hi - 0.25, -0.12, 0.05, 0.45, 0.07, frame); } continue; }
+          put(c, y + lo - 0.1, 0.07, wide + 0.34, 0.1, 0.16, CREAM);
+          for (const g of [-1, 1]) put(c + g * (half + 0.09), y + lo, 0.025, 0.18, hi - lo, 0.05, CREAM);
+          put(c, y + hi, 0.03, wide + 0.36, 0.18, 0.06, CREAM);
+          if (!face) continue;
+          put(c, y + hi - 0.02, 0.06, 0.2, 0.24, 0.12, CREAM);   // Schlussstein
+          if (f === 1 && q % 2) { const [w0, h0] = [wide + 0.6, 0.42]; S(new THREE.CylinderGeometry(1, 1, 0.2, 3).rotateX(-Math.PI / 2).translate(0, 0.5, 0).scale(w0 / 1.732, h0 / 1.5, 1), CREAM, c, y + hi + 0.22, -Z - 0.1); } else put(c, y + hi + 0.18, 0.1, wide + 0.5, 0.09, 0.2, CREAM);
+          if (f > 1) put(c, y + 0.28, 0.02, wide * 0.8, 0.46, 0.04, CREAM);   // Feld unter dem Fenster
+          for (const g of [-1, 1]) {   // Flügel stehen nach innen offen: dahinter bleibt freies Schussfeld
+            const u = c + g * (half - 0.05), v = -Z + T + 0.27;
+            deco(u, y + lo + 0.06, v - 0.25, 0.04, 1.26, 0.05, frame); deco(u, y + lo + 0.06, v + 0.25, 0.04, 1.26, 0.05, frame); for (const h of [0.06, 1.27]) deco(u, y + lo + h, v, 0.04, 0.05, 0.5, frame);
+            const glass = deco(u, y + lo + 0.1, v, 0.012, 1.2, 0.48, CREAM); glass.material = FPS.townhouse.pane();
+          }
+          if ((q + f) % 3 === 0) for (const g of [-1, 1]) deco(c + g * (half + 0.1), y + 0.3, -Z + T + 0.06, 0.34, 2.3, 0.07, CLOTH[(f + q) % 4]);   // Vorhänge
+        }
         // Gesims je Etage, das oberste breiter
         const last = f === floors - 1, deep = last ? 0.36 : 0.14, high = last ? 0.34 : 0.16, edge = (along ? Z : X) + deep / 2;
         if (along) deco(0, y + STOREY - high, e * edge, W + deep * 2, high, deep, CREAM); else deco(e * edge, y + STOREY - high, 0, deep, high, D, CREAM);
       }
-      if (!ground) for (const a of [-1, 1]) deco(a * (X - 0.2), y, -Z - 0.03, 0.55, STOREY - 0.34, 0.1, CREAM);   // Eckquader
+      if (!ground) for (const a of [-1, 1]) for (let q = 0; q < 7; q++) deco(a * (X - (q % 2 ? 0.2 : 0.3)), y + q * 0.41, -Z - 0.03, q % 2 ? 0.44 : 0.64, 0.38, 0.12, CREAM);   // Eckquader
+      if (f === floors - 1) for (const e of [-1, 1]) for (let u = -X + 0.3; u < X; u += 0.6) deco(u, y + STOREY - 0.56, e * (Z + 0.12), 0.2, 0.22, 0.26, CREAM);   // Konsolen unter dem Kranzgesims
       // Balkon über dem Haustor
-      if (f === 1) { deco(X - 4, y - 0.1, -Z - 0.6, 4.4, 0.16, 1.2, CREAM); for (let q = 0; q <= 10; q++) deco(X - 6.1 + q * 0.42, y + 0.06, -Z - 1.12, 0.05, 0.85, 0.05, IRON); deco(X - 4, y + 0.9, -Z - 1.12, 4.3, 0.06, 0.08, IRON); }
+      if (f === 1) { deco(X - 4, y - 0.1, -Z - 0.6, 4.4, 0.16, 1.2, CREAM); for (let q = 0; q <= 20; q++) deco(X - 6.1 + q * 0.21, y + 0.06, -Z - 1.12, 0.03, 0.85, 0.03, IRON); for (const h of [0.14, 0.72, 0.9]) deco(X - 4, y + h, -Z - 1.12, 4.3, 0.05, 0.07, IRON); for (const u of [-1.8, 0, 1.8]) deco(X - 4 + u, y - 0.6, -Z - 0.35, 0.28, 0.5, 0.7, CREAM); for (const u of [-2.12, 2.12]) for (let q = 0; q < 5; q++) deco(X - 4 + u, y + 0.06, -Z - 0.15 - q * 0.22, 0.03, 0.88, 0.03, IRON); }
 
       const paper = PAPER[(f + Math.abs(x)) % 4];
+      for (const u of [(mid - X) / 2, (hall + mid) / 2]) for (const v of [-4, 4]) { deco(u, y + 2.45, v, 0.03, 0.5, 0.03, IRON); S(new THREE.ConeGeometry(0.34, 0.24, 9), GLOBE, u, y + 2.4, v); }   // Lampen
       // Innenwände: Stiegenhaus | Wohnung, vier Zimmer mit Durchgängen. Alle Türen liegen auf ganzen Metern
       s.wall(false, hall, -Z + T, Z - T, y, y + STOREY - 0.25, 0.2, paper, [[-6, -4, y, y + 2.3], [4, 6, y, y + 2.3]]);
       s.wall(true, 0, -X + T, hall - 0.1, y, y + STOREY - 0.25, 0.2, paper, [[-X + 2, -X + 4, y, y + 2.3], [0, 2, y, y + 2.3]]);
@@ -192,10 +196,21 @@
       post(-X + 3, E, -Z + 1.1); post(3, E, -Z + 1.1);
     } else roof(w, k, s, { X, Z, E, W, D, wall, tile, post, dormers: W > 18 ? [-X + 3.5, -0.5, X - 5.5] : [-X + 3, X - 5.5] });
 
+    for (const a of [-1, 1]) { S(new THREE.CylinderGeometry(0.07, 0.07, E - 0.4, 7), 0x6f7a78, a * (X - 0.7), (E - 0.4) / 2, -Z - 0.2); for (let q = 1; q < floors; q++) deco(a * (X - 0.7), q * STOREY - 0.6, -Z - 0.17, 0.2, 0.06, 0.24, IRON); }   // Regenrohre
+    // Haustor: Pilaster, Gebälk, offene Flügel mit Kassetten
+    for (const [q, u, v] of [[-1, X - 4, -Z], [1, X - 2, -Z]]) {
+      deco(u + q * 0.22, 0, v - 0.1, 0.36, 2.75, 0.24, CREAM); deco(u + q * 0.22, 2.55, v - 0.16, 0.48, 0.2, 0.34, CREAM); deco(u + q * 0.22, 0, v - 0.16, 0.48, 0.3, 0.34, CREAM);
+      deco(u - q * 0.05, 0.03, v + T + 0.5, 0.07, 2.4, 0.95, 0x4f5f45); for (const h of [0.2, 1.05, 1.75]) deco(u - q * 0.1, h, v + T + 0.5, 0.04, h < 1 ? 0.7 : 0.55, 0.68, 0x62755a);
+    }
+    deco(X - 3, 2.72, -Z - 0.18, 2.9, 0.2, 0.36, CREAM); deco(X - 3, 2.5, -Z - 0.12, 0.3, 0.32, 0.3, CREAM);
     if (shop) {
-      const [a, b] = at(-3.5, -Z - 0.12);
-      sign(w, shop[0], a, 2.86, b, s.turn + Math.PI, 3.5, shop[1], shop[2]);
-      deco(-X + 2.6, 2.5, -Z - 0.75, 3.6, 0.08, 1.5, parseInt(shop[1].slice(1), 16));   // Markise
+      const [a, b] = at(-3.5, -Z - 0.16), long = W - 6.6, c = -X + 0.7 + long / 2;
+      // Holzportal über die ganze Front, das Schild sitzt auf dem Gebälk
+      deco(c, 2.52, -Z - 0.07, long, 0.6, 0.14, shopWood); deco(c, 3.1, -Z - 0.14, long + 0.1, 0.07, 0.28, shopWood); deco(c, 2.5, -Z - 0.1, long + 0.06, 0.06, 0.2, shopWood);
+      for (let q = 0; q < front; q++) { const u = pane(front, W)(q) + W / front / 2; if (u < c + long / 2 && !(u > -5.4 && u < -2.6)) { deco(u, 0, -Z - 0.06, 0.34, 2.5, 0.12, shopWood); deco(u, 0, -Z - 0.1, 0.44, 0.3, 0.2, shopWood); deco(u, 0.5, -Z - 0.13, 0.16, 1.8, 0.03, shopWood); } }
+      sign(w, shop[0], a, 2.82, b, s.turn + Math.PI, 3.5, shop[1], shop[2]);
+      for (let q = 0; q < 9; q++) S(new THREE.BoxGeometry(0.4, 0.03, 1.6).rotateX(-0.36), q % 2 ? CREAM : shopWood, -X + 1 + q * 0.4, 2.42, -Z - 0.85);   // Markise, gestreift
+      for (let q = 0; q < 9; q++) deco(-X + 1 + q * 0.4, 1.92, -Z - 1.6, 0.4, 0.22, 0.03, q % 2 ? CREAM : shopWood);
     }
   }
 
@@ -219,16 +234,18 @@
       for (let d = 0; d < Z - 1; d++) for (const g of [-1, 1]) C(e * (X - T / 2), E + KNEE, g * (d + 0.5), T, y(d + 1) - E - KNEE, 1);
     }
     const [a, b] = at(0, 0);
-    surface(w, points, tiles(tile), a, top, b, turn);
+    surface(w, points, FPS.util.flat(tile, { side: THREE.DoubleSide }), a, top, b, turn);
     const gable = [];
     for (const e of [-1, 1]) for (const u of [X, X - T]) gable.push([e * u, E + EAVE, -B + 0.1, 0, 0], [e * u, E + EAVE, B - 0.1, 0, 0], [e * u, top - 0.05, 0, 0, 0]);
     surface(w, gable, FPS.util.flat(wall, { side: THREE.DoubleSide }), a, 0, b, turn);
     deco(0, top - 0.06, 0, W + 0.5, 0.16, 0.3, 0x6b3a2a);
-    for (const [u, v] of [[-X + 6, 1.8], [X - 3.4, -2.2]]) { P(u, y(3.4), v, 1.5, 3.6, 0.8, 0x8f5a44); for (const q of [-0.4, 0, 0.4]) S(new THREE.CylinderGeometry(0.12, 0.15, 0.5, 7), 0xa86a4c, u + q, y(3.4) + 3.8, v); }
+    for (const [u, v] of [[-X + 6, 1.8], [X - 3.4, -2.2]]) { P(u, E, v, 1.5, y(3.4) + 3.6 - E, 0.8, 0x8f5a44); for (const q of [-0.4, 0, 0.4]) S(new THREE.CylinderGeometry(0.12, 0.15, 0.5, 7), 0xa86a4c, u + q, y(3.4) + 3.8, v); }
+    // Sparren an der Unterseite der Ziegel, vor den Gaupen bleiben sie kurz
+    for (const e of [-1, 1]) for (let u = -X + 0.6; u < X; u += 1.4) { const to = dormers.some((d) => Math.abs(d - u) < 1.1) ? end : Z - 0.2, long = Math.hypot(to, to * rise); S(new THREE.BoxGeometry(0.12, 0.16, long).rotateX(e * Math.atan(rise)), WOOD_DARK, u, y(to / 2) - 0.14, e * to / 2); }
     // Gerümpel, Wäsche
     P(-X + 1.4, E, 2.2, 1.2, 0.8, 0.8, WOOD); P(-X + 1.6, E, -1.4, 1.4, 1.2, 1, WOOD_DARK); P(1.8, E, 3.2, 1.6, 0.6, 1, WOOD);
     deco(-1, E + 2.3, 0, 7, 0.03, 0.03, IRON); for (let q = 0; q < 5; q++) deco(-3.8 + q * 1.4, E + 1.45, 0, 0.8, 0.85, 0.03, [CREAM, 0x8fa3b0, CREAM, 0xb0685c, CREAM][q]);
   }
 
-  FPS.townhouse = Object.assign(townhouse, { site, surface, slope, sign });
+  FPS.townhouse = Object.assign(townhouse, { site, surface, slope, sign, pane, PAPER, CLOTH });
 })();

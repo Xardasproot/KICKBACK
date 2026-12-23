@@ -59,16 +59,17 @@
     let corners = 0, corner = 0, base = 0, at = 0;
     for (const { geometry: g } of meshes) { corners += g.attributes.position.count; corner += (g.index || g.attributes.position).count; }
     const position = new Float32Array(corners * 3), normal = new Float32Array(corners * 3), index = new Uint32Array(corner);
-    const v = new THREE.Vector3();
     const n = new THREE.Matrix3();
     for (const mesh of meshes) {
       const g = mesh.geometry;
       const matrix = matrixOf(mesh);
       n.getNormalMatrix(matrix);
-      const { count } = g.attributes.position;
-      for (let i = 0; i < count; i++) {
-        v.fromBufferAttribute(g.attributes.position, i).applyMatrix4(matrix).toArray(position, (base + i) * 3);
-        v.fromBufferAttribute(g.attributes.normal, i).applyMatrix3(n).normalize().toArray(normal, (base + i) * 3);
+      const { count, array: p } = g.attributes.position, { array: q } = g.attributes.normal, e = matrix.elements, m = n.elements;
+      for (let i = 0; i < count * 3; i += 3) {   // von Hand gerechnet: große Maps haben Millionen Ecken
+        const at = base * 3 + i, x = p[i], y = p[i + 1], z = p[i + 2], a = q[i], b = q[i + 1], c = q[i + 2];
+        position[at] = e[0] * x + e[4] * y + e[8] * z + e[12]; position[at + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; position[at + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+        const u = m[0] * a + m[3] * b + m[6] * c, w = m[1] * a + m[4] * b + m[7] * c, t = m[2] * a + m[5] * b + m[8] * c, l = Math.sqrt(u * u + w * w + t * t) || 1;
+        normal[at] = u / l; normal[at + 1] = w / l; normal[at + 2] = t / l;
       }
       if (g.index) for (let i = 0; i < g.index.count; i++) index[at++] = base + g.index.array[i];
       else for (let i = 0; i < count; i++) index[at++] = base + i;

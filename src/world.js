@@ -71,6 +71,7 @@
       [this.scene.fog.near, this.scene.fog.far] = FPS.MAPS[id].fog || [60 * scale, 170 * scale];
       this.dayColor.set(FPS.MAPS[id].sky || 0x8fcfff);
       this.ambient = FPS.MAPS[id].ambient || 1;   // hellere Schatten für Maps mit vielen Innenräumen
+      this.hemi.groundColor.set(FPS.MAPS[id].bounce || 0x55495c);   // Licht, das vom Boden zurückkommt
       this.applySky();
       const span = this.shadowSpan || half + 17;
       Object.assign(this.sun.shadow.camera, { left: -span, right: span, top: span, bottom: -span });
@@ -81,6 +82,7 @@
       this.extra = this.wants(id);
       if (this.extra & 1) FPS.MAPS[id].extra(this);
       if (this.extra & 2) FPS.fortify(this);
+      if (FPS.MAPS[id].skins) FPS.masonry.dress(this, FPS.MAPS[id].skins);
       this.bake();
       this.breakables.bake();
       return FPS.MAPS[id];
@@ -151,14 +153,17 @@
       const groups = new Map();
       for (const mesh of this.root.children) {
         if (!mesh.userData.still) continue;
-        if (!groups.has(mesh.material)) groups.set(mesh.material, []);
-        groups.get(mesh.material).push(mesh);
+        const key = mesh.userData.thin ? mesh.material.uuid : mesh.material;   // thin: Kleinteile ohne Schatten (masonry.js)
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(mesh);
         mesh.visible = false;
       }
       const solid = new Set(this.solids), gone = new Set();
-      for (const [material, meshes] of groups) {
+      for (const [key, meshes] of groups) {
+        const { material } = meshes[0];
         const merged = new THREE.Mesh(FPS.util.merge(meshes, (mesh) => mesh.matrixWorld), material);
-        merged.castShadow = merged.receiveShadow = true;
+        merged.receiveShadow = true;
+        merged.castShadow = key === material && !material.transparent;
         for (const mesh of meshes) {
           mesh.matrixAutoUpdate = false;
           if (solid.has(mesh)) continue;

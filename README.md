@@ -178,6 +178,7 @@ Numbers of all weapons: `SCHOOL_REPORT.md`.
 | `src/mayhem.js` | War events of MAYHEM |
 | `src/laststand.js`, `src/undead.js`, `src/onelife.js`, `src/sabotage.js`, `src/convoy.js`, `src/range.js` | Modes and the firing range |
 | `src/warkit.js`, `src/warmaps.js`, `src/warmap-details.js` | Building kit · DEAD CITY, BLACK BEACH, WHITEOUT · their scenery |
+| `src/masonry.js` | surfaces painted by code (ashlar, stucco, paving, parquet, roof tiles …) for maps with `skins`, laid on in world metres by the shader |
 | `src/jungle.js`, `src/rig.js`, `src/metro.js`, `src/express.js`, `src/castle.js`, `src/vienna.js` with `src/townhouse.js` (enterable houses), `src/summit.js`, `src/summit-plan.js` (tunnels and terrain) | GREEN HELL, BLACK GOLD, LAST STOP, LAST EXPRESS, IRON KEEP, VIENNA, COLD SUMMIT |
 | `src/player.js` | Movement: slide, dash, double jump, slam, climbing, wallrun, collision, knockback |
 | `src/weapons.js` | Magazine, fire rate, reloading, weapon animation |
