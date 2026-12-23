@@ -151,7 +151,7 @@ FPS.CONFIG = {
   // BREAKTHROUGH: Tickets der Angreifer, Nachschub pro eroberter Flagge; pace = so viel schneller als in CONQUEST wechselt eine Flagge; Maps überschreiben Werte mit push: {…}; hold = so viele Sekunden länger warten Verteidiger auf den Wiedereinstieg; line = Grenze des mittleren Abschnitts (Anteil der halben Map)
   breakthrough: { tickets: 140, reward: 24, pace: 0.75, hold: 8, line: 0.1 },
   // Unterstützung in REALISTIC und CONQUEST: Kosten in Punkten (Kill 1, Flagge 2, Fahrzeug 2), dazu Granaten pro Leben. boing: Sekunden zwischen zwei Schleudergranaten.
-  support: { recon: 2, barrage: 4, strike: 6, max: 9, reconTime: 25, shells: 10, spotTime: 7, frags: 2, smokes: 1, boing: 5 },
+  support: { recon: 2, barrage: 4, strike: 6, gunrun: 5, max: 9, reconTime: 25, shells: 10, spotTime: 7, frags: 2, smokes: 1, boing: 5 },
 
   // Geschosse mit Flugbahn. vehicle: Schaden an Fahrzeugen, cover: Wände schützen, soft: bricht keine Mauern, jump: Schub für den Schützen selbst (m/s)
   projectiles: {
@@ -190,6 +190,17 @@ FPS.CONFIG = {
       { id: '40', name: '40 MM', auto: false, interval: 0.5, spread: 0.002, velocity: 380, radius: 5, launchSpeed: 20, launchLift: 15, kick: 0.35, tracer: 0.22 },
       { id: '105', name: '105 MM', auto: false, interval: 2.6, spread: 0, velocity: 240, radius: 11, launchSpeed: 30, launchLift: 22, kick: 1, tracer: 0 }
     ]
+  },
+
+  // Gun Run (J): eine A-10 beschießt eine Bahn aus dem Tiefflug. damage und radius gelten je Granate, Wände schützen.
+  gunrun: {
+    kills: 7,              // Killstreak-Punkte, einmal pro Anlauf zum Gunship (Kriegsmodi: support.gunrun)
+    length: 60,            // Länge der Bahn in Metern
+    width: 7,
+    rounds: 64,            // Granaten pro Anflug
+    time: 1.9,             // Sekunden Dauerfeuer
+    speed: 105,            // Tempo des Flugzeugs (m/s)
+    damage: 95, radius: 4.2, vehicle: 140, launchSpeed: 9, launchLift: 6
   },
 
   // Killstreak: MG zum Aufstellen (B), jeder kann es benutzen (F).

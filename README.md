@@ -142,6 +142,8 @@ Numbers of all weapons: `SCHOOL_REPORT.md`.
 | `src/moonfall.js` | MOONFALL: viewmodel and the falling moon (chain, countdown, impact, ground wave) |
 | `src/gunship.js` | Gunship killstreak: circling flight, thermal view, three onboard guns |
 | `src/missile.js` | Missile killstreak: steer a rocket from high above in thermal view into the enemies |
+| `src/figure-parts.js` | Player models: armoured fighter and war simulation soldier |
+| `src/gunrun.js` | A-10 gun run: aircraft, approach, cannon |
 | `src/turret.js` | Heavy MG killstreak: placing, mounting, firing, sync |
 | `src/artillery.js` | Howitzers and mortars of the map: aiming from above, shells, impact |
 | `src/mountain.js` | Cable cars and lifts, blizzard, dust and flickering lamps underground |
@@ -302,6 +304,10 @@ The strongest weapon, movement shooter only. **Hold left click** for 3.5 s, rele
 ## Heavy MG killstreak
 
 After **8 kills** **B** shows a preview (green = fits), **left click** places the MG and puts you behind it. 45 damage at 15 rounds per second, no ammo limit, but it overheats after about 6 seconds of continuous fire. The shield stops bullets, your head sticks out. **F** gets you off – after that **anyone** can use it, enemies too. Kicks, hooks, shotgun blasts and explosions throw the gunner off. It disappears after 60 seconds. Kills with it don't count toward the next killstreak. Values: `turret` in `src/config.js`.
+
+## A-10 gun run
+
+**J**, aim, **left click** to confirm (right click cancels). An A-10 dives in along your line of sight and rakes a 60 m lane with its 30 mm cannon: deadly in the open and for tanks, walls protect. Movement shooter: after **7 kills**, once on the way to the gunship. War modes: 5 support points. Values: `gunrun` in `src/config.js`.
 
 ## Gunship killstreak
 

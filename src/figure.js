@@ -1,11 +1,7 @@
-// Low-Poly-Figur für Mitspieler und Übungsgegner: gepanzerter Kämpfer mit Gelenken, Waffe und Hut. Blickt nach -Z.
+// Low-Poly-Figur für Mitspieler und Übungsgegner: Kämpfer oder Soldat (Teile: figure-parts.js) mit Gelenken, Waffe und Hut. Blickt nach -Z.
 (() => {
   const { flat, damp, clamp } = FPS.util;
-
-  const DARK = 0x2a303c;
-  const DARKER = 0x1b1f28;
-  const PLATE = 0xdfe5ee;
-  const SKIN = 0xf1c9a5;
+  const { parts, painted } = FPS.figureParts;
 
   // ---------- Hüte ---------- (Ursprung = Oberkante Helm)
   const cyl = (top, bottom, h, n = 8) => new THREE.CylinderGeometry(top, bottom, h, n);
@@ -104,57 +100,11 @@
   const HELD_METAL = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.2 });
   const HELD_MATT = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, roughness: 0.85, metalness: 0.02 });
   const HELD_LIT = new THREE.MeshBasicMaterial({ vertexColors: true });
+  const BODY = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.82, metalness: 0.08 });
   const LENS_MAT = new THREE.MeshBasicMaterial({ color: 0xfffbe8, fog: false });
 
   // ---------- Echte Waffenmodelle in der Hand ----------
   const held = new Map();   // Waffe, Anstrich und Farbton → { parts: [[Geometrie, Material], …], hands }, geteilt von allen Figuren
-
-  /** Meshes zu einer Geometrie verschmelzen, ihre Farben in die Ecken schreiben. */
-  function painted(meshes) {
-    const geometry = FPS.util.merge(meshes, (mesh) => mesh.matrixWorld);
-    const colors = meshes.flatMap((mesh) => Array(mesh.geometry.attributes.position.count).fill(mesh.material.color.toArray())).flat();
-    return geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  }
-
-  // ---------- Feldausrüstung der Kriegssimulation ---------- (statt Leuchtvisier und Schubdüsen; einmal gebaut, von allen geteilt)
-  const DOME = new THREE.SphereGeometry(0.2, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.56).scale(1, 1, 1.12).translate(0, 0.175, 0.015);
-  let kit = null;
-  function fieldKit() {
-    if (kit) return kit;
-    const OLIVE = 0x4d523c, STRAP = 0x33372b, CLOTH = 0x6a6450, SKIN_FIELD = 0xc79a78;
-    const build = (list) => {
-      const meshes = list.map(([geometry, color, x, y, z, rx = 0, ry = 0, rz = 0]) => {
-        const mesh = new THREE.Mesh(geometry, flat(color));
-        mesh.position.set(x, y, z);
-        mesh.rotation.set(rx, ry, rz);
-        mesh.updateMatrixWorld();
-        return mesh;
-      });
-      return painted(meshes);
-    };
-    const head = build([
-      [new THREE.IcosahedronGeometry(0.158, 2).scale(0.94, 1.08, 1), SKIN_FIELD, 0, 0.12, -0.03],
-      [new THREE.CylinderGeometry(0.15, 0.165, 0.13, 10).scale(1, 1, 1.05), CLOTH, 0, 0.035, -0.03],     // Halstuch bis übers Kinn
-      [B(0.036, 0.05, 0.04), SKIN_FIELD, 0, 0.105, -0.19, 0.25],                                          // Nase
-      [cyl(0.204, 0.21, 0.035, 14).scale(1, 1, 1.12), STRAP, 0, 0.152, 0.015],                           // Helmrand
-      [B(0.27, 0.085, 0.07), 0x202226, 0, 0.158, -0.175],                                                // Schutzbrille
-      [B(0.1, 0.055, 0.02), 0x3d4b55, -0.063, 0.158, -0.208], [B(0.1, 0.055, 0.02), 0x3d4b55, 0.063, 0.158, -0.208],
-      [B(0.05, 0.06, 0.03), 0x202226, 0, 0.265, -0.195, -0.35],                                          // Halter fürs Nachtsichtgerät
-      ...[-0.196, 0.196].flatMap((x) => [[cyl(0.06, 0.06, 0.05, 10), 0x2a2d31, x, 0.12, 0.02, 0, 0, Math.PI / 2], [B(0.012, 0.14, 0.02), STRAP, x * 0.86, 0.03, -0.05, -0.35]])
-    ]);
-    const pouch = (x) => [[B(0.095, 0.14, 0.055), OLIVE, x, 0.17, -0.2, -0.06], [B(0.1, 0.04, 0.06), STRAP, x, 0.232, -0.203, -0.06]];
-    const torso = build([
-      [B(0.37, 0.29, 0.065), OLIVE, 0, 0.355, -0.205, -0.1],                                             // Plattenträger
-      ...[0.3, 0.35, 0.4].map((y) => [B(0.34, 0.014, 0.07), STRAP, 0, y, -0.21 - (0.355 - y) * -0.1, -0.1]),
-      ...[-0.108, 0, 0.108].flatMap(pouch),
-      ...[-0.14, 0.14].map((x) => [B(0.07, 0.035, 0.42), OLIVE, x, 0.52, 0.0]),                          // Schultergurte
-      [B(0.07, 0.13, 0.06), 0x202226, -0.2, 0.42, -0.2, -0.1], [cyl(0.006, 0.006, 0.2, 5), 0x17191e, -0.22, 0.56, -0.19],   // Funkgerät
-      [B(0.35, 0.4, 0.15), OLIVE, 0, 0.32, 0.26], [B(0.24, 0.17, 0.07), 0x434834, 0, 0.23, 0.36], [B(0.37, 0.06, 0.17), STRAP, 0, 0.42, 0.26],   // Rucksack
-      [cyl(0.062, 0.062, 0.38, 10), CLOTH, 0, 0.56, 0.26, 0, 0, Math.PI / 2],
-      ...[-0.12, 0.12].map((x) => [cyl(0.066, 0.066, 0.025, 10), STRAP, x, 0.56, 0.26, 0, 0, Math.PI / 2])
-    ]);
-    return kit = { head, torso };
-  }
 
   /** Ego-Modell ohne Hände und Glas, zu ein bis drei Meshes verschmolzen; die Farben stecken in den Ecken. */
   function heldGun(id, paint, sim) {
@@ -210,130 +160,73 @@
       this.root = new THREE.Group();
       this.dummy = dummy;
       this.tint = [];    // Teile in Spielerfarbe
-      this.glow = [];    // leuchtende Teile (Visier, Düsen)
       this.phase = 0;
       this.pose = { slide: 0, crouch: 0, air: 0, run: 0, kick: 0, prone: 0, lean: 0, twist: 0, back: 1, reload: 0, land: 0, busy: 0 };
       this.shot = 0;     // 1 nach einem Schuss, Treffer oder Waffenwechsel, klingt in animate() ab
       this.flinch = 0;
       this.swap = 0;
       this.time = Math.random() * 9;
-      const main = flat(color);
-      const dark = flat(DARK);
-      const darker = flat(DARKER);
-      const plate = flat(dummy ? 0xf5f6fa : PLATE);
-      const light = flat(0x0f2a33, { emissive: dummy ? 0xff9a3d : 0x35e8ff, emissiveIntensity: 1.3 });
-      const tinted = (mesh) => { this.tint.push(mesh); return mesh; };
+      this.main = flat(color);
+      this.light = flat(0x0f2a33, { emissive: dummy ? 0xff9a3d : 0x35e8ff, emissiveIntensity: 1.3 });
 
-      // Beine: Hüfte und Knie sind Gelenke
+      // Gelenke: Hüfte → Beine → Knie, Hüfte → Oberkörper → Kopf und Arme → Ellbogen
       this.hips = joint(this.root, 0, 0.9, 0);
-      this.legs = [];
-      this.knees = [];
-      for (const x of [-0.14, 0.14]) {
-        const leg = joint(this.hips, x, 0, 0);
-        add(leg, cyl(0.115, 0.09, 0.44, 6), dark, 0, -0.21, 0);
-        tinted(add(leg, B(0.1, 0.2, 0.05), main, x * 0.5, -0.17, -0.1));      // Oberschenkelplatte
-        const knee = joint(leg, 0, -0.43, 0);
-        add(knee, new THREE.IcosahedronGeometry(0.085, 0), plate, 0, 0, -0.045);
-        add(knee, cyl(0.085, 0.07, 0.36, 6), darker, 0, -0.2, 0);
-        tinted(add(knee, B(0.12, 0.24, 0.05), main, 0, -0.2, -0.075));        // Schienbeinschutz
-        add(knee, B(0.15, 0.1, 0.3), darker, 0, -0.42, -0.05);                // Stiefel
-        add(knee, B(0.16, 0.035, 0.32), light, 0, -0.455, -0.05);             // Leuchtsohle
-        this.legs.push(leg);
-        this.knees.push(knee);
-      }
-      add(this.hips, B(0.38, 0.16, 0.25), dark, 0, 0.04, 0);
-      add(this.hips, B(0.42, 0.06, 0.28), darker, 0, 0.11, 0);
-      for (const x of [-0.17, 0.17]) add(this.hips, B(0.1, 0.11, 0.08), plate, x, 0.07, -0.14);
-      add(this.hips, B(0.08, 0.06, 0.03), light, 0, 0.11, -0.145);
-
-      // Oberkörper
+      this.legs = [-0.14, 0.14].map((x) => joint(this.hips, x, 0, 0));
+      this.knees = this.legs.map((leg) => joint(leg, 0, -0.43, 0));
       this.torso = joint(this.hips, 0, 0.13, 0);
-      add(this.torso, cyl(0.21, 0.19, 0.2, 6), darker, 0, 0.07, 0).scale.z = 0.75;
-      tinted(add(this.torso, cyl(0.33, 0.22, 0.38, 6), main, 0, 0.32, 0)).scale.z = 0.72;
-      add(this.torso, B(0.36, 0.2, 0.07), plate, 0, 0.36, -0.2, -0.12);
-      add(this.torso, B(0.26, 0.09, 0.06), dark, 0, 0.2, -0.185, -0.1);
-      if (dummy) {
-        // Zielscheibe auf der Brust
-        for (const [r, c, z] of [[0.12, 0xff4757, -0.243], [0.08, 0xf5f6fa, -0.25], [0.04, 0xff4757, -0.257]]) add(this.torso, cyl(r, r, 0.012, 12), flat(c), 0, 0.36, z, Math.PI / 2 - 0.12);
-        add(this.torso, B(0.3, 0.3, 0.1), dark, 0, 0.32, 0.22);
-      } else {
-        add(this.torso, B(0.1, 0.05, 0.03), light, 0.09, 0.4, -0.24, -0.12);
-        // Schubdüsen auf dem Rücken: daher der Doppelsprung
-        this.back = [add(this.torso, B(0.3, 0.34, 0.12), dark, 0, 0.32, 0.24)];
-        for (const x of [-0.12, 0.12]) {
-          tinted(add(this.torso, cyl(0.075, 0.085, 0.36, 7), main, x, 0.3, 0.32));
-          this.glow.push(add(this.torso, cyl(0.06, 0.04, 0.07, 7), light, x, 0.09, 0.32));
-          this.back.push(...this.torso.children.slice(-2));
-        }
-      }
-      add(this.torso, cyl(0.12, 0.17, 0.09, 7), darker, 0, 0.54, 0);
-
-      // Kopf mit Helm und Visier
       this.head = joint(this.torso, 0, 0.56, 0);
-      const skull = [
-        add(this.head, new THREE.IcosahedronGeometry(0.15, 1), flat(SKIN), 0, 0.12, -0.03),
-        tinted(add(this.head, new THREE.IcosahedronGeometry(0.215, 1), main, 0, 0.18, 0.02)),
-        add(this.head, B(0.34, 0.12, 0.12), light, 0, 0.17, -0.155),
-        add(this.head, B(0.37, 0.035, 0.14), darker, 0, 0.245, -0.15),
-        add(this.head, B(0.2, 0.07, 0.08), darker, 0, 0.06, -0.155),
-        add(this.head, B(0.07, 0.06, 0.34), plate, 0, 0.37, 0.03)
-      ];
-      this.glow.push(skull[2]);
-      this.helmet = skull[1];
-      this.civil = skull.slice();   // verschwindet unter der Feldausrüstung, ebenso der Rücken
-      for (const x of [-0.21, 0.21]) skull.push(add(this.head, cyl(0.07, 0.07, 0.05, 7), dark, x, 0.17, 0.02, 0, 0, Math.PI / 2));
-      for (const mesh of skull) mesh.userData.head = true;
-      const belly = this.torso.children[0];
       this.hatSlot = joint(this.head, 0, 0.385, 0.02);
       this.hat = null;
+      this.aim = joint(this.torso, 0, 0.44, 0);   // Schultern, Arme und Waffe: kippen zusammen mit der Blickrichtung
+      this.arms = [-0.3, 0.3].map((x) => joint(this.aim, x, 0.02, 0));
+      this.elbows = this.arms.map((arm) => joint(arm, 0, -0.28, 0));
 
-      // Schultern, Arme und Waffe: kippen zusammen mit der Blickrichtung
-      this.aim = joint(this.torso, 0, 0.44, 0);
-      this.arms = [];
-      this.elbows = [];
-      for (const x of [-0.36, 0.36]) {
-        const arm = joint(this.aim, x, 0.02, 0);
-        tinted(add(arm, new THREE.IcosahedronGeometry(0.135, 0), main, Math.sign(x) * 0.02, 0.02, 0)).scale.set(1, 0.85, 1.1);
-        add(arm, cyl(0.07, 0.06, 0.28, 6), dark, 0, -0.15, 0);
-        const elbow = joint(arm, 0, -0.28, 0);
-        tinted(add(elbow, cyl(0.075, 0.06, 0.22, 6), main, 0, -0.11, 0));
-        add(elbow, B(0.1, 0.12, 0.11), darker, 0, -0.27, 0);
-        this.arms.push(arm);
-        this.elbows.push(elbow);
-      }
+      this.civil = this.dress(dummy ? 'dummy' : 'fighter');
+      this.meshes = [...this.civil];   // Trefferflächen, auch unter der Uniform
       this.gun = null;
       if (!dummy) this.setGun('ar15');
-
-      this.meshes = [];
-      this.root.traverse((o) => { if (o.isMesh) this.meshes.push(o); });
-      const muted = new Map([[light, flat(0x1c211c)], [plate, flat(0x5a5f4a)]]);
-      this.fieldParts = this.meshes.filter((m) => muted.has(m.material)).map((m) => [m, m.material, muted.get(m.material)]);
-      // Trefferzonen für REALISTIC: 1 Kopf, 2 Brust, 3 Arm, 4 Bein, 5 Bauch (Waffe und Hut haben keine)
-      const zones = [[this.hips, 5], [this.torso, 2], [this.head, 1], ...this.legs.map((l) => [l, 4]), ...this.arms.map((a) => [a, 3])];
-      for (const [group, zone] of zones) group.traverse((o) => { if (o.isMesh) o.userData.zone = zone; });
-      belly.userData.zone = 5;
-      if (this.gun) this.gun.traverse((o) => { delete o.userData.zone; });
     }
 
-    /** Feldanzug (REALISTIC): kein Leuchten, keine weißen Platten, kein Hut. Tauscht Materialien, denn flat() teilt sie im ganzen Spiel. */
+    /** Die Teile einer Art an die Gelenke hängen. Trefferzonen für REALISTIC: 1 Kopf, 2 Brust, 3 Arm, 4 Bein, 5 Bauch. */
+    dress(kind) {
+      const list = [];
+      const put = (group, shapes, zone) => {
+        for (const [name, geometry] of Object.entries(shapes)) {
+          const mesh = add(group, geometry, name === 'main' ? this.main : name === 'light' ? this.light : BODY);
+          mesh.castShadow = name !== 'light';
+          Object.assign(mesh.userData, { shared: true, zone });
+          if (zone === 1) mesh.userData.head = true;
+          if (name === 'main') this.tint.push(mesh);
+          list.push(mesh);
+        }
+      };
+      const { hips, belly, torso, back, head, dome, ...pairs } = parts(kind);
+      put(this.torso, torso, 2);
+      put(this.hips, hips, 5);
+      put(this.head, head, 1);
+      if (belly) put(this.torso, belly, 5);
+      if (back) put(this.torso, back, 2);
+      if (dome) put(this.head, dome, 1);
+      for (const [name, zone] of [['legs', 4], ['knees', 4], ['arms', 3], ['elbows', 3]]) pairs[name].forEach((shapes, i) => put(this[name][i], shapes, zone));
+      return list;
+    }
+
+    /** Uniform der Kriegssimulation statt der Rüstung, ohne Hut. */
     setField(on) {
       if (on === !!this.field) return;
       this.field = on;
-      for (const [mesh, normal, field] of this.fieldParts) mesh.material = on ? field : normal;
       this.hatSlot.visible = !on;
       if (this.dummy) return;
-      if (!this.kit) {   // Treffer zählen weiter gegen die alten Teile, die Ausrüstung ist nur Schmuck
-        const { head, torso } = fieldKit();
-        const dome = add(this.head, DOME, this.helmet.material);
-        this.kit = [add(this.head, head, HELD_MATT), add(this.torso, torso, HELD_MATT), dome];
-        this.tint.push(dome);
-        for (const mesh of this.kit) { mesh.raycast = () => {}; mesh.userData.shared = true; }
+      if (!this.kit) {   // Treffer zählen weiter gegen die Rüstung, die Uniform ist nur Schmuck
+        this.kit = this.dress('soldier');
+        for (const mesh of this.kit) mesh.raycast = () => {};
       }
       for (const mesh of this.kit) mesh.visible = on;
-      for (const mesh of [...this.civil, ...this.back]) mesh.visible = !on;
+      for (const mesh of this.civil) mesh.visible = !on;
     }
 
     setMain(material) {
+      this.main = material;
       for (const mesh of this.tint) mesh.material = material;
     }
 

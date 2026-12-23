@@ -2,11 +2,13 @@
 (() => {
   const { rand, clamp, flat } = FPS.util;
   const CFG = FPS.CONFIG.support;
+  const keyName = (kind) => (kind.key.startsWith('Digit') ? kind.key.slice(5) : FPS.keys.name(kind.key));
   const round = (v) => Math.round(v * 10) / 10;
   const CALLS = [
     { id: 'recon', key: 'Digit3', name: 'RECON', cost: CFG.recon },
     { id: 'barrage', key: 'Digit4', name: 'BARRAGE', cost: CFG.barrage, radius: 15 },
     { id: 'strike', key: 'Digit5', name: 'AIRSTRIKE', cost: CFG.strike, radius: 9, line: 64 },
+    { id: 'gunrun', key: 'KeyJ', name: 'GUN RUN', cost: CFG.gunrun, radius: FPS.CONFIG.gunrun.width / 2, line: FPS.CONFIG.gunrun.length },
     // nur MAYHEM
     { id: 'piano', key: 'Digit8', name: 'PIANO', cost: 1, radius: 6, fun: true },
     { id: 'napalm', key: 'Digit9', name: 'NAPALM', cost: 3, radius: 7, line: 70, fun: true },
@@ -14,7 +16,7 @@
   ];
 
   class Tactics {
-    /** ctx: { scene, world, net, match, player, bots(), vehicles, artillery, projectiles, sound, hud, camera, eye, aim, aimPoint } */
+    /** ctx: { scene, world, net, match, player, bots(), vehicles, artillery, projectiles, gunrun, streak, sound, hud, camera, eye, aim, aimPoint } – streak: { ready(), spend() } des Movement Shooters */
     constructor(ctx) {
       this.ctx = ctx;
       this.spots = new Map();     // Spieler-ID → Sekunden, die er noch markiert ist
@@ -44,6 +46,7 @@
       this.ring.visible = false;
       for (const p of this.planes) p.root.removeFromParent();
       this.planes = [];
+      this.ctx.gunrun.clear();
       this.refill();
     }
 
@@ -109,8 +112,9 @@
     // ---------- Unterstützung ----------
     call(kind, at, yaw) {
       const { net, match, artillery, sound, world } = this.ctx;
-      this.points -= this.price(kind);
+      if (match.real) this.points -= this.price(kind); else this.ctx.streak.spend();
       sound.streakReady();
+      if (kind.id === 'gunrun') { match.announce('A-10 INBOUND'); return this.ctx.gunrun.call(at, yaw); }
       if (kind.id === 'recon') {
         this.uav = CFG.reconTime;
         net.event({ e: 'uav' });
@@ -176,7 +180,9 @@
       };
       if (!match.real) {
         if (input.pressed.has('KeyH') && this.boing <= 0) { this.boing = CFG.boing; throwIt('boing'); }
-        return;
+        const run = CALLS.find((c) => c.id === 'gunrun');
+        if (input.pressed.has(run.key)) { if (this.placing) this.placing = null; else if (this.ctx.streak.ready()) this.placing = run; else sound.empty(); }
+        return this.place(input);
       }
       if (input.pressed.has('KeyQ') && this.spotCooldown <= 0) { this.spotCooldown = 0.4; this.spot(); }
       if ((input.pressed.has('KeyG') || input.pressed.has('KeyH')) && this.cooldown <= 0) { if (this.frags > 0) { this.frags--; throwIt('frag'); } else sound.empty(); }
@@ -188,6 +194,12 @@
         else if (kind.radius) this.placing = kind;
         else this.call(kind);
       }
+      this.place(input);
+    }
+
+    /** Ziel des gewählten Schlags suchen: Linksklick bestätigt, Rechtsklick bricht ab. */
+    place(input) {
+      const { player } = this.ctx;
       if (!this.placing) { this.ring.visible = false; return; }
       const kind = this.placing;
       const at = this.ctx.aimPoint();
@@ -207,11 +219,13 @@
     get text() {
       const { match } = this.ctx;
       const name = FPS.keys.name;
-      const line = (kind) => `${kind.name.padEnd(10)} ${this.placing === kind ? 'LMB CONFIRM' : this.points >= this.price(kind) ? `READY – ${kind.key.slice(5)}` : `${this.points} / ${kind.cost}`}`;
+      const line = (kind) => `${kind.name.padEnd(10)} ${this.placing === kind ? 'LMB CONFIRM' : this.points >= this.price(kind) ? `READY – ${keyName(kind)}` : `${this.points} / ${kind.cost}`}`;
       return `${this.calls.map((kind) => `${line(kind)}\n`).join('')}GRENADE    ${this.frags} – ${name('KeyG')}\nSMOKE      ${this.smokes} – ${name('KeyX')}${this.uav > 0 ? `\nRECON ON   ${Math.ceil(this.uav)}s` : ''}${match.sim ? match.convoy.lines + match.stand.lines + match.charge.lines + match.equipment.lines + match.squad.line + match.missions.lines + (match.night.active ? `\nGOGGLES    ${match.night.goggles ? 'ON' : 'OFF'} – ${name('KeyL')}` : '') : ''}`;
     }
 
     update(dt) {
+      this.ctx.gunrun.update(dt);
+      if (this.ctx.match.dead > 0) { this.placing = null; this.ring.visible = false; }
       this.uav = Math.max(0, this.uav - dt);
       for (const [id, time] of this.spots) {
         const remote = this.ctx.net.remotes.get(id);

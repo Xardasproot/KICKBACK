@@ -65,7 +65,7 @@
   const BOMB_PAUSE = 3;
 
   // Womit jemand getroffen wurde, für Killfeed und Todesbildschirm
-  const CAUSES = { kick: 'KICK', knife: 'KNIFE', bayonet: 'BAYONET', hook: 'HOOK', slam: 'SLAM', gunship: 'GUNSHIP', missile: 'MISSILE', mg: 'HEAVY MG', flak: 'FLAK', fort: 'FORTRESS GUN', slide: 'AVALANCHE', arty: 'ARTILLERY', cannon: 'HUMAN CANNONBALL', umine: 'UNDERGROUND MINE', zep: 'FALLING ZEPPELIN', bomb: 'BOMB', shell: 'TANK SHELL', frag: 'GRENADE', boing: 'BOING', tank: 'TANK', jeep: 'JEEP', sled: 'SNOWMOBILE', heli: 'HELICOPTER', veh: 'WRECK', fall: 'GRAVITY', infect: 'CLAWS', hot: 'HOT FEET', bleed: 'BLED OUT',
+  const CAUSES = { kick: 'KICK', knife: 'KNIFE', bayonet: 'BAYONET', hook: 'HOOK', slam: 'SLAM', gunship: 'GUNSHIP', missile: 'MISSILE', gunrun: 'A-10 GUN RUN', mg: 'HEAVY MG', flak: 'FLAK', fort: 'FORTRESS GUN', slide: 'AVALANCHE', arty: 'ARTILLERY', cannon: 'HUMAN CANNONBALL', umine: 'UNDERGROUND MINE', zep: 'FALLING ZEPPELIN', bomb: 'BOMB', shell: 'TANK SHELL', frag: 'GRENADE', boing: 'BOING', tank: 'TANK', jeep: 'JEEP', sled: 'SNOWMOBILE', heli: 'HELICOPTER', veh: 'WRECK', fall: 'GRAVITY', infect: 'CLAWS', hot: 'HOT FEET', bleed: 'BLED OUT',
     fire: 'FIRE', ice: 'FREEZING WATER', cow: 'FALLING COW', barrel: 'FUEL DRUM', cart: 'MINE TRAIN', ski: 'SKI CRASH', dump: 'SHELL STORE', bloater: 'BLOATER', train: 'GHOST TRAIN', twister: 'TORNADO', nuke: 'NUCLEAR BLAST', water: 'DROWNED', left: 'LEFT BEHIND', bridge: 'LOW BRIDGE', piano: 'PIANO', napalm: 'NAPALM', fatman: 'NUCLEAR BLAST', grenade40: '40 MM GRENADE', claymore: 'CLAYMORE', drone: 'KAMIKAZE DRONE' };
   // Schwung des Ragdolls je nach Todesursache (m/s)
   const PUNCH = { ar15: 4.5, lmg: 5, deagle: 7, sniper: 12, mg: 8, shotgun: 6, kick: 3, hook: 3 };

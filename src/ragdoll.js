@@ -11,8 +11,8 @@
 
   // Ruhelage der Punkte, von der Hüfte aus (passt zu den Gelenken in figure.js)
   const REST = {
-    hipL: [-0.14, 0, 0], hipR: [0.14, 0, 0], armL: [-0.36, 0.59, 0], armR: [0.36, 0.59, 0], head: [0, 0.86, 0],
-    elbowL: [-0.36, 0.31, 0], elbowR: [0.36, 0.31, 0], handL: [-0.36, 0.03, 0], handR: [0.36, 0.03, 0],
+    hipL: [-0.14, 0, 0], hipR: [0.14, 0, 0], armL: [-0.3, 0.59, 0], armR: [0.3, 0.59, 0], head: [0, 0.86, 0],
+    elbowL: [-0.3, 0.31, 0], elbowR: [0.3, 0.31, 0], handL: [-0.3, 0.03, 0], handR: [0.3, 0.03, 0],
     kneeL: [-0.14, -0.43, 0], kneeR: [0.14, -0.43, 0], footL: [-0.14, -0.88, 0], footR: [0.14, -0.88, 0]
   };
   const NAMES = Object.keys(REST);

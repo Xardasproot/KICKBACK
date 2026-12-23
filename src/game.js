@@ -196,22 +196,25 @@
   const missileReady = () => !missileUsed && streak >= FPS.Missile.KILLS;
   let mgUsed = false;        // ebenso ein MG pro Anlauf
   const mgReady = () => !mgUsed && streak >= FPS.CONFIG.turret.kills;
+  let runUsed = false;       // und ein Gun Run
+  const runReady = () => !runUsed && streak >= FPS.CONFIG.gunrun.kills;
   /** Alle Killstreaks untereinander; läuft jeden Frame, weil sich der Wallhack-Stand auch beim Tod ändert. */
   function showStreak() {
     if (match.real) return hud.setStreak(0, 1, tactics.text);
     const wallhack = !match.mode ? 'IN MATCHES'
       : match.xray > 0 ? `ON ${Math.ceil(match.xray)}s` : `${match.streak % 3} / 3`;
     const rocket = missileUsed ? 'USED' : missileReady() ? `READY – ${FPS.keys.name('KeyX')}` : `${streak} / ${FPS.Missile.KILLS}`;
+    const run = runUsed ? 'USED' : tactics.placing ? 'LMB CONFIRM' : runReady() ? `READY – ${FPS.keys.name('KeyJ')}` : `${streak} / ${FPS.CONFIG.gunrun.kills}`;
     const mg = mgUsed ? 'USED' : mgReady() ? `READY – ${FPS.keys.name('KeyB')}` : `${streak} / ${FPS.CONFIG.turret.kills}`;
     const ship = streak >= streakNeeded ? `READY – ${FPS.keys.name('KeyG')}` : `${streak} / ${streakNeeded}`;
-    hud.setStreak(streak, streakNeeded, `WALLHACK  ${wallhack}\nMISSILE   ${rocket}\nHEAVY MG  ${mg}\nGUNSHIP   ${ship}`);
+    hud.setStreak(streak, streakNeeded, `WALLHACK  ${wallhack}\nMISSILE   ${rocket}\nGUN RUN   ${run}\nHEAVY MG  ${mg}\nGUNSHIP   ${ship}`);
   }
   hud.onKills = (kills) => {
-    if (match.real || gunship.active || missile.active || turrets.mounted || streak >= streakNeeded) return;   // Abschüsse aus Gunship, Rakete und MG zählen nicht
-    const before = missileReady() + mgReady();
+    if (match.real || gunship.active || missile.active || gunrun.busy || turrets.mounted || streak >= streakNeeded) return;   // Abschüsse aus Gunship, Rakete, A-10 und MG zählen nicht
+    const before = missileReady() + runReady() + mgReady();
     streak = Math.min(streakNeeded, streak + kills);
     showStreak();
-    if (streak >= streakNeeded || before < missileReady() + mgReady()) sound.streakReady();
+    if (streak >= streakNeeded || before < missileReady() + runReady() + mgReady()) sound.streakReady();
   };
 
   /** Gunship oder Rakete rufen und, solange sie fliegen, statt des Spielers steuern. Liefert true, wenn eins fliegt. */
@@ -224,7 +227,7 @@
         gunship.exit();
       } else if (streak >= streakNeeded) {
         streak = 0;
-        missileUsed = mgUsed = false;
+        missileUsed = mgUsed = runUsed = false;
         showStreak();
         weapons.cancelCharge();
         gunship.enter();
@@ -563,6 +566,7 @@
     if (msg.e === 'shell') return artillery.receive(msg);
     if (msg.e === 'proj' || msg.e === 'bang') return projectiles.receive(id, msg);
     if (msg.e === 'seat' || msg.e === 'veh' || msg.e === 'gun' || msg.e === 'vhit' || msg.e === 'vh') return vehicles.receive(id, msg);
+    if (msg.e === 'a10') return gunrun.receive(id, msg);
     if (msg.e === 'spot' || msg.e === 'uav' || msg.e === 'plane') return tactics.receive(id, msg);
     if (msg.e === 'chaos' || msg.e === 'infect') return match.party.receive(msg);
     if (msg.e === 'round') return rounds.receive(msg);
@@ -693,7 +697,7 @@
     remoteBang.reset();
     ragdolls.clear();
     streak = 0;
-    missileUsed = mgUsed = false;
+    missileUsed = mgUsed = runUsed = false;
     if (!match.allowed(primary)) {
       weapons.select(primary = 'ar15');
       if (playing) hud.setWeapon(weapons.current.cfg);
@@ -815,8 +819,10 @@
     }
   });
   const conquest = match.conquest = new FPS.Conquest({ scene, world, net, match, player, bots: () => bots, sound, hud });
+  const gunrun = new FPS.GunRun({ scene, world, net, match, targets, artillery, explosions, debris, smoke, tracers, sound, rig, hud, camera });
   const tactics = match.tactics = new FPS.Tactics({
-    scene, world, net, match, player, bots: () => bots, vehicles, artillery, projectiles, sound, hud, camera, aimPoint,
+    scene, world, net, match, player, bots: () => bots, vehicles, artillery, projectiles, gunrun, sound, hud, camera, aimPoint,
+    streak: { ready: runReady, spend: () => { runUsed = true; showStreak(); } },
     eye: eyePosition,
     aim: () => new THREE.Vector3(0, 0, -1).applyQuaternion(rig.aimQuaternion(player, aim))
   });
@@ -1417,7 +1423,7 @@
       gadgets,
       turrets,
       artillery,
-      projectiles, vehicles, conquest, tactics, medic, tacmap,
+      projectiles, vehicles, conquest, tactics, gunrun, medic, tacmap,
       bots,
       ballistics, soldier,
       ragdolls,

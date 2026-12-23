@@ -411,7 +411,7 @@
       const key = FPS.keys.name;
       const war = isWar(this.net.gameMode);
       const skis = FPS.MAPS[this.net.map].skis ? [[key('KeyK'), 'Skis on or off · look downhill to ride, S brakes']] : [];
-      const both = [...skis, [key('KeyF'), 'Machine gun, artillery · hold: revive a mate'], [key('KeyE'), 'Get into or out of a vehicle'], ['3 / 4 / 5', 'Recon, barrage, air strike'], ['1 / 2 / WHEEL', 'Switch weapon'], [key('KeyM'), 'Big map'], [key('KeyN'), 'Hold: scoreboard'], ['ENTER', 'Chat (with friends)'], ['TAB / ESC', 'This menu']];
+      const both = [...skis, [key('KeyF'), 'Machine gun, artillery · hold: revive a mate'], [key('KeyE'), 'Get into or out of a vehicle'], ['3 / 4 / 5', 'Recon, barrage, air strike'], [key('KeyJ'), 'A-10 gun run'], ['1 / 2 / WHEEL', 'Switch weapon'], [key('KeyM'), 'Big map'], [key('KeyN'), 'Hold: scoreboard'], ['ENTER', 'Chat (with friends)'], ['TAB / ESC', 'This menu']];
       const wasd = [['KeyW', 'KeyA', 'KeyS', 'KeyD'].map(key).join(' '), 'Move'];
       const { KILLS } = FPS.Missile;
       const climb = [`HOLD ${key('Space')}`, 'Climb a ledge (with W)'];
@@ -419,7 +419,7 @@
         wasd, [key('ShiftLeft'), 'Sprint'], [key('Space'), 'Jump · in the air: double jump · along a wall: wallrun'], [key('KeyC'), 'Crouch · while running: slide · in the air: slam'], [key('KeyZ'), 'Lie down · again, C or jump: get up'],
         [key('KeyQ'), 'Dash'], [key('KeyE'), 'Grappling hook · pulls you to walls or enemies to you'], [key('KeyV'), 'Kick · in the air: push off a wall'], ['LMB / RMB', 'Shoot (Supernova, Ragnarök, Moonfall, Big Bang: hold) / aim'],
         [key('KeyR'), 'Reload'], ['1 / 2 / WHEEL', 'Switch to the Deagle and back'], [key('KeyH'), 'Bounce grenade · throws everyone around, you too'], [key('KeyF'), 'Use a heavy MG'],
-        [key('KeyX'), `Missile · ${KILLS} streak points (a kill gives 2)`], [key('KeyB'), `Place a heavy MG · ${FPS.CONFIG.turret.kills} points`], [key('KeyG'), `Gunship · ${FPS.CONFIG.gunship.kills} points`],
+        [key('KeyX'), `Missile · ${KILLS} streak points (a kill gives 2)`], [key('KeyJ'), `A-10 gun run · ${FPS.CONFIG.gunrun.kills} points`], [key('KeyB'), `Place a heavy MG · ${FPS.CONFIG.turret.kills} points`], [key('KeyG'), `Gunship · ${FPS.CONFIG.gunship.kills} points`],
         [key('KeyM'), 'Big map'], [key('KeyN'), 'Hold: scoreboard'], [key('KeyT'), 'Honk'], ['ENTER', 'Chat (with friends)'], ['TAB / ESC', 'This menu']
       ] : this.sim ? [
         wasd, [key('ShiftLeft'), 'Sprint · while aiming: hold breath'], [key('KeyC'), 'Crouch'], [key('KeyZ'), 'Prone'], climb, [`${key('KeyQ')} / ${key('KeyE')}`, 'Lean left / right'],

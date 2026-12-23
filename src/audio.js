@@ -148,6 +148,41 @@
     /** Kugel zischt am Kopf vorbei. */
     spotted() { this.tone({ wave: 'square', from: 1500, duration: 0.05, gain: 0.12 }); this.tone({ wave: 'square', from: 2000, duration: 0.07, gain: 0.12, delay: 0.07 }); }
     flyby(distance) { const g = Math.max(0.25, 1 - distance / 400); this.noise({ duration: 3.6, gain: 0.9 * g, type: 'bandpass', from: 260, to: 900, attack: 1.8, wet: 0.4 }); this.tone({ wave: 'sawtooth', from: 74, to: 48, duration: 3.6, gain: 0.35 * g, attack: 1.6 }); }
+    /** 30-mm-Granate schlägt ein. */
+    shellHit(distance) { const g = Math.max(0, 1 - distance / 150); if (g > 0.03) { this.noise({ duration: 0.16, gain: 0.55 * g, from: 900 + 3200 * g, to: 160, wet: 0.2 }); this.tone({ wave: 'triangle', from: 130, to: 40, duration: 0.12, gain: 0.7 * g }); } }
+    /** Bordkanone der A-10: ein einziges tiefes Schnarren, weil die Schüsse zu schnell für das Ohr kommen. Trifft nach der Schallzeit ein. */
+    brrrt(distance, duration) {
+      if (!this.ctx) return;
+      const { ctx } = this;
+      const g = Math.max(0.3, 1 - distance / 700), length = duration + 0.25;
+      const voice = (source, level, cutoff) => {
+        const { node, t } = this.envelope(level * g, length, Math.min(1.2, distance / 340), { drive: true, long: 0.7, wet: 0.2 });
+        node.gain.cancelScheduledValues(t);   // Dauerton statt Ausklingen
+        node.gain.setValueAtTime(0.0001, t);
+        node.gain.exponentialRampToValueAtTime(level * g, t + 0.05);
+        node.gain.setValueAtTime(level * g, t + duration);
+        node.gain.exponentialRampToValueAtTime(0.0001, t + length);
+        const beat = ctx.createGain(), lfo = ctx.createOscillator(), depth = ctx.createGain(), filter = ctx.createBiquadFilter();
+        beat.gain.value = 0.55;
+        lfo.type = 'sawtooth';
+        lfo.frequency.value = 65;             // 3900 Schuss pro Minute
+        depth.gain.value = 0.45;
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(cutoff, t);
+        filter.frequency.exponentialRampToValueAtTime(cutoff * 0.6, t + length);
+        source.connect(filter).connect(beat).connect(node);
+        lfo.connect(depth).connect(beat.gain);
+        for (const s of [source, lfo]) { s.start(t); s.stop(t + length + 0.05); }
+      };
+      const noise = ctx.createBufferSource();
+      noise.buffer = this.noiseBuffer;
+      noise.loop = true;
+      const growl = ctx.createOscillator();
+      growl.type = 'sawtooth';
+      growl.frequency.value = 65;
+      voice(noise, 0.9, 2600);
+      voice(growl, 0.7, 700);
+    }
     whizz(distance) {
       const g = Math.max(0.15, 1 - distance / 4);
       this.noise({ duration: 0.09, gain: 0.5 * g, type: 'bandpass', from: 5200, to: 1400 });
