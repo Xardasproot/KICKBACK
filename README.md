@@ -14,7 +14,7 @@ The start screen asks which game you want: **MOVEMENT SHOOTER** or **WAR SIMULAT
 
 ## Multiplayer
 
-One player clicks **CREATE ROOM** and shares the 5-character code, the others enter it and click **JOIN**. Everyone lands in the **lobby**: player list, chat, map and game mode (the host picks) and **START MATCH** (host only). While a match runs, the host can restart or end it there. **FREE ROAM** just runs around without a match. Browsers connect directly (WebRTC via PeerJS); the host relays everything.
+One player clicks **CREATE ROOM** and shares the 5-character code, the others enter it and click **JOIN**. Everyone lands in the **lobby**: player list, chat, map and game mode (the host picks) and **START MATCH** (host only). With **BOTS** the host can add up to 25 bots to the room (0 = only friends); they run on the host's computer and the guests see them like other players. While a match runs, the host can restart or end it there. **FREE ROAM** just runs around without a match. Browsers connect directly (WebRTC via PeerJS); the host relays everything.
 
 Game modes (100 HP; all weapons allowed – Supernova and Ragnarök blasts kill everyone in range):
 - **Deathmatch** – free for all, first to 25 kills wins.

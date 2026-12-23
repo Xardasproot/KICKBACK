@@ -728,7 +728,7 @@
 
     /** Startpunkt weit weg von Gegnern: zufällig aus der besseren Hälfte. */
     safest(spawns) {
-      const me = this.net.peer.id;
+      const me = this.net.peer?.id;
       const foes = [...this.net.remotes].filter(([id, r]) => r.target.y > -50 && !(this.teams && this.teamOf(id) === this.teamOf(me))).map(([, r]) => r.target);
       const rated = spawns.map((s) => [s, Math.min(60, ...foes.map((f) => Math.hypot(f.x - s[0], f.z - s[1])))]).sort((a, b) => b[1] - a[1]);
       return rated[Math.floor(Math.random() * Math.ceil(rated.length / 2))][0];
@@ -750,9 +750,10 @@
     }
 
     respawn() {
+      const team = this.teamOf(this.net.peer?.id);   // ohne peer: der Raum ist weg, stop() räumt nur auf
       const map = FPS.MAPS[this.net.map];
-      const spawns = map.sides && this.teams ? map.spawns.filter((_, i) => i % 2 === this.teamOf(this.net.peer.id)) : map.spawns;
-      FPS.CONFIG.arena.spawn = (this.conquest.active && this.conquest.spot(this.conquest.flags.find((f) => f.name === this.conquest.choice), this.teamOf(this.net.peer.id))) || (this.holds && this.stand.seat()) || (this.convoy.active && this.convoy.seat(this.teamOf(this.net.peer.id))) || this.forward(this.teamOf(this.net.peer.id)) || this.safest(spawns);
+      const spawns = map.sides && this.teams ? map.spawns.filter((_, i) => i % 2 === team) : map.spawns;
+      FPS.CONFIG.arena.spawn = (this.conquest.active && this.conquest.spot(this.conquest.flags.find((f) => f.name === this.conquest.choice), team)) || (this.holds && this.stand.seat()) || (this.convoy.active && this.convoy.seat(team)) || this.forward(team) || this.safest(spawns);
       this.player.spawn();
       if (this.onRespawn) this.onRespawn();
       this.hp = MAX_HP;
